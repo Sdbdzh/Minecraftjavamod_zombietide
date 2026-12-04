@@ -29,22 +29,51 @@ public final class SettingsRegistry {
     // ==================== 对外入口 ====================
 
     /**
-     * 【v0.2.155】按权限过滤后的行列表：{@code canWorld=false} 时整段跳过
-     * {@link SettingRow.SectionRow#requiresOp()} 为 true 的分区（标题及其后所有项，
-     * 直到下一个分区标题）。
-     * <p>渲染、侧栏项数统计、重置本页三处必须统一用它，否则会出现「看到 15 项但只重置了 12 项」。
+     * 可见行列表 = 权限过滤 -> 条件可见过滤 -> 空分区剪枝。
+     * <p>权限：{@code canWorld=false} 时整段跳过 {@link SettingRow.SectionRow#requiresOp()} 分区。
+     * <p>条件：【v0.2.156】{@link SettingRow.OptionRow#visibleFor} 为 false 的行隐藏（父开关关闭）。
+     * <p>渲染、搜索、侧栏项数统计、重置本页四处必须统一用它，否则会出现
+     * 「看到 15 项但只重置了 12 项」或「搜索能搜到已隐藏的参数」。
      */
-    public static List<SettingRow> visibleRowsFor(SettingsCategory category, boolean canWorld) {
+    public static List<SettingRow> visibleRowsFor(SettingsCategory category, boolean canWorld, SettingsHost host) {
         List<SettingRow> all = rowsFor(category);
-        if (canWorld) return all;
-        java.util.List<SettingRow> out = new java.util.ArrayList<>(all.size());
+        List<SettingRow> out = new java.util.ArrayList<>(all.size());
         boolean skip = false;
         for (SettingRow row : all) {
             if (row instanceof SettingRow.SectionRow s) {
-                skip = s.requiresOp();
+                skip = s.requiresOp() && !canWorld;
                 if (skip) continue;
+                out.add(row);
+                continue;
             }
-            if (!skip) out.add(row);
+            if (skip) continue;
+            if (row instanceof SettingRow.OptionRow o && !o.visibleFor(host)) continue;
+            out.add(row);
+        }
+        return dropEmptySections(out);
+    }
+
+    /**
+     * 第二遍：去掉「只剩标题 + 横线」的空分区（子项被条件隐藏后可能出现）。
+     * <p>分区存活条件：到下一个分区标题之前至少有一个 {@link SettingRow.OptionRow}；
+     * 注释行不算存活依据（HUD 顶部的说明行在第一个分区之前，不受影响）。
+     */
+    private static List<SettingRow> dropEmptySections(List<SettingRow> rows) {
+        List<SettingRow> out = new java.util.ArrayList<>(rows.size());
+        for (int i = 0; i < rows.size(); i++) {
+            if (rows.get(i) instanceof SettingRow.SectionRow) {
+                boolean alive = false;
+                for (int j = i + 1; j < rows.size(); j++) {
+                    SettingRow next = rows.get(j);
+                    if (next instanceof SettingRow.SectionRow) break;
+                    if (next instanceof SettingRow.OptionRow) {
+                        alive = true;
+                        break;
+                    }
+                }
+                if (!alive) continue;
+            }
+            out.add(rows.get(i));
         }
         return out;
     }
@@ -65,6 +94,22 @@ public final class SettingsRegistry {
 
     // ==================== 玩家尸潮 ====================
 
+    /** 【v0.2.156】总开关：关闭后整页参数隐藏 */
+    private static final java.util.function.Predicate<SettingsHost> PLAYER_ON =
+            when(ZombietideConfig::playerHordeEnabled);
+    /** 随机间隔模式：显示间隔上下限 */
+    private static final java.util.function.Predicate<SettingsHost> PLAYER_INTERVAL_RANDOM =
+            all(PLAYER_ON, when(ZombietideConfig::playerIntervalRandom));
+    /** 随机数量模式：显示数量上下限 */
+    private static final java.util.function.Predicate<SettingsHost> PLAYER_COUNT_RANDOM =
+            all(PLAYER_ON, when(ZombietideConfig::playerCountRandom));
+    /** 固定间隔模式：「间隔天数」仅在未开随机间隔时有意义 */
+    private static final java.util.function.Predicate<SettingsHost> PLAYER_FIXED_INTERVAL =
+            all(PLAYER_ON, when(c -> !c.playerIntervalRandom()));
+    /** 固定数量模式：「每次生成数量」仅在未开随机数量时有意义 */
+    private static final java.util.function.Predicate<SettingsHost> PLAYER_FIXED_COUNT =
+            all(PLAYER_ON, when(c -> !c.playerCountRandom()));
+
     private static final List<SettingRow> PLAYER_ROWS = List.of(
             section("zombietide.settings.common.text1"),
             opt(wBool("zombietide.settings.player.item1.name", OptionScope.PLAYER,
@@ -72,26 +117,46 @@ public final class SettingsRegistry {
 
             section("zombietide.settings.common.text2"),
             opt(wInt("zombietide.settings.player.item2.name", OptionScope.PLAYER, 1, 100,
-                    ZombietideConfig::playerIntervalDays, ZombietideConfig::withPlayerIntervalDays)),
+                    ZombietideConfig::playerIntervalDays, ZombietideConfig::withPlayerIntervalDays),
+                    PLAYER_FIXED_INTERVAL),
             opt(wBool("zombietide.settings.player.item3.name", OptionScope.PLAYER,
-                    ZombietideConfig::playerIntervalRandom, ZombietideConfig::withPlayerIntervalRandom)),
+                    ZombietideConfig::playerIntervalRandom, ZombietideConfig::withPlayerIntervalRandom),
+                    PLAYER_ON),
             opt(wInt("zombietide.settings.player.item4.name", OptionScope.PLAYER, 1, 100,
-                    ZombietideConfig::playerIntervalMin, ZombietideConfig::withPlayerIntervalMin)),
+                    ZombietideConfig::playerIntervalMin, ZombietideConfig::withPlayerIntervalMin),
+                    PLAYER_INTERVAL_RANDOM),
             opt(wInt("zombietide.settings.player.item5.name", OptionScope.PLAYER, 1, 100,
-                    ZombietideConfig::playerIntervalMax, ZombietideConfig::withPlayerIntervalMax)),
+                    ZombietideConfig::playerIntervalMax, ZombietideConfig::withPlayerIntervalMax),
+                    PLAYER_INTERVAL_RANDOM),
 
             section("zombietide.settings.common.text3"),
             opt(wInt("zombietide.settings.player.item6.name", OptionScope.PLAYER, 1, 1024,
-                    ZombietideConfig::playerCount, ZombietideConfig::withPlayerCount)),
+                    ZombietideConfig::playerCount, ZombietideConfig::withPlayerCount),
+                    PLAYER_FIXED_COUNT),
             opt(wBool("zombietide.settings.player.item7.name", OptionScope.PLAYER,
-                    ZombietideConfig::playerCountRandom, ZombietideConfig::withPlayerCountRandom)),
+                    ZombietideConfig::playerCountRandom, ZombietideConfig::withPlayerCountRandom),
+                    PLAYER_ON),
             opt(wInt("zombietide.settings.player.item8.name", OptionScope.PLAYER, 1, 1024,
-                    ZombietideConfig::playerCountMin, ZombietideConfig::withPlayerCountMin)),
+                    ZombietideConfig::playerCountMin, ZombietideConfig::withPlayerCountMin),
+                    PLAYER_COUNT_RANDOM),
             opt(wInt("zombietide.settings.player.item9.name", OptionScope.PLAYER, 1, 1024,
-                    ZombietideConfig::playerCountMax, ZombietideConfig::withPlayerCountMax))
+                    ZombietideConfig::playerCountMax, ZombietideConfig::withPlayerCountMax),
+                    PLAYER_COUNT_RANDOM)
     );
 
     // ==================== 村民尸潮 ====================
+
+    /** 【v0.2.156】总开关：关闭后整页参数隐藏 */
+    private static final java.util.function.Predicate<SettingsHost> VILLAGER_ON =
+            when(ZombietideConfig::villagerHordeEnabled);
+    private static final java.util.function.Predicate<SettingsHost> VILLAGER_INTERVAL_RANDOM =
+            all(VILLAGER_ON, when(ZombietideConfig::villagerIntervalRandom));
+    private static final java.util.function.Predicate<SettingsHost> VILLAGER_COUNT_RANDOM =
+            all(VILLAGER_ON, when(ZombietideConfig::villagerCountRandom));
+    private static final java.util.function.Predicate<SettingsHost> VILLAGER_FIXED_INTERVAL =
+            all(VILLAGER_ON, when(c -> !c.villagerIntervalRandom()));
+    private static final java.util.function.Predicate<SettingsHost> VILLAGER_FIXED_COUNT =
+            all(VILLAGER_ON, when(c -> !c.villagerCountRandom()));
 
     private static final List<SettingRow> VILLAGER_ROWS = List.of(
             section("zombietide.settings.common.text4"),
@@ -100,28 +165,40 @@ public final class SettingsRegistry {
 
             section("zombietide.settings.common.text5"),
             opt(wInt("zombietide.settings.villager.item2.name", OptionScope.VILLAGER, 1, 100,
-                    ZombietideConfig::villagerIntervalDays, ZombietideConfig::withVillagerIntervalDays)),
+                    ZombietideConfig::villagerIntervalDays, ZombietideConfig::withVillagerIntervalDays),
+                    VILLAGER_FIXED_INTERVAL),
             opt(wBool("zombietide.settings.villager.item3.name", OptionScope.VILLAGER,
-                    ZombietideConfig::villagerIntervalRandom, ZombietideConfig::withVillagerIntervalRandom)),
+                    ZombietideConfig::villagerIntervalRandom, ZombietideConfig::withVillagerIntervalRandom),
+                    VILLAGER_ON),
             opt(wInt("zombietide.settings.villager.item4.name", OptionScope.VILLAGER, 1, 100,
-                    ZombietideConfig::villagerIntervalMin, ZombietideConfig::withVillagerIntervalMin)),
+                    ZombietideConfig::villagerIntervalMin, ZombietideConfig::withVillagerIntervalMin),
+                    VILLAGER_INTERVAL_RANDOM),
             opt(wInt("zombietide.settings.villager.item5.name", OptionScope.VILLAGER, 1, 100,
-                    ZombietideConfig::villagerIntervalMax, ZombietideConfig::withVillagerIntervalMax)),
+                    ZombietideConfig::villagerIntervalMax, ZombietideConfig::withVillagerIntervalMax),
+                    VILLAGER_INTERVAL_RANDOM),
 
             section("zombietide.settings.common.text6"),
             opt(wInt("zombietide.settings.villager.item6.name", OptionScope.VILLAGER, 1, 1024,
-                    ZombietideConfig::villagerCount, ZombietideConfig::withVillagerCount)),
+                    ZombietideConfig::villagerCount, ZombietideConfig::withVillagerCount),
+                    VILLAGER_FIXED_COUNT),
             opt(wBool("zombietide.settings.villager.item7.name", OptionScope.VILLAGER,
-                    ZombietideConfig::villagerCountRandom, ZombietideConfig::withVillagerCountRandom)),
+                    ZombietideConfig::villagerCountRandom, ZombietideConfig::withVillagerCountRandom),
+                    VILLAGER_ON),
             opt(wInt("zombietide.settings.villager.item8.name", OptionScope.VILLAGER, 1, 1024,
-                    ZombietideConfig::villagerCountMin, ZombietideConfig::withVillagerCountMin)),
+                    ZombietideConfig::villagerCountMin, ZombietideConfig::withVillagerCountMin),
+                    VILLAGER_COUNT_RANDOM),
             opt(wInt("zombietide.settings.villager.item9.name", OptionScope.VILLAGER, 1, 1024,
-                    ZombietideConfig::villagerCountMax, ZombietideConfig::withVillagerCountMax))
+                    ZombietideConfig::villagerCountMax, ZombietideConfig::withVillagerCountMax),
+                    VILLAGER_COUNT_RANDOM)
     );
 
     // ==================== 生成性能 ====================
 
     private static final int MAX_RADIUS = 512;
+
+    /** 【v0.2.156】尖啸者关闭时冷却无意义 */
+    private static final java.util.function.Predicate<SettingsHost> SCREAMER_ON =
+            when(ZombietideConfig::screamerEnabled);
 
     private static final List<SettingRow> SPAWN_ROWS = List.of(
             section("zombietide.settings.common.text7"),
@@ -146,11 +223,13 @@ public final class SettingsRegistry {
             opt(wBool("zombietide.settings.spawn.item12.name", OptionScope.WORLD,
                     ZombietideConfig::screamerEnabled, ZombietideConfig::withScreamerEnabled)),
             opt(wInt("zombietide.settings.spawn.item13.name", OptionScope.WORLD, 10, 600,
-                    ZombietideConfig::screamerCooldownMin, ZombietideConfig::withScreamerCooldownMin)),
+                    ZombietideConfig::screamerCooldownMin, ZombietideConfig::withScreamerCooldownMin),
+                    SCREAMER_ON),
             opt(wInt("zombietide.settings.spawn.item14.name", OptionScope.WORLD, 10, 600,
-                    ZombietideConfig::screamerCooldownMax, ZombietideConfig::withScreamerCooldownMax)),
-            opt(wBool("zombietide.settings.spawn.item8.name", OptionScope.WORLD,
-                    ZombietideConfig::spawnByBiome, ZombietideConfig::withSpawnByBiome)),
+                    ZombietideConfig::screamerCooldownMax, ZombietideConfig::withScreamerCooldownMax),
+                    SCREAMER_ON),
+            // 【v0.2.156】权重无条件服务所有尸潮落点（findSpawnPos），与「按生物群系生成」无关，
+            // 因此保持常显；把群系开关挪到分区末尾，避免被误读成父开关。
             // 权重在配置里是 0.0~1.0 的 float，界面上按 ×100 展示与编辑
             opt(wInt("zombietide.settings.spawn.item9.name", OptionScope.WORLD, 0, 100,
                     cfg -> Math.round(cfg.distanceWeight() * 100),
@@ -158,6 +237,8 @@ public final class SettingsRegistry {
             opt(wInt("zombietide.settings.spawn.item10.name", OptionScope.WORLD, 0, 100,
                     cfg -> Math.round(cfg.darkWeight() * 100),
                     (cfg, v) -> cfg.withDarkWeight(v / 100.0f))),
+            opt(wBool("zombietide.settings.spawn.item8.name", OptionScope.WORLD,
+                    ZombietideConfig::spawnByBiome, ZombietideConfig::withSpawnByBiome)),
 
             section("zombietide.settings.common.text10"),
             opt(wInt("zombietide.settings.spawn.item11.name", OptionScope.WORLD, 1, 4096,
@@ -172,13 +253,18 @@ public final class SettingsRegistry {
                     ZombietideConfig::daylightBurn, ZombietideConfig::withDaylightBurn)),
             opt(wBool("zombietide.settings.world.item2.name", OptionScope.WORLD,
                     ZombietideConfig::blockSleep, ZombietideConfig::withBlockSleep)),
+            // 【v0.2.156】禁睡范围：仅在「禁止睡觉」开启且有村民尸潮时才有作用
+            // （与 ZombietideServerEvents 的两级 if 完全一致）
             opt(wInt("zombietide.settings.world.item3.name", OptionScope.VILLAGER, 1, 512,
-                    ZombietideConfig::villagerSleepBlockRange, ZombietideConfig::withVillagerSleepBlockRange)),
+                    ZombietideConfig::villagerSleepBlockRange, ZombietideConfig::withVillagerSleepBlockRange),
+                    all(when(ZombietideConfig::blockSleep), VILLAGER_ON)),
 
             section("zombietide.settings.common.text12"),
             opt(debtModeEntry()),
+            // 【v0.2.156】「不结转」模式血债恒为 0，上限无意义
             opt(wInt("zombietide.settings.world.item5.name", OptionScope.PLAYER, 0, 1024,
-                    ZombietideConfig::debtCap, ZombietideConfig::withDebtCap)),
+                    ZombietideConfig::debtCap, ZombietideConfig::withDebtCap),
+                    when(c -> !"none".equals(c.debtMode()))),
 
             section("zombietide.settings.common.text13"),
             opt(wInt("zombietide.settings.world.item6.name", OptionScope.WORLD, 1, ZombietideConfig.MAX_DESPAWN_SECONDS,
@@ -193,66 +279,90 @@ public final class SettingsRegistry {
 
     // ==================== 警告提示 ====================
 
+    /** 【v0.2.156】警告总开关：关闭后本页其余项全部隐藏 */
+    private static final java.util.function.Predicate<SettingsHost> WARNING_ON =
+            when(ZombietideConfig::warningEnabled);
+
     private static final List<SettingRow> WARNING_ROWS = List.of(
             section("zombietide.settings.common.text15"),
             opt(wBool("zombietide.settings.warning.item1.name", OptionScope.WORLD,
                     ZombietideConfig::warningEnabled, ZombietideConfig::withWarningEnabled)),
             opt(wBool("zombietide.settings.warning.item2.name", OptionScope.WORLD,
-                    ZombietideConfig::warningTitle, ZombietideConfig::withWarningTitle)),
+                    ZombietideConfig::warningTitle, ZombietideConfig::withWarningTitle),
+                    WARNING_ON),
 
             section("zombietide.settings.common.text16"),
             opt(wBool("zombietide.settings.warning.item3.name", OptionScope.WORLD,
-                    ZombietideConfig::warningSound, ZombietideConfig::withWarningSound)),
+                    ZombietideConfig::warningSound, ZombietideConfig::withWarningSound),
+                    WARNING_ON),
             opt(wBool("zombietide.settings.warning.item4.name", OptionScope.WORLD,
-                    ZombietideConfig::morningWarningSound, ZombietideConfig::withMorningWarningSound)),
+                    ZombietideConfig::morningWarningSound, ZombietideConfig::withMorningWarningSound),
+                    WARNING_ON),
             opt(wBool("zombietide.settings.warning.item5.name", OptionScope.WORLD,
-                    ZombietideConfig::scatterSound, ZombietideConfig::withScatterSound)),
+                    ZombietideConfig::scatterSound, ZombietideConfig::withScatterSound),
+                    WARNING_ON),
             opt(wBool("zombietide.settings.warning.item6.name", OptionScope.WORLD,
-                    ZombietideConfig::hordeBgmSound, ZombietideConfig::withHordeBgmSound)),
+                    ZombietideConfig::hordeBgmSound, ZombietideConfig::withHordeBgmSound),
+                    WARNING_ON),
             opt(wBool("zombietide.settings.warning.item8.name", OptionScope.WORLD,
-                    ZombietideConfig::spawnCallSound, ZombietideConfig::withSpawnCallSound)),
+                    ZombietideConfig::spawnCallSound, ZombietideConfig::withSpawnCallSound),
+                    WARNING_ON),
 
             section("zombietide.settings.common.text17"),
             opt(wInt("zombietide.settings.warning.item7.name", OptionScope.VILLAGER, 1, 512,
-                    ZombietideConfig::villagerWarningRange, ZombietideConfig::withVillagerWarningRange))
+                    ZombietideConfig::villagerWarningRange, ZombietideConfig::withVillagerWarningRange),
+                    WARNING_ON)
     );
 
     // ==================== HUD ====================
+
+    /** 【v0.2.156】HUD 总开关：关闭后整页其余项隐藏 */
+    private static final java.util.function.Predicate<SettingsHost> HUD_ON =
+            whenHud(HudConfig::hudEnabled);
+    /** HUD 开启 + 村民列表开启：村民列表相关项（含位置/缩放）才显示 */
+    private static final java.util.function.Predicate<SettingsHost> HUD_LIST_ON =
+            all(HUD_ON, when(ZombietideConfig::villagerListEnabled));
 
     private static final List<SettingRow> HUD_ROWS = List.of(
             note("zombietide.settings.common.text18"),
 
             section("zombietide.settings.common.text19"),
             opt(hBool("zombietide.settings.hud.item1.name", HudConfig::hudEnabled, HudConfig::withHudEnabled)),
-            // 【v0.2.144】「显示附近村民尸潮信息」已迁移到「村民尸潮」分类，改为世界级 OP 开关
-            opt(hBool("zombietide.settings.hud.item3.name", HudConfig::hudBold, HudConfig::withHudBold)),
-            opt(dayGradientRedEntry()),
-            opt(showDebtEntry()),
-            opt(showAliveCountEntry()),
-            opt(hBool("zombietide.settings.hud.item4.name", HudConfig::villagerHordeBold, HudConfig::withVillagerHordeBold)),
+            opt(hBool("zombietide.settings.hud.item3.name", HudConfig::hudBold, HudConfig::withHudBold), HUD_ON),
+            opt(dayGradientRedEntry(), HUD_ON),
+            opt(showDebtEntry(), HUD_ON),
+            opt(showAliveCountEntry(), HUD_ON),
+            opt(hBool("zombietide.settings.hud.item4.name", HudConfig::villagerHordeBold, HudConfig::withVillagerHordeBold),
+                    HUD_LIST_ON),
 
             section("zombietide.settings.common.text20"),
-            opt(hInt("zombietide.settings.hud.item5.name", 0, 3840, HudConfig::hudX, HudConfig::withHudX)),
-            opt(hInt("zombietide.settings.hud.item6.name", 0, 2160, HudConfig::hudY, HudConfig::withHudY)),
+            opt(hInt("zombietide.settings.hud.item5.name", 0, 3840, HudConfig::hudX, HudConfig::withHudX), HUD_ON),
+            opt(hInt("zombietide.settings.hud.item6.name", 0, 2160, HudConfig::hudY, HudConfig::withHudY), HUD_ON),
             // 缩放是 float，界面按 ×10 展示
             opt(hInt("zombietide.settings.hud.item7.name", 1, 100,
                     hud -> Math.round(hud.hudScale() * 10),
-                    (hud, v) -> hud.withHudScale(v / 10.0f))),
-            opt(hInt("zombietide.settings.hud.item8.name", 0, 3840, HudConfig::villagerHordeX, HudConfig::withVillagerHordeX)),
-            opt(hInt("zombietide.settings.hud.item9.name", 0, 2160, HudConfig::villagerHordeY, HudConfig::withVillagerHordeY)),
+                    (hud, v) -> hud.withHudScale(v / 10.0f)), HUD_ON),
+            opt(hInt("zombietide.settings.hud.item8.name", 0, 3840, HudConfig::villagerHordeX, HudConfig::withVillagerHordeX),
+                    HUD_LIST_ON),
+            opt(hInt("zombietide.settings.hud.item9.name", 0, 2160, HudConfig::villagerHordeY, HudConfig::withVillagerHordeY),
+                    HUD_LIST_ON),
             opt(hInt("zombietide.settings.hud.item10.name", 1, 100,
                     hud -> Math.round(hud.villagerHordeScale() * 10),
-                    (hud, v) -> hud.withVillagerHordeScale(v / 10.0f))),
+                    (hud, v) -> hud.withVillagerHordeScale(v / 10.0f)),
+                    HUD_LIST_ON),
 
             // 【v0.2.155】「村民列表」分区：第一项即总开关（与「玩家尸潮/村民尸潮/警告提示」同构），
             // 后面才是列表参数。整段仅 OP 可见——普通玩家既改不了，也不该看到列表入口（等同透视）。
             sectionOp("zombietide.settings.common.text21"),
             opt(wBool("zombietide.settings.hud.item2.name", OptionScope.WORLD,
-                    ZombietideConfig::villagerListEnabled, ZombietideConfig::withVillagerListEnabled)),
+                    ZombietideConfig::villagerListEnabled, ZombietideConfig::withVillagerListEnabled),
+                    HUD_ON),
             opt(hInt("zombietide.settings.hud.item11.name", 1, 512,
-                    HudConfig::villagerHordeDisplayRange, HudConfig::withVillagerHordeDisplayRange)),
+                    HudConfig::villagerHordeDisplayRange, HudConfig::withVillagerHordeDisplayRange),
+                    HUD_LIST_ON),
             opt(hInt("zombietide.settings.hud.item12.name", 1, 200,
-                    HudConfig::villagerHordeMaxEntries, HudConfig::withVillagerHordeMaxEntries))
+                    HudConfig::villagerHordeMaxEntries, HudConfig::withVillagerHordeMaxEntries),
+                    HUD_LIST_ON)
     );
 
     // ==================== 日志（世界级，需 OP） ====================
@@ -269,13 +379,21 @@ public final class SettingsRegistry {
 
     // ==================== 氛围（纯客户端视觉，独立分类） ====================
 
+    /**
+     * 【v0.2.156】氛围总开关（读静态 raw 总开关）。
+     * <p>不能用 fogEnabled() 等派生 getter——它们带总开关 AND，关闭期间子项读数为 false，
+     * 重开时会被写回 false（v0.2.74 老 bug）。
+     */
+    private static final java.util.function.Predicate<SettingsHost> ATMO_ON =
+            host -> ClientAtmosphereConfig.atmosphereEnabled();
+
     private static final List<SettingRow> ATMO_ROWS = List.of(
             section("zombietide.settings.common.text22"),
             opt(aBool("zombietide.settings.atmo.item1.name", AtmoToggle.ATMOSPHERE)),
-            opt(aBool("zombietide.settings.atmo.item2.name", AtmoToggle.FOG)),
-            opt(aBool("zombietide.settings.atmo.item4.name", AtmoToggle.CAMERA_SHAKE)),
-            opt(aBool("zombietide.settings.atmo.item5.name", AtmoToggle.FLASH)),
-            opt(aBool("zombietide.settings.atmo.item6.name", AtmoToggle.BORDER))
+            opt(aBool("zombietide.settings.atmo.item2.name", AtmoToggle.FOG), ATMO_ON),
+            opt(aBool("zombietide.settings.atmo.item4.name", AtmoToggle.CAMERA_SHAKE), ATMO_ON),
+            opt(aBool("zombietide.settings.atmo.item5.name", AtmoToggle.FLASH), ATMO_ON),
+            opt(aBool("zombietide.settings.atmo.item6.name", AtmoToggle.BORDER), ATMO_ON)
     );
 
     // ==================== 世界级配置辅助 ====================
@@ -414,6 +532,35 @@ public final class SettingsRegistry {
 
     // ==================== 行构造辅助 ====================
 
+    // ==================== 可见性谓词（v0.2.156） ====================
+
+    /** 恒显：opt(entry) 的默认条件，保证「新增一项只写一行」 */
+    private static final java.util.function.Predicate<SettingsHost> ALWAYS = host -> true;
+
+    /** 存档级布尔门控 */
+    private static java.util.function.Predicate<SettingsHost> when(
+            java.util.function.Predicate<ZombietideConfig> gate) {
+        return host -> gate.test(host.config());
+    }
+
+    /** 本机 HUD 布尔门控 */
+    private static java.util.function.Predicate<SettingsHost> whenHud(
+            java.util.function.Predicate<HudConfig> gate) {
+        return host -> gate.test(host.hud());
+    }
+
+    /** 多条件与 */
+    @SafeVarargs
+    private static java.util.function.Predicate<SettingsHost> all(
+            java.util.function.Predicate<SettingsHost>... parts) {
+        return host -> {
+            for (java.util.function.Predicate<SettingsHost> p : parts) {
+                if (!p.test(host)) return false;
+            }
+            return true;
+        };
+    }
+
     private static SettingRow section(String titleKey) {
         return new SettingRow.SectionRow(titleKey, false);
     }
@@ -428,7 +575,13 @@ public final class SettingsRegistry {
     }
 
     private static SettingRow opt(OptionEntry entry) {
-        return new SettingRow.OptionRow(entry);
+        return new SettingRow.OptionRow(entry, ALWAYS);
+    }
+
+    /** 【v0.2.156】条件可见：visibleWhen 为 false 时该行从列表消失 */
+    private static SettingRow opt(OptionEntry entry,
+                                  java.util.function.Predicate<SettingsHost> visibleWhen) {
+        return new SettingRow.OptionRow(entry, visibleWhen);
     }
 
     private static String tr(String key) {

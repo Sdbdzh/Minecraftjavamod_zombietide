@@ -92,6 +92,11 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
 
     private long lastToastMs = 0L;
 
+    /** 【v0.2.156】值变更可能改变可见性：延迟到事件分发结束后再重建 */
+    private boolean pendingRebuild = false;
+    /** 当前控件集合对应的行快照（与 currentRows() 比对，判断是否需要重建） */
+    private List<SettingRow> builtRows = List.of();
+
     /** 【P2】紧凑单行：一行 = 标签（左）+ 控件（右），描述改为悬停提示 */
     private static final int ROW_HEIGHT = 26;
     private static final int SECTION_HEIGHT = 22;
@@ -258,7 +263,10 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
 
         // 【P1 重构】选项定义全部收敛到 SettingsRegistry，这里只负责把「行」翻译成控件。
         // 顺序、分区标题、注释由 registry 保证与旧实现一致（纯重构，外观不变）。
-        for (SettingRow row : currentRows()) {
+        // 【v0.2.156】只取一次：既是渲染源，也是「是否需要重建」的比对基准
+        List<SettingRow> rows = currentRows();
+        this.builtRows = rows;
+        for (SettingRow row : rows) {
             switch (row) {
                 case SettingRow.SectionRow sec -> y = addSection(sec.titleKey(), y);
                 case SettingRow.NoteRow note -> y = addNote(note.textKey(), y);
@@ -295,6 +303,31 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
         // 内容高度：以最后一行底边为准 + 底部留白（P2 行高变小，公式同步简化）
         this.contentHeight = Math.max(ROW_HEIGHT, (y - CONTENT_TOP) + 16);
         this.scrollOffset = Math.max(0, Math.min(maxScroll(), this.scrollOffset));
+        this.pendingRebuild = false;   // 任何一次重建都满足挂起的重建请求
+    }
+
+    /**
+     * 【v0.2.156】值写入后调用：只有「可见行集合」真的变了才挂起重建设请求。
+     * <p>只挂在开关 / 循环按钮路径，**不挂滑块 commit**——拖动中重建会销毁正在拖的控件。
+     */
+    private void requestRebuildIfRowsChanged() {
+        if (this.pendingRebuild) return;
+        if (currentRows().equals(this.builtRows)) return;
+        this.pendingRebuild = true;
+    }
+
+    /**
+     * 【v0.2.156】在事件分发（{@code super.mouseClicked/mouseReleased}）**返回之后**统一重建。
+     * <p>不能在控件回调里同步重建：{@code ContainerEventHandler.mouseClicked} 会在回调返回后
+     * 把 focused 设成刚被销毁的旧控件，而 {@code clearWidgets()} 不清 focused，
+     * 会让 tooltip 的 {@code getFocused() == null} 门禁永久失效。
+     * <p>此处只清 focused，绝不碰搜索框：搜索输入走 charTyped 的 responder 重建，与此路径无关。
+     */
+    private void flushPendingRebuild() {
+        if (!this.pendingRebuild) return;
+        this.pendingRebuild = false;
+        this.setFocused(null);
+        this.rebuildWidgets();
     }
 
     // ==================== 滚动几何 ====================
@@ -699,6 +732,7 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
 
         if (isOverContent(mouseY)) {
             boolean handled = super.mouseClicked(mouseX, mouseY + this.scrollOffset, button);
+            flushPendingRebuild();   // 【v0.2.156】必须在 super 之后，避免焦点指向已销毁控件
             if (!handled) this.setFocused(null);
             return handled;
         }
@@ -732,7 +766,9 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
             return true;
         }
         if (isOverContent(mouseY)) {
-            return super.mouseReleased(mouseX, mouseY + this.scrollOffset, button);
+            boolean handled = super.mouseReleased(mouseX, mouseY + this.scrollOffset, button);
+            flushPendingRebuild();   // 【v0.2.156】滑块路径通常无挂起请求，天然不触发
+            return handled;
         }
         return false;
     }
@@ -836,12 +872,12 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
      */
     private List<SettingRow> currentRows() {
         if (!isSearching()) {
-            return SettingsRegistry.visibleRowsFor(this.currentTab, canWorldConfig());
+            return SettingsRegistry.visibleRowsFor(this.currentTab, canWorldConfig(), this);
         }
         String q = this.searchQuery.trim().toLowerCase(Locale.ROOT);
         List<SettingRow> out = new ArrayList<>();
         for (SettingsCategory cat : visibleCategories()) {
-            for (SettingRow row : SettingsRegistry.visibleRowsFor(cat, canWorldConfig())) {
+            for (SettingRow row : SettingsRegistry.visibleRowsFor(cat, canWorldConfig(), this)) {
                 if (row instanceof SettingRow.OptionRow optRow) {
                     OptionEntry e = optRow.entry();
                     if (matchesSearch(e, cat, q)) {
@@ -912,7 +948,7 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
     /** 某分类的选项数量（侧栏右侧显示，方案 3.1 布局图要求） */
     private int optionCountOf(SettingsCategory cat) {
         int n = 0;
-        for (SettingRow row : SettingsRegistry.visibleRowsFor(cat, canWorldConfig())) {
+        for (SettingRow row : SettingsRegistry.visibleRowsFor(cat, canWorldConfig(), this)) {
             if (row instanceof SettingRow.OptionRow) {
                 n++;
             }
@@ -1012,6 +1048,7 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
                 () -> {
                     onPress.run();
                     pushConfig();
+                    requestRebuildIfRowsChanged();   // 【v0.2.156】血债模式 → 上限可见性
                 },
                 () -> Component.literal(valueText.get()));
         this.addRenderableWidget(btn);
@@ -1022,6 +1059,7 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
     private void applyOption(OptionEntry entry, int value) {
         entry.writer().accept(this, value);
         commitOption(entry);
+        requestRebuildIfRowsChanged();   // 【v0.2.156】开关可能改变参数可见性
     }
 
     /** 按选项属于本机配置还是存档级配置选择提交路径 */
@@ -1044,7 +1082,7 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
     private void resetCurrentPage() {
         boolean touchedWorld = false;
         boolean touchedClient = false;
-        for (SettingRow row : SettingsRegistry.visibleRowsFor(this.currentTab, canWorldConfig())) {
+        for (SettingRow row : SettingsRegistry.visibleRowsFor(this.currentTab, canWorldConfig(), this)) {
             if (row instanceof SettingRow.OptionRow optRow) {
                 OptionEntry e = optRow.entry();
                 e.writer().accept(this, e.defaultValue());
