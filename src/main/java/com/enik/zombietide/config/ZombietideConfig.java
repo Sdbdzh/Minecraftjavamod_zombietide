@@ -128,10 +128,7 @@ public record ZombietideConfig(
             int minSpawnDist,
             int spawnAttempts,
             float distanceWeight,
-            float darkWeight,
-            boolean screamerEnabled,
-            int screamerCooldownMin,
-            int screamerCooldownMax
+            float darkWeight
     ) {
         public static final Codec<SpawnConfig> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.INT.fieldOf("batchTick").forGetter(SpawnConfig::batchTick),
@@ -143,10 +140,7 @@ public record ZombietideConfig(
                 Codec.INT.fieldOf("minSpawnDist").forGetter(SpawnConfig::minSpawnDist),
                 Codec.INT.fieldOf("spawnAttempts").forGetter(SpawnConfig::spawnAttempts),
                 Codec.FLOAT.fieldOf("distanceWeight").forGetter(SpawnConfig::distanceWeight),
-                Codec.FLOAT.fieldOf("darkWeight").forGetter(SpawnConfig::darkWeight),
-                Codec.BOOL.optionalFieldOf("screamerEnabled", true).forGetter(SpawnConfig::screamerEnabled),
-                Codec.INT.optionalFieldOf("screamerCooldownMin", 80).forGetter(SpawnConfig::screamerCooldownMin),
-                Codec.INT.optionalFieldOf("screamerCooldownMax", 120).forGetter(SpawnConfig::screamerCooldownMax)
+                Codec.FLOAT.fieldOf("darkWeight").forGetter(SpawnConfig::darkWeight)
         ).apply(instance, SpawnConfig::new));
 
         /**
@@ -154,22 +148,19 @@ public record ZombietideConfig(
          * 半径本身就是最远落点距离。
          */
         public static SpawnConfig defaults() {
-            return new SpawnConfig(200, 4, 2, 150, 150, true, 60, 120, 0.6f, 0.6f, true, 80, 120);
+            return new SpawnConfig(200, 4, 2, 150, 150, true, 60, 120, 0.6f, 0.6f);
         }
 
-        public SpawnConfig withBatchTick(int v) { return new SpawnConfig(v, batchSize, villagerBatchSize, playerRadius, villagerRadius, spawnByBiome, minSpawnDist, spawnAttempts, distanceWeight, darkWeight, screamerEnabled, screamerCooldownMin, screamerCooldownMax); }
-        public SpawnConfig withBatchSize(int v) { return new SpawnConfig(batchTick, v, villagerBatchSize, playerRadius, villagerRadius, spawnByBiome, minSpawnDist, spawnAttempts, distanceWeight, darkWeight, screamerEnabled, screamerCooldownMin, screamerCooldownMax); }
-        public SpawnConfig withVillagerBatchSize(int v) { return new SpawnConfig(batchTick, batchSize, v, playerRadius, villagerRadius, spawnByBiome, minSpawnDist, spawnAttempts, distanceWeight, darkWeight, screamerEnabled, screamerCooldownMin, screamerCooldownMax); }
-        public SpawnConfig withPlayerRadius(int v) { return new SpawnConfig(batchTick, batchSize, villagerBatchSize, v, villagerRadius, spawnByBiome, minSpawnDist, spawnAttempts, distanceWeight, darkWeight, screamerEnabled, screamerCooldownMin, screamerCooldownMax); }
-        public SpawnConfig withVillagerRadius(int v) { return new SpawnConfig(batchTick, batchSize, villagerBatchSize, playerRadius, v, spawnByBiome, minSpawnDist, spawnAttempts, distanceWeight, darkWeight, screamerEnabled, screamerCooldownMin, screamerCooldownMax); }
-        public SpawnConfig withSpawnByBiome(boolean v) { return new SpawnConfig(batchTick, batchSize, villagerBatchSize, playerRadius, villagerRadius, v, minSpawnDist, spawnAttempts, distanceWeight, darkWeight, screamerEnabled, screamerCooldownMin, screamerCooldownMax); }
-        public SpawnConfig withMinSpawnDist(int v) { return new SpawnConfig(batchTick, batchSize, villagerBatchSize, playerRadius, villagerRadius, spawnByBiome, v, spawnAttempts, distanceWeight, darkWeight, screamerEnabled, screamerCooldownMin, screamerCooldownMax); }
-        public SpawnConfig withSpawnAttempts(int v) { return new SpawnConfig(batchTick, batchSize, villagerBatchSize, playerRadius, villagerRadius, spawnByBiome, minSpawnDist, v, distanceWeight, darkWeight, screamerEnabled, screamerCooldownMin, screamerCooldownMax); }
-        public SpawnConfig withDistanceWeight(float v) { return new SpawnConfig(batchTick, batchSize, villagerBatchSize, playerRadius, villagerRadius, spawnByBiome, minSpawnDist, spawnAttempts, v, darkWeight, screamerEnabled, screamerCooldownMin, screamerCooldownMax); }
-        public SpawnConfig withDarkWeight(float v) { return new SpawnConfig(batchTick, batchSize, villagerBatchSize, playerRadius, villagerRadius, spawnByBiome, minSpawnDist, spawnAttempts, distanceWeight, v, screamerEnabled, screamerCooldownMin, screamerCooldownMax); }
-        public SpawnConfig withScreamerEnabled(boolean v) { return new SpawnConfig(batchTick, batchSize, villagerBatchSize, playerRadius, villagerRadius, spawnByBiome, minSpawnDist, spawnAttempts, distanceWeight, darkWeight, v, screamerCooldownMin, screamerCooldownMax); }
-        public SpawnConfig withScreamerCooldownMin(int v) { return new SpawnConfig(batchTick, batchSize, villagerBatchSize, playerRadius, villagerRadius, spawnByBiome, minSpawnDist, spawnAttempts, distanceWeight, darkWeight, screamerEnabled, v, screamerCooldownMax); }
-        public SpawnConfig withScreamerCooldownMax(int v) { return new SpawnConfig(batchTick, batchSize, villagerBatchSize, playerRadius, villagerRadius, spawnByBiome, minSpawnDist, spawnAttempts, distanceWeight, darkWeight, screamerEnabled, screamerCooldownMin, v); }
+        public SpawnConfig withBatchTick(int v) { return new SpawnConfig(v, batchSize, villagerBatchSize, playerRadius, villagerRadius, spawnByBiome, minSpawnDist, spawnAttempts, distanceWeight, darkWeight); }
+        public SpawnConfig withBatchSize(int v) { return new SpawnConfig(batchTick, v, villagerBatchSize, playerRadius, villagerRadius, spawnByBiome, minSpawnDist, spawnAttempts, distanceWeight, darkWeight); }
+        public SpawnConfig withVillagerBatchSize(int v) { return new SpawnConfig(batchTick, batchSize, v, playerRadius, villagerRadius, spawnByBiome, minSpawnDist, spawnAttempts, distanceWeight, darkWeight); }
+        public SpawnConfig withPlayerRadius(int v) { return new SpawnConfig(batchTick, batchSize, villagerBatchSize, v, villagerRadius, spawnByBiome, minSpawnDist, spawnAttempts, distanceWeight, darkWeight); }
+        public SpawnConfig withVillagerRadius(int v) { return new SpawnConfig(batchTick, batchSize, villagerBatchSize, playerRadius, v, spawnByBiome, minSpawnDist, spawnAttempts, distanceWeight, darkWeight); }
+        public SpawnConfig withSpawnByBiome(boolean v) { return new SpawnConfig(batchTick, batchSize, villagerBatchSize, playerRadius, villagerRadius, v, minSpawnDist, spawnAttempts, distanceWeight, darkWeight); }
+        public SpawnConfig withMinSpawnDist(int v) { return new SpawnConfig(batchTick, batchSize, villagerBatchSize, playerRadius, villagerRadius, spawnByBiome, v, spawnAttempts, distanceWeight, darkWeight); }
+        public SpawnConfig withSpawnAttempts(int v) { return new SpawnConfig(batchTick, batchSize, villagerBatchSize, playerRadius, villagerRadius, spawnByBiome, minSpawnDist, v, distanceWeight, darkWeight); }
+        public SpawnConfig withDistanceWeight(float v) { return new SpawnConfig(batchTick, batchSize, villagerBatchSize, playerRadius, villagerRadius, spawnByBiome, minSpawnDist, spawnAttempts, v, darkWeight); }
+        public SpawnConfig withDarkWeight(float v) { return new SpawnConfig(batchTick, batchSize, villagerBatchSize, playerRadius, villagerRadius, spawnByBiome, minSpawnDist, spawnAttempts, distanceWeight, v); }
     }
 
     public record WorldConfig(
@@ -341,9 +332,6 @@ public record ZombietideConfig(
     public int spawnAttempts() { return spawn.spawnAttempts(); }
     public float distanceWeight() { return spawn.distanceWeight(); }
     public float darkWeight() { return spawn.darkWeight(); }
-    public boolean screamerEnabled() { return spawn.screamerEnabled(); }
-    public int screamerCooldownMin() { return spawn.screamerCooldownMin(); }
-    public int screamerCooldownMax() { return spawn.screamerCooldownMax(); }
 
     public int globalCap() { return world.globalCap(); }
     public boolean daylightBurn() { return world.daylightBurn(); }
@@ -453,9 +441,6 @@ public record ZombietideConfig(
     public ZombietideConfig withSpawnAttempts(int v) { return withSpawn(spawn.withSpawnAttempts(v)); }
     public ZombietideConfig withDistanceWeight(float v) { return withSpawn(spawn.withDistanceWeight(v)); }
     public ZombietideConfig withDarkWeight(float v) { return withSpawn(spawn.withDarkWeight(v)); }
-    public ZombietideConfig withScreamerEnabled(boolean v) { return withSpawn(spawn.withScreamerEnabled(v)); }
-    public ZombietideConfig withScreamerCooldownMin(int v) { return withSpawn(spawn.withScreamerCooldownMin(v)); }
-    public ZombietideConfig withScreamerCooldownMax(int v) { return withSpawn(spawn.withScreamerCooldownMax(v)); }
 
     // WorldConfig wither
     public ZombietideConfig withGlobalCap(int v) { return withWorld(world.withGlobalCap(v)); }

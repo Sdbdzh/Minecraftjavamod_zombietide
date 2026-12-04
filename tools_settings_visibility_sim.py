@@ -48,7 +48,7 @@ def secs(rows):
 def C(**kw):
     d = dict(playerHordeEnabled=True, playerIntervalRandom=False, playerCountRandom=False,
              villagerHordeEnabled=True, villagerIntervalRandom=False, villagerCountRandom=False,
-             screamerEnabled=True, blockSleep=True, debtMode="cumulative",
+             blockSleep=True, debtMode="cumulative",
              warningEnabled=True, villagerListEnabled=False, hudEnabled=True, atmo=True)
     d.update(kw)
     return d
@@ -77,20 +77,17 @@ for name, cfg in [("总开关关", C(playerHordeEnabled=False)),
     print(f"  {name:22s} -> {n_opt(v):2d} 项  分区={secs(v)}")
 
 # ---------- SPAWN ----------
-S_ON = lambda c: c["screamerEnabled"]
 SPAWN = [("section", "批次", False, None), ("opt", "tick", False, None),
          ("opt", "批量", False, None), ("opt", "村民批量", False, None),
          ("section", "范围", False, None), ("opt", "玩家半径", False, None),
          ("opt", "村民半径", False, None), ("opt", "最小距离", False, None),
          ("opt", "采样", False, None),
-         ("section", "变种", False, None), ("opt", "尖啸者", False, None),
-         ("opt", "冷却min", False, S_ON), ("opt", "冷却max", False, S_ON),
+         ("section", "变种", False, None),
          ("opt", "距离权重", False, None), ("opt", "暗度权重", False, None),
          ("opt", "群系", False, None),
          ("section", "上限", False, None), ("opt", "全局上限", False, None)]
 print("=== SPAWN（全量 14 项）===")
-for name, cfg in [("尖啸开", C()), ("尖啸关", C(screamerEnabled=False))]:
-    print(f"  {name:22s} -> {n_opt(visible(SPAWN, True, cfg)):2d} 项")
+print(f"  固定 11 项 -> {n_opt(visible(SPAWN, True, C())):2d} 项")
 
 # ---------- WORLD ----------
 W_SLEEP = lambda c: c["blockSleep"] and c["villagerHordeEnabled"]
@@ -162,7 +159,7 @@ chk("PLAYER 总开关关只剩1项", n_opt(visible(PLAYER, True, C(playerHordeEn
 chk("PLAYER 全开固定模式5项", n_opt(visible(PLAYER, True, C())) == 5)
 chk("PLAYER 随机间隔6项", n_opt(visible(PLAYER, True, C(playerIntervalRandom=True))) == 6)
 chk("PLAYER 随机双开7项", n_opt(visible(PLAYER, True, C(playerIntervalRandom=True, playerCountRandom=True))) == 7)
-chk("SPAWN 尖啸关12项", n_opt(visible(SPAWN, True, C(screamerEnabled=False))) == 12)
+chk("SPAWN 11项", n_opt(visible(SPAWN, True, C())) == 11)
 chk("WORLD 禁睡关6项", n_opt(visible(WORLD, True, C(blockSleep=False))) == 6)
 chk("WORLD 血债none6项", n_opt(visible(WORLD, True, C(debtMode="none"))) == 6)
 chk("WARNING 关只剩1项", n_opt(visible(WARNING, True, C(warningEnabled=False))) == 1)

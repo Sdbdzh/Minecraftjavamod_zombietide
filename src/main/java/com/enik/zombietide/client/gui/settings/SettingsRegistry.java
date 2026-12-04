@@ -196,10 +196,6 @@ public final class SettingsRegistry {
 
     private static final int MAX_RADIUS = 512;
 
-    /** 【v0.2.156】尖啸者关闭时冷却无意义 */
-    private static final java.util.function.Predicate<SettingsHost> SCREAMER_ON =
-            when(ZombietideConfig::screamerEnabled);
-
     private static final List<SettingRow> SPAWN_ROWS = List.of(
             section("zombietide.settings.common.text7"),
             opt(wInt("zombietide.settings.spawn.item1.name", OptionScope.WORLD, 1, 2000,
@@ -220,14 +216,6 @@ public final class SettingsRegistry {
                     ZombietideConfig::spawnAttempts, ZombietideConfig::withSpawnAttempts)),
 
             section("zombietide.settings.common.text9"),
-            opt(wBool("zombietide.settings.spawn.item12.name", OptionScope.WORLD,
-                    ZombietideConfig::screamerEnabled, ZombietideConfig::withScreamerEnabled)),
-            opt(wInt("zombietide.settings.spawn.item13.name", OptionScope.WORLD, 10, 600,
-                    ZombietideConfig::screamerCooldownMin, ZombietideConfig::withScreamerCooldownMin),
-                    SCREAMER_ON),
-            opt(wInt("zombietide.settings.spawn.item14.name", OptionScope.WORLD, 10, 600,
-                    ZombietideConfig::screamerCooldownMax, ZombietideConfig::withScreamerCooldownMax),
-                    SCREAMER_ON),
             // 【v0.2.156】权重无条件服务所有尸潮落点（findSpawnPos），与「按生物群系生成」无关，
             // 因此保持常显；把群系开关挪到分区末尾，避免被误读成父开关。
             // 权重在配置里是 0.0~1.0 的 float，界面上按 ×100 展示与编辑

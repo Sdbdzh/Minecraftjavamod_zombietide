@@ -60,42 +60,6 @@ public class HordeSpawner {
     private static final String HORDE_STATE_KEY = "zombietide_state"; // 0=active, 1=scattering, 2=despawned（预留，当前无任何写入点，分支不可达）
     /** 【v0.2.90】僵尸出生点（BlockPos.asLong），四散时直接走回这里，取代 Marker 诱饵 */
     public static final String HORDE_SPAWN_POS_KEY = "zombietide_spawn_pos";
-    /** 【v0.2.97】尖啸者标记：5% 尸潮僵尸会被标记，放大体积并在发现玩家后尖叫增援 */
-    public static final String SCREAMER_KEY = "zombietide_screamer";
-    /** 尖啸者生成概率 */
-    private static final float SCREAMER_CHANCE = 0.05F;
-    /** 尖啸者体积倍率（Attributes.SCALE，原版模型/材质包自动跟随）。
-     *  <p>v0.2.99：1.7 → 1.4。用户实测 1.7 太大，1.4 合适。辨识度靠头顶 SOUL 粒子 + 尖叫粒子。 */
-    private static final double SCREAMER_SCALE = 1.4D;
-    /** 尖啸者上次尖叫的游戏 tick（NBT，0 = 从未叫过） */
-    public static final String SCREAMER_LAST_TICK_KEY = "zombietide_screamer_last_tick";
-    /** 尖啸者蓄力完成的计划时刻（NBT，0 = 无蓄力）。蓄力阶段发聚集粒子，到点才真正尖叫。 */
-    public static final String SCREAMER_PENDING_KEY = "zombietide_screamer_pending";
-    /** 蓄力时长：8 tick（0.4 秒） */
-    private static final long SCREAMER_CHARGE_TICKS = 8L;
-    /** 余波持续：40 tick（2 秒） */
-    private static final long SCREAMER_AFTERMATH_TICKS = 40L;
-    /** 同一只尖啸者的尖叫冷却：120 秒 = 2400 tick。
-     *  <p><b>为什么不是 30 秒</b>：84 只僵尸 × 5% ≈ 4 只尖啸者，30 秒冷却 + 每次 8~12 只
-     *  → 增援约 1.0 只/秒，而刷怪引擎只有 0.4 只/秒 → 剩余数无限增长（实测 68→154），
-     *  尸潮永远刷不完。100±20 秒后增援约 0.35~0.5 只/秒，接近刷怪 0.4（如需绝对不雪球可回调基准）。 */
-    private static final long SCREAMER_COOLDOWN_TICKS = 2000L;   // 【v0.2.123】100 秒基准
-    /**
-     * 【v0.2.123】冷却随机浮动 ±20 秒（±400 tick）。
-     * <p><b>【v0.2.142 修 #247】已无读取点</b>：v0.2.125 起冷却改为
-     * {@code config.screamerCooldownMin/Max()} 区间随机，本常量仅作历史参考。
-     * 按项目约定「死代码保留并标注」——保留不删。
-     */
-    @SuppressWarnings("unused")
-    private static final long SCREAMER_COOLDOWN_JITTER = 400L;
-    /** 每只尖啸者本次的冷却值（NBT，尖叫时随机生成并持久化） */
-    private static final String SCREAMER_COOLDOWN_NBT_KEY = "zombietide_screamer_cooldown";
-
-    /** 供重启/区块重载时恢复尖啸者体积（SCALE 属性不持久化） */
-    public static double screamerScale() {
-        return SCREAMER_SCALE;
-    }
-
     // 正在进行的尸潮：target UUID -> 剩余需刷怪数量
     private static final Map<UUID, Integer> activeHordes = new HashMap<>();
     // 已刷出数量
@@ -248,11 +212,6 @@ public class HordeSpawner {
 
     /** 每 tick 更新尸潮刷怪状态（分批生成）+ 更新四散僵尸计时器 */
     public static void update(ServerLevel level, ZombietideConfig config) {
-        // 【v0.3.00】尖啸者检查：每 5 tick 扫一次（三段式粒子需要更细的时间粒度）
-        if (level.getGameTime() % 5L == 0L) {
-            checkScreamers(level, config);
-        }
-
         // 【重启恢复】按 HordeProgressData 重建被重启清空的刷怪状态。
         // 校验目标仍处于当天波次中才恢复；校验不过（波次已结束/跨天）则 remove 自愈。
         var progress = com.enik.zombietide.config.HordeProgressData.get(level);
@@ -391,109 +350,6 @@ public class HordeSpawner {
         }
     }
 
-    /**
-     * 【v0.2.97】尖啸者：发现玩家后尖叫一次并追加增援。
-     * <p><b>每 5 tick</b> 由 {@link #update} 调用（{@code gameTime % 5 == 0}）。只处理带
-     * {@link #SCREAMER_KEY} 标记、state==0（活跃）、且当前目标就是玩家的僵尸。
-     * <p>冷却按配置区间随机：每次尖叫后写入 NBT {@code zombietide_screamer_cooldown}，
-     * 取值 {@code screamerCooldownMin..Max}（默认 80~120 秒），不是固定值。
-     * <p>增援直接循环调用 {@link #spawnZombie}（受 {@code globalCap} 约束），
-     * 不经 {@code activeHordes} 的剩余数——波次刷怪阶段早已结束时也能补人。
-     */
-    private static void checkScreamers(ServerLevel level, ZombietideConfig config) {
-        long now = level.getGameTime();
-        for (UUID zombieUuid : hordeZombieUuids) {
-            var entity = level.getEntity(zombieUuid);
-            if (!(entity instanceof net.minecraft.world.entity.monster.Zombie mob) || !mob.isAlive()) continue;
-            CompoundTag tag = mob.getPersistentData();
-            if (!tag.getBoolean(SCREAMER_KEY)) continue;
-            if (tag.getInt(HORDE_STATE_KEY) != 0) continue;   // 四散中的不叫
-
-            double px = mob.getX();
-            double py = mob.getY() + mob.getBbHeight() * 0.5;
-            double pz = mob.getZ();
-            long lastScream = tag.getLong(SCREAMER_LAST_TICK_KEY);
-            long pending = tag.getLong(SCREAMER_PENDING_KEY);
-
-            // ===== 常驻标识：头顶灵魂火 + 身体周围幽匿粒子（每 5 tick）=====
-            level.sendParticles(net.minecraft.core.particles.ParticleTypes.SOUL_FIRE_FLAME,
-                    mob.getX(), mob.getY() + mob.getBbHeight() + 0.25, mob.getZ(),
-                    2, 0.12, 0.08, 0.12, 0.005);
-            level.sendParticles(net.minecraft.core.particles.ParticleTypes.SCULK_SOUL,
-                    px, py, pz, 2, 0.55, 0.7, 0.55, 0.01);
-
-            // ===== 余波阶段：尖叫后 2 秒内，幽匿粒子持续从体内溢出 =====
-            if (lastScream > 0L && now - lastScream < SCREAMER_AFTERMATH_TICKS) {
-                level.sendParticles(net.minecraft.core.particles.ParticleTypes.SCULK_SOUL,
-                        px, py, pz, 6, 0.9, 1.1, 0.9, 0.015);
-            }
-
-            // ===== 蓄力完成 → 正式尖叫（爆发）=====
-            if (pending > 0L && now >= pending) {
-                tag.putLong(SCREAMER_PENDING_KEY, 0L);
-                tag.putLong(SCREAMER_LAST_TICK_KEY, now);
-                // 【v0.2.125】从世界配置读冷却最小/最大秒数（秒→tick），区间内随机
-                int minSec = Math.max(10, config.screamerCooldownMin());
-                int maxSec = Math.max(minSec, config.screamerCooldownMax());
-                int spanTicks = (maxSec - minSec) * 20;
-                long cooldownTicks = minSec * 20L + (spanTicks > 0 ? RANDOM.nextInt(spanTicks + 1) : 0L);
-                tag.putLong(SCREAMER_COOLDOWN_NBT_KEY, cooldownTicks);
-
-                // 爆发：SHRIEK 向外炸开 + 三层 SONIC_BOOM 同心波 + 暗红尘雾
-                level.sendParticles(new net.minecraft.core.particles.ShriekParticleOption(0),
-                        px, py, pz, 90, 3.0, 1.2, 3.0, 0.16);
-                level.sendParticles(net.minecraft.core.particles.ParticleTypes.SONIC_BOOM,
-                        px, py, pz, 3, 2.0, 0.5, 2.0, 0.01);
-                level.sendParticles(new net.minecraft.core.particles.DustParticleOptions(
-                                new org.joml.Vector3f(0.45F, 0.03F, 0.03F), 1.2F),
-                        px, py, pz, 40, 2.5, 1.0, 2.5, 0.06);
-
-                // 【v0.2.109】空间化尖叫：为避免被几十只僵尸的 HOSTILE 通道叫声淹没，
-                // 改走 MASTER 通道 + 音量 2.0。sounds.json 关掉 stream（短音效不该流式解码）。
-                for (ServerPlayer p : level.getPlayers(p -> p.distanceToSqr(mob) <= 256.0 * 256.0)) {
-                    ModSounds.playAtPosition(p, ModSounds.SCREAMER_CALL,
-                            px, py, pz, net.minecraft.sounds.SoundSource.MASTER, 2.0F, 1.0F);
-                }
-
-                // 【v0.2.105】增援：直接调 spawnZombie 在玩家周围生成 8~12 只，
-                // 目标用尖啸者当前锁定的活玩家（不是 NBT 里可能已死的旧 targetId）。
-                // 生成的僵尸带 horde 标记与 AI，黎明由现有清理机制处理。
-                if (!(mob.getTarget() instanceof ServerPlayer player)) continue;
-                UUID reinforceTarget = player.getUUID();
-                int reinforce = 8 + RANDOM.nextInt(5);
-                // 【v0.2.110】遵守全局上限：增援不能突破 config.globalCap()
-                int available = Math.max(0, config.globalCap() - countHordeZombies(level));
-                int spawned = 0;
-                for (int i = 0; i < reinforce && spawned < available; i++) {
-                    if (spawnZombie(level, reinforceTarget, config, false)) spawned++;
-                }
-
-                ModLog.info("[尖啸者] 僵尸 {} 尖叫，为玩家 {} 增援生成 {} 只",
-                        mob.getUUID(), player.getScoreboardName(), spawned);
-                continue;
-            }
-
-            // ===== 已在蓄力中：等 pending 到点 =====
-            if (pending > 0L) continue;
-
-            // ===== 发起蓄力：锁定玩家 + 冷却结束 =====
-            long cooldown = tag.getLong(SCREAMER_COOLDOWN_NBT_KEY);
-            if (cooldown <= 0L) cooldown = SCREAMER_COOLDOWN_TICKS;   // 老数据兜底
-            if (lastScream > 0L && now - lastScream < cooldown) continue;
-            if (!(mob.getTarget() instanceof ServerPlayer)) continue;
-            // 【v0.2.105】删除 activeHordes/totalCount 前置检查：
-            // 诊断日志证实 5 只尖啸者全卡在这里——刷怪阶段早已结束（剩余 0），
-            // 但僵尸还活着追玩家。尖叫不该依赖"是否还在刷怪"。
-
-            // 蓄力粒子：SCULK_SOUL 延迟 8 tick 出现，形成"向内聚集"的预备感
-            level.sendParticles(new net.minecraft.core.particles.ShriekParticleOption((int) SCREAMER_CHARGE_TICKS),
-                    px, py, pz, 40, 1.8, 0.8, 1.8, 0.03);
-            level.sendParticles(net.minecraft.core.particles.ParticleTypes.SCULK_SOUL,
-                    px, py, pz, 24, 1.2, 1.0, 1.2, 0.02);
-            tag.putLong(SCREAMER_PENDING_KEY, now + SCREAMER_CHARGE_TICKS);
-        }
-    }
-
     // ============ 【v0.2.110】供 ZombieConversionMixin 使用的辅助方法 ============
 
     /** 尸潮目标 UUID 的 NBT 键（mixin 需要读取） */
@@ -502,8 +358,7 @@ public class HordeSpawner {
     /** 需要复制的尸潮 NBT 键列表 */
     public static String[] hordeKeysForMixin() {
         return new String[]{HORDE_TARGET_UUID_KEY, HORDE_WAVE_ID_KEY, HORDE_STATE_KEY,
-                HORDE_SPAWN_POS_KEY, SCREAMER_KEY, SCREAMER_LAST_TICK_KEY, SCREAMER_PENDING_KEY,
-                SCREAMER_COOLDOWN_NBT_KEY};
+                HORDE_SPAWN_POS_KEY};
     }
 
     /** 转化后的新僵尸重新纳入追踪（旧 UUID 移除） */
@@ -580,14 +435,6 @@ public class HordeSpawner {
         tag.putInt(HORDE_STATE_KEY, 0);
         // 【v0.2.90】记录出生点：四散时直接走回这里（不用 Marker 诱饵，性能更好）
         tag.putLong(HORDE_SPAWN_POS_KEY, feetPos.asLong());
-
-        // 【v0.2.97】5% 概率标记为尖啸者：放大体积（原版实体类型不变，兼容僵尸材质包）。
-        // SCALE 属性是 1.21.1 原生、可同步的，渲染与碰撞自动跟随，无需 mixin/自定义实体类。
-        if (config.screamerEnabled() && RANDOM.nextFloat() < SCREAMER_CHANCE) {
-            tag.putBoolean(SCREAMER_KEY, true);
-            var scaleAttr = mob.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.SCALE);
-            if (scaleAttr != null) scaleAttr.setBaseValue(SCREAMER_SCALE);
-        }
 
         // 注入尸潮僵尸行为：主目标锁定 Goal + 永不消失（破门功能已移除）
         HordeZombieBehavior.apply(mob, targetId, config);

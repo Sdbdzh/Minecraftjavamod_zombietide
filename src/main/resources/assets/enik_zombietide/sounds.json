@@ -57,13 +57,5 @@
         "attenuation_distance": 512
       }
     ]
-  },
-  "screamer_call": {
-    "sounds": [
-      {
-        "name": "enik_zombietide:screamer_new",
-        "attenuation_distance": 256
-      }
-    ]
   }
 }
