@@ -166,7 +166,7 @@ public class ModMessages {
     public static final ResourceLocation OMEN_ID = ResourceLocation.fromNamespaceAndPath(
             "enik_zombietide", "omen");
 
-    /** 服务端 -> 客户端：尸潮威胁强度（v0.2.86）。0=无尸潮僵尸锁定你，1=正被锁定。 */
+    /** 服务端 -> 客户端：尸潮威胁强度（v0.2.121 起为 0~1 连续值，见 ThreatPayload）。 */
     public static final ResourceLocation THREAT_ID = ResourceLocation.fromNamespaceAndPath(
             "enik_zombietide", "threat");
 
@@ -294,7 +294,7 @@ public class ModMessages {
         }
     }
 
-    /** 服务端 -> 客户端：尸潮威胁强度（0=未被锁定，1=正被尸潮僵尸锁定） */
+    /** 服务端 -> 客户端：尸潮威胁强度（0~1 连续值 = count/(count+32)，渐近不封顶；0 = 附近无活跃尸潮僵尸） */
     public record ThreatPayload(float strength) implements CustomPacketPayload {
         public static final Type<ThreatPayload> TYPE = new Type<>(THREAT_ID);
 
@@ -638,7 +638,6 @@ public class ModMessages {
                         });
     }
 
-    /** 服务端主动广播配置给所有在线客户端（例如服务器启动时同步给新登录玩家） */
     /**
      * 【v0.2.137】给单个玩家下发权限（登录时调用；与配置广播分开）。
      * <p>判定口径必须与 ConfigToServerPayload 的校验一致：
@@ -791,7 +790,7 @@ public class ModMessages {
         PacketDistributor.sendToPlayer(player, new OmenPayload(strength));
     }
 
-    /** 发送尸潮威胁强度给指定玩家（0=未被锁定，1=正被尸潮僵尸锁定） */
+    /** 发送尸潮威胁强度给指定玩家（0~1 连续值，客户端逐 tick 插值做淡入淡出） */
     public static void sendThreat(ServerPlayer player, float strength) {
         PacketDistributor.sendToPlayer(player, new ThreatPayload(strength));
     }

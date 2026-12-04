@@ -24,7 +24,7 @@ import java.util.UUID;
  *   <li>今天是不是尸潮日——用{@link HordeTimer#isHordeDay(UUID,int,int,ZombietideConfig,boolean)} 5 参绕过窗口版；
  *       6 参版只在 13000~14000 返回 true，白天恒 false，不能用来判预兆。</li>
  *   <li>时刻窗口：dayPhase ∈ [12000, 13000]，即黄昏前约 1 小时（MC 1 游戏小时 = 1000 tick）；
- *       强度从 0 线性升到 1，触发窗口一开始即归零。</li>
+ *       强度从 0.30 线性升到 1.0，触发窗口一开始即归零。</li>
  *   <li>只给主世界、非和平、warningEnabled 的玩家；村民与旁观玩家不参与。</li>
  * </ul>
  * 强度只在变化时下发（量化到 0.05 一档，约每秒最多一次），不每 tick 发包。
@@ -58,7 +58,8 @@ public final class HordeOmenScheduler {
 
         long phase = Math.floorMod(overworld.getDayTime(), 24000L);
         boolean inWindow = phase >= OMEN_START_PHASE && phase < OMEN_END_PHASE;
-        // 预兆窗口内强度从 0 线性升到 1.0（暗红→亮红 + 雾色渐变 + drone 铺垫）。
+        // 预兆窗口内强度从 0.30 线性升到 1.0（暗红→亮红 + 雾色渐变 + drone 铺垫）。
+        // 0.30 起点是有意的：预兆一开始就要能被感知到，若从 0 起开头几乎无效果。
         // v0.2.81 起白天基础强度改为 0（DAYTIME_BASE_STRENGTH=0.0）：白天黄色观感差，用户反馈后回退。
         float rawStrength = inWindow
                 ? 0.30F + 0.70F * (float) (phase - OMEN_START_PHASE) / (float) (OMEN_END_PHASE - OMEN_START_PHASE)

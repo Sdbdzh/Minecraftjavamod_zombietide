@@ -44,7 +44,7 @@ public final class ZombietideAtmosphere {
     private static int flashUntilTick = 0;
     /** 尸潮预兆强度 0~1（v0.2.78，服务端同步）；黄昏前逐渐增强，触发后归零 */
     private static float omenStrength = 0.0F;
-    /** 服务端下发的威胁目标值（0/1，v0.2.86） */
+    /** 服务端下发的威胁强度目标值（0~1 连续值，v0.2.121 起不再是 0/1） */
     private static float threatTarget = 0.0F;
     /** 客户端插值后的威胁强度（0~1），用于雾/视距淡入淡出 */
     private static float threatStrength = 0.0F;
@@ -75,7 +75,7 @@ public final class ZombietideAtmosphere {
         omenStrength = Math.max(0.0F, Math.min(1.0F, strength));
     }
 
-    /** 收到服务端的威胁目标值（0/1）；实际强度由客户端逐 tick 插值，实现淡入淡出。 */
+    /** 收到服务端的威胁强度（0~1 连续值）；实际强度由客户端逐 tick 插值，实现淡入淡出。 */
     public static void onThreatReceived(float strength) {
         threatTarget = Math.max(0.0F, Math.min(1.0F, strength));
     }
@@ -141,7 +141,7 @@ public final class ZombietideAtmosphere {
         if (!inOverworld(mc)) return;
         UUID id = mc.player.getUUID();
         boolean hordeDay = ZombietideHud.isHordeDayFor(id);
-        // v0.2.86：波次判定改为「被尸潮僵尸锁定」的插值强度（带淡入淡出）
+        // v0.2.121：波次判定改为「附近活跃尸潮僵尸数」换算的插值强度（带淡入淡出）
         float threat = threatStrength;
         if (threat <= 0.0F && !hordeDay && omenStrength <= 0.0F) return;
 

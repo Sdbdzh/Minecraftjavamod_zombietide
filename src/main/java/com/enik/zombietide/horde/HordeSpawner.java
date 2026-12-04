@@ -510,8 +510,22 @@ public class HordeSpawner {
     public static void retrackConvertedZombie(ServerLevel level, UUID newUuid, UUID oldUuid) {
         hordeZombieUuids.remove(oldUuid);
         hordeZombieUuids.add(newUuid);
-        scatteringZombies.remove(oldUuid);
-        pendingDespawnZombies.remove(oldUuid);
+        // 【v0.2.143 修 #267】转化时 mixin 会把 state 等 NBT 原样复制给新实体。
+        // 若转化发生在四散窗口内（旧实体 state==1），必须把新 UUID 也登记进
+        // scatteringZombies / pendingDespawnZombies / scatterZombieTarget——
+        // 否则 settleDebtAtBurnTime 只遍历 scatteringZombies.keySet()，新僵尸永远不会被
+        // 23460 discard()，会带着 state=1 永久游荡，还占 globalCap 与 HUD 计数。
+        Integer scatterStart = scatteringZombies.remove(oldUuid);
+        if (scatterStart != null) {
+            scatteringZombies.put(newUuid, scatterStart);
+        }
+        if (pendingDespawnZombies.remove(oldUuid)) {
+            pendingDespawnZombies.add(newUuid);
+        }
+        UUID indexedTarget = scatterZombieTarget.remove(oldUuid);
+        if (indexedTarget != null) {
+            scatterZombieTarget.put(newUuid, indexedTarget);
+        }
     }
 
     /** 在目标背后/视线外刷出一只僵尸，返回是否成功。绝不因找不到刷点而放弃。 */
@@ -807,8 +821,7 @@ public class HordeSpawner {
         // 本次实际转入四散的僵尸数：为 0 说明全是早已 state==1 的存量，
         // 此时不发通知，否则 20 tick 重扫会反复刷「四散开始」
         int newlyScattered = 0;
-        // 每个尸潮只创建一次 marker（避免对每只僵尸都扫一遍世界实体表）
-        java.util.Map<UUID, net.minecraft.world.entity.Entity> markerCache = new java.util.HashMap<>();
+        // v0.2.90 起四散改走 NBT 出生点，不再需要 Marker 缓存（旧 markerCache 已删除）
         for (UUID zombieUuid : toProcess) {
             var entity = level.getEntity(zombieUuid);
             // 尸潮实体包括：Zombie、ZombieVillager、Husk、Drowned、Stray（均带有 horde 标记）
@@ -1506,7 +1519,10 @@ public class HordeSpawner {
     }
 
     /**
-     * 【v0.2.77】找该尸潮目标**已生成且仍存活**的一只僵尸，用于把叫声绑定到实体上播放。
+     * 【v0.2.77】找该尸潮目标**已生成且仍存活**的一只僵尸。
+     * <p><b>【v0.2.143 修 #266】当前无调用点，保留备查。</b>
+     * v0.2.79 起叫声改走坐标版 {@code playAtPosition}，v0.2.87 又删除了「定时在玩家耳边播叫声」，
+     * 实体绑定播放路径不再用于尸潮叫声；本方法仅作实体版播放的备用入口。
      * <p>不依赖可能不完整的 {@code hordeZombieUuids} 集合，直接扫实体表按 NBT 目标 UUID 匹配
      * （与 {@link #countAliveHordeZombies} 同源口径）。叫声每 30 秒~2 分钟才播一次，开销可忽略。
      *

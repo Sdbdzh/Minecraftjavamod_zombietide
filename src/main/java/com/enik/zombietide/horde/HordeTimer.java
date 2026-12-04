@@ -439,7 +439,13 @@ public class HordeTimer {
             nextHordeDay = Math.max(modDay, base + need);
         } else {
             nextHordeDay = modDay + Math.floorMod(interval - 1 - Math.floorMod(modDay, interval), interval);
-            overdue = lastTriggerDay < 0;
+            // 【v0.2.143】过期判定不能只看「从未触发」：
+            // 若距上次触发已超过一个完整周期，说明中间漏了触发（玩家离线 / /time 大跨度跳变，
+            // advanceModDay 只推进 modDay 不补触发）。此时若仍用 lastTriggerDay 作起点，
+            // 起点会落在很久以前 → 进度长期偏高 → DAY X 一直暗红。
+            // 实测：lastTriggerDay=11106897、modDay=11106905（差 8 天 > interval 7）、
+            // 下一个尸潮日是明天 → 旧算法 p=0.83 暗红。改走 overdue 分支后从「昨天」重新起算。
+            overdue = lastTriggerDay < 0 || (modDay - lastTriggerDay) > interval;
         }
 
         // 【v0.2.106】间隔已过期/从未触发时，start 不能用 base（=-1 时是世界开始），

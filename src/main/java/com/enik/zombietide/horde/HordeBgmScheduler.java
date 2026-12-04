@@ -14,7 +14,7 @@ import java.util.Random;
 import java.util.UUID;
 
 /**
- * 尸潮音频调度：**持续低频 drone + 间断僵尸叫声**两层，只发给玩家尸潮触发者。
+ * 尸潮音频调度：**持续低频 drone + 出生叫声**两层。
  * <p>
  * v0.2.70 起拆成两条独立音轨：
  * <ul>
@@ -26,7 +26,8 @@ import java.util.UUID;
  * </ul>
  * 两条音轨用不同的 ResourceLocation，停止包互不误伤；波次结束时一起停。
  * <p>
- * 只对 {@code waveActive=true} 的**玩家**生效；村民尸潮不播放，附近玩家也听不到。
+ * drone 由**威胁态**驱动（v0.2.86 起）：玩家 64 格内存在 state==0 的活跃尸潮僵尸即播放，
+ * <b>不限触发者、不限玩家尸潮还是村民尸潮</b>；叫声只在僵尸出生时按坐标广播给生成半径内玩家。
  * 调度状态仅存在于内存，不写入存档。
  */
 public final class HordeBgmScheduler {

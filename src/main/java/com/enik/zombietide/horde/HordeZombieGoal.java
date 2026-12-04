@@ -27,7 +27,7 @@ import java.util.Set;
  * 核心行为（设计文档 §5.5）：
  * <ul>
  *   <li>主目标存在：每 20 tick 强制锁定为仇恨（优先打你）；寻路失败交给 ZombieAttackGoal 处理</li>
- *   <li>主目标死亡 / 在未加载区块 / 跨维度：改打<b>附近（64 格内）其它尸潮的触发者</b>；
+ *   <li>主目标死亡 / 在未加载区块 / 跨维度：改打<b>附近（128 格内）其它尸潮的触发者</b>；
  *       一个都没有时交给原版索敌（玩家 / 村民 / 铁傀儡）</li>
  *   <li>被攻击：优先反击至少 20 tick（不覆盖 HurtByTargetGoal 设的目标）</li>
  *   <li>进入四散状态（state==1）：清空攻击目标并禁用 MOVE 控制位（阻止原版漫游 Goal 抢导航）；
@@ -100,7 +100,8 @@ public class HordeZombieGoal extends Goal {
     /**
      * Goal 执行期间每 tick 调用（requiresUpdateEveryTick()=true 保证逐 tick 调用）。
      * <ul>
-     *   <li>state==1（scattering）：持续逃离主目标，偏向暗处，避开玩家/村民/铁傀儡</li>
+     *   <li>state==1（scattering）：清空目标、禁用 MOVE 控制位，按 NBT 出生点导航（出生点 ±3 格共 7 个候选点）；
+     *       不索敌、不回避玩家/村民/铁傀儡、不看亮度，路径走完即停在原地直到 23460 清除</li>
      *   <li>state==0（active）：主目标存在时每 20 tick 强制锁定；死亡/未加载时改打附近其它尸潮触发者，都没有则交给原版索敌</li>
      * </ul>
      */

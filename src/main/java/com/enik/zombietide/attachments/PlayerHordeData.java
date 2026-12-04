@@ -16,7 +16,8 @@ public record PlayerHordeData(
         int lastTriggerDay,   // 上次触发尸潮的模组天数
         int waveCount,        // 已触发波次数
         boolean waveActive,   // 当前是否处于尸潮波次中
-        int waveSeq           // 波次序号：每次 startHorde 自增，供血债「按波去重」使用（0 = 未分配）
+        int waveSeq           // 波次序号：由触发路径（HordeTimer / /zombietide trigger）自增；
+                              // v0.1.56 起无消费方，仅保留兼容老存档（0 = 未分配）
 ) {
     public static final Codec<PlayerHordeData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.fieldOf("modDay").forGetter(PlayerHordeData::modDay),

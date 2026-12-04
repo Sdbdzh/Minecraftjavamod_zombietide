@@ -260,7 +260,7 @@ public class ZombietideServerEvents {
         // 分批刷怪
         HordeSpawner.update(overworld, data.getConfig());
 
-        // 尸潮威胁检测（v0.2.86）：玩家被尸潮僵尸锁定 → 氛围/音频统一激活（3 秒去抖）
+        // 尸潮威胁检测（v0.2.121）：玩家 64 格内活跃尸潮僵尸数 → 连续强度，驱动氛围/音频（3 秒去抖）
         HordeThreatDetector.onServerTick(overworld, data.getConfig(), overworld.getGameTime());
 
         // 【v0.2.137】权限实时刷新：op/deop 后每 20 tick 比对一次，变化才发包
