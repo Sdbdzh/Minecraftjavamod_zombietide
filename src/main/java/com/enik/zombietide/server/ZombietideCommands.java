@@ -218,13 +218,10 @@ public class ZombietideCommands {
                 }
                 // 【v0.2.152 重定义】trigger = 提前触发一波与自然触发完全一致的尸潮：
                 // 血债兑现为本波数量并清零，数量/结算/日历全部与自然波相同，仅时间提前。
-                com.enik.zombietide.config.PlayerDebtData debtStore =
-                        com.enik.zombietide.config.PlayerDebtData.get(overworld(source));
-                int totalHorde = hordeSize + debtStore.getDebt(player.getUUID());
-                debtStore.setDebt(player.getUUID(), 0);
-
                 // 【v0.2.149 修 #284】四散窗口（>= 23460 - despawnSeconds*20）内开波会被
                 // HordeSpawner.update() 立即作废（一只都刷不出来），提前拦截避免静默 no-op。
+                // 【v0.2.153 自查修正】此拦截必须在 setDebt(0) 之前——否则拦截命中时
+                // 血债已被清零但波次没开，血债凭空丢失。
                 long phase = player.serverLevel().getDayTime() % 24000L;
                 long scatterStart = 23460L - config.despawnSeconds() * 20L;
                 if (phase >= scatterStart) {
@@ -233,6 +230,10 @@ public class ZombietideCommands {
                             + " 秒（四散窗口内），现在开波僵尸会被立即作废，请等日出后重试"));
                     continue;
                 }
+                com.enik.zombietide.config.PlayerDebtData debtStore =
+                        com.enik.zombietide.config.PlayerDebtData.get(overworld(source));
+                int totalHorde = hordeSize + debtStore.getDebt(player.getUUID());
+                debtStore.setDebt(player.getUUID(), 0);
                 int newWaveSeq = Math.max(0, debtStore.getWaveSeq(player.getUUID())) + 1;
                 debtStore.setWaveSeq(player.getUUID(), newWaveSeq);
                 player.setData(ModAttachments.PLAYER_HORDE.get(),
