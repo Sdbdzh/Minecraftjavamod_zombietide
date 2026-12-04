@@ -221,8 +221,13 @@ public class ZombietideCommands {
                 // 若这里把血债计入本波又保留，结算时 oldDebt + survivors 会重复计债。
                 int totalHorde = hordeSize;
 
+                // 【v0.2.147】手动触发也要记录本波序号（SavedData，离线可读），
+                // 否则结算时 last_only 无法区分本波新增。血债本身按注释保留、不消耗。
+                int newWaveSeq = data.waveSeq() + 1;
+                com.enik.zombietide.config.PlayerDebtData.get(overworld(source))
+                        .setWaveSeq(player.getUUID(), newWaveSeq);
                 player.setData(ModAttachments.PLAYER_HORDE.get(),
-                        new PlayerHordeData(data.modDay(), data.modDay(), data.waveCount() + 1, true, data.waveSeq() + 1));
+                        new PlayerHordeData(data.modDay(), data.modDay(), data.waveCount() + 1, true, newWaveSeq));
 
                 HordeWarning.triggerPlayerHorde(player.serverLevel(), player, config);
                 HordeSpawner.startHorde(player.serverLevel(), player.getUUID(), player, totalHorde, config, false, config.playerRadius());

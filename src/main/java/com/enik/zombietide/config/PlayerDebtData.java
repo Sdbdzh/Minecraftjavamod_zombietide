@@ -52,8 +52,11 @@ public class PlayerDebtData extends SavedData {
     );
 
     /**
-     * @param settledWave 【当前仅写入、不读取】原「按波次去重」标记（v0.1.55），
-     *                    v0.1.56 起无消费方；保留是为了 Codec 向后兼容老存档
+     * @param settledWave 【v0.2.147 起启用】最近一次触发/结算的波次序号。
+     *                    <p>原本是 v0.1.55 的「按波次去重」标记，v0.1.56 后闲置；
+     *                    v0.2.147 复用它存放「当前波次」，让血债结算在<b>玩家离线时</b>
+     *                    也能拿到波次号（附件读不到，SavedData 可读）。
+     *                    <p>-1 = 从未触发。Codec 键名保留 {@code settledWave} 以兼容老存档。
      */
     public record Entry(int debt, long lastSettledDay, int settledWave) {
         public static final Codec<Entry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -109,6 +112,25 @@ public class PlayerDebtData extends SavedData {
         return e == null ? 0 : e.debt();
     }
 
+    /**
+     * 【v0.2.147】写入当前波次序号（触发尸潮时调用）。
+     * <p>存进 {@code settledWave} 字段——SavedData 持久化，玩家离线后仍可读取，
+     * 解决「离线时 currentWaveSeq 返回 0 → last_only 统计不到」的问题。
+     */
+    public void setWaveSeq(UUID uuid, int waveSeq) {
+        Entry e = entries.get(uuid);
+        int debt = e == null ? 0 : e.debt();
+        long day = e == null ? Long.MIN_VALUE : e.lastSettledDay();
+        entries.put(uuid, new Entry(debt, day, waveSeq));
+        setDirty();
+    }
+
+    /** 【v0.2.147】读取当前波次序号（离线可读）；无记录返回 -1 */
+    public int getWaveSeq(UUID uuid) {
+        Entry e = entries.get(uuid);
+        return e == null ? -1 : e.settledWave();
+    }
+
     public void setDebt(UUID uuid, int debt) {
         Entry e = entries.get(uuid);
         long day = e == null ? Long.MIN_VALUE : e.lastSettledDay();
@@ -118,7 +140,10 @@ public class PlayerDebtData extends SavedData {
     }
 
     /**
-     * 【当前无调用点，保留备查】该目标的这一波是否已经结算过血债。
+     * 【当前无调用点，保留备查；⚠️ v0.2.147 起语义已变更，勿直接使用】
+     * <p>{@code settledWave} 现在存放的是「当前波次号」（由 {@link #setWaveSeq} 写入），
+     * 不再是「已结算波次」。调用本方法会把当前波次误判为「已结算」。
+     * <p>该目标的这一波是否已经结算过血债。
      * <p>v0.1.55 引入「按波次去重」，v0.1.56 改为结算点唯一（只有 23460 起火结算）后不再需要判断。
      * 保留以便将来若加回第二个结算点时直接复用。
      * <p>{@code waveSeq <= 0} 表示波次未分配（初始态 / 重置后），<b>永不判为已结算</b>——
@@ -130,7 +155,10 @@ public class PlayerDebtData extends SavedData {
         return e != null && e.settledWave() == waveSeq;
     }
 
-    /** 【当前无调用点，保留备查】标记该目标的这一波已结算（v0.1.56 起结算点唯一，波次去重已废弃）。 */
+    /**
+     * 【当前无调用点，保留备查；⚠️ v0.2.147 起语义已变更，勿直接使用】
+     * <p>会把 {@code settledWave} 覆盖成「已结算波次」，破坏 {@link #getWaveSeq} 的当前波次语义。
+     */
     public void markWaveSettled(UUID uuid, int waveSeq) {
         Entry e = entries.get(uuid);
         int debt = e == null ? 0 : e.debt();

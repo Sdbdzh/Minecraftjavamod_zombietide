@@ -514,9 +514,12 @@ public class HordeTimer {
             debtData.register(player.getUUID());
             debtData.setDebt(player.getUUID(), 0);
 
+            // 【v0.2.147】记录本波序号到 SavedData：结算时（含玩家离线）按它区分本波新增
+            int newWaveSeq = hordeData.waveSeq() + 1;
+            debtData.setWaveSeq(player.getUUID(), newWaveSeq);
             player.setData(ModAttachments.PLAYER_HORDE.get(),
                     new PlayerHordeData(hordeData.modDay(), modDay,
-                            hordeData.waveCount() + 1, true, hordeData.waveSeq() + 1));
+                            hordeData.waveCount() + 1, true, newWaveSeq));
 
             HordeWarning.triggerPlayerHorde(overworld, player, config);
             HordeSpawner.startHorde(overworld, player.getUUID(), player, totalHorde, config, false, config.playerRadius());
@@ -656,9 +659,12 @@ public class HordeTimer {
             debtData.register(player.getUUID());
             debtData.setDebt(player.getUUID(), 0);
 
+            // 【v0.2.147】记录本波序号到 SavedData（跳变补偿路径）
+            int newWaveSeq = hordeData.waveSeq() + 1;
+            debtData.setWaveSeq(player.getUUID(), newWaveSeq);
             player.setData(ModAttachments.PLAYER_HORDE.get(),
                     new PlayerHordeData(hordeData.modDay(), targetModDay,
-                            hordeData.waveCount() + 1, true, hordeData.waveSeq() + 1));
+                            hordeData.waveCount() + 1, true, newWaveSeq));
 
             HordeWarning.triggerPlayerHorde(overworld, player, config);
             HordeSpawner.startHorde(overworld, player.getUUID(), player, totalHorde, config, false, config.playerRadius());
@@ -749,9 +755,12 @@ public class HordeTimer {
             debtData.register(player.getUUID());
             debtData.setDebt(player.getUUID(), 0);
 
+            // 【v0.2.147】记录本波序号到 SavedData（绕过窗口路径）
+            int newWaveSeq = hordeData.waveSeq() + 1;
+            debtData.setWaveSeq(player.getUUID(), newWaveSeq);
             player.setData(ModAttachments.PLAYER_HORDE.get(),
                     new PlayerHordeData(hordeData.modDay(), modDay,
-                            hordeData.waveCount() + 1, true, hordeData.waveSeq() + 1));
+                            hordeData.waveCount() + 1, true, newWaveSeq));
 
             HordeWarning.triggerPlayerHorde(overworld, player, config);
             HordeSpawner.startHorde(overworld, player.getUUID(), player, totalHorde, config, false, config.playerRadius());

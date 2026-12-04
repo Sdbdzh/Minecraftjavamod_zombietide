@@ -191,7 +191,7 @@ public class HordeSpawner {
         }
         seenHordesThisSession.add(targetId);
         // 【v0.2.146】缓存本波序号：spawnZombie 会把它写进每只僵尸的 NBT
-        currentWaveSeqCache.put(targetId, currentWaveSeq(level, targetId));
+        currentWaveSeqCache.put(targetId, waveSeqOf(level, targetId));
         activeHordes.put(targetId, total);
         spawnedCount.put(targetId, 0);
         totalCount.put(targetId, total);
@@ -295,7 +295,7 @@ public class HordeSpawner {
                 batchTimer.put(targetId, Math.max(1, config.batchTick()));
                 // 【v0.2.146】恢复路径不经过 startHorde，必须在这里补填波次缓存，
                 // 否则续刷的僵尸 wave_id 写成 0，与真实 waveSeq 不匹配 → last_only 统计为 0。
-                currentWaveSeqCache.putIfAbsent(targetId, currentWaveSeq(level, targetId));
+                currentWaveSeqCache.putIfAbsent(targetId, waveSeqOf(level, targetId));
                 if (entry.villager()) {
                     villagerHordeRadii.put(targetId, (double) config.villagerRadius());
                 }
@@ -987,6 +987,17 @@ public class HordeSpawner {
     }
 
     /**
+     * 【v0.2.147】取「本波序号」，供血债结算与僵尸 NBT 写入共用。
+     * <p>优先读 {@code PlayerDebtData}（SavedData，**玩家离线也能读**）——触发时由
+     * {@code HordeTimer} / {@code /zombietide trigger} 写入；读不到时回退
+     * {@link #currentWaveSeq}（村民走调度表、老存档无记录）。
+     */
+    private static int waveSeqOf(ServerLevel level, UUID targetId) {
+        int fromDebt = com.enik.zombietide.config.PlayerDebtData.get(level).getWaveSeq(targetId);
+        return fromDebt > 0 ? fromDebt : currentWaveSeq(level, targetId);
+    }
+
+    /**
      * 按存活数结算单个目标的血债（起火结算与时间跳变强制清除共用同一套规则）。
      *
      * @param survivors 当前存活的尸潮僵尸数
@@ -1006,11 +1017,11 @@ public class HordeSpawner {
         int newDebt;
         if ("last_only".equals(debtMode)) {
             // 【v0.2.146】只记「本波新增」的残留：按 waveSeq 过滤，排除上波血债加成过来的僵尸。
-            // waveSeq <= 0 表示拿不到波次号（玩家已离线 / 老存档无标记）→ 回退到全部残留，
-            // 避免把血债误算成 0。
+            // 【v0.2.147】波次号统一从 PlayerDebtData 取，玩家离线也能拿到；
+            // 只有从未触发过（waveSeq <= 0）才会是 0，此时本波本就没有僵尸。
             int fresh = waveSeq > 0
                     ? countHordeZombiesByTargetAndWave(level, targetId, waveSeq)
-                    : survivors;
+                    : 0;
             newDebt = Math.min(config.debtCap(), fresh);
         } else if ("none".equals(debtMode)) {
             newDebt = 0;
@@ -1038,7 +1049,7 @@ public class HordeSpawner {
             if (!debtData.isKnown(targetId)) continue;
 
             int survivorCount = countHordeZombiesByTarget(level, targetId);
-            int waveSeq = currentWaveSeq(level, targetId);
+            int waveSeq = waveSeqOf(level, targetId);
             String debtMode = config.debtMode();
             // 统一走 settleDebtForTarget（v0.1.56 起不做按波去重，结算点唯一）
             Integer settled = settleDebtForTarget(level, config, debtData, targetId, survivorCount, waveSeq);
@@ -1215,7 +1226,7 @@ public class HordeSpawner {
             UUID targetId = e.getKey();
             int survivors = e.getValue();
             Integer newDebt = settleDebtForTarget(level, config, debtData, targetId, survivors,
-                    currentWaveSeq(level, targetId));
+                    waveSeqOf(level, targetId));
             if (newDebt != null) {
                 settledDebt.put(targetId, newDebt);
                 ModLog.info("时间跳变提前结算：目标 {} 幸存 {} 只 → 血债 {}（模式：{}）",
