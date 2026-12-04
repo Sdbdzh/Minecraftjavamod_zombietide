@@ -249,6 +249,11 @@ public class ZombietideCommands {
                         .append(clickableUUID(player.getUUID()))
                         .append(Component.literal(") 触发玩家尸潮（数量 " + totalHorde + "）"))
                         .withStyle(ChatFormatting.RED), false);
+                // 【v0.2.150 修 #282】明确告知与自然触发的差异，避免 OP 误以为等价
+                source.sendSuccess(() -> Component.literal(
+                                "§7与自然触发的区别：本波数量§f不含血债加成§7；结算时血债§f只增不减§7"
+                                        + "（自然触发会把血债兑现成本波僵尸并清零，本命令不会）")
+                        .withStyle(ChatFormatting.GRAY), false);
                 successCount++;
 
             } else if (entity instanceof Villager villager) {
@@ -288,6 +293,11 @@ public class ZombietideCommands {
                         .append(clickableUUID(villager.getUUID()))
                         .append(Component.literal(") 触发村民尸潮（数量 " + finalHordeSize + "）"))
                         .withStyle(ChatFormatting.RED), false);
+                // 【v0.2.150】村民不记血债，差异说明与之不同
+                source.sendSuccess(() -> Component.literal(
+                                "§7与自然触发的区别：村民尸潮§f不记血债§7，本命令仅提前开启一波；"
+                                        + "同样占用当日触发日（当天黄昏不会再自动触发）")
+                        .withStyle(ChatFormatting.GRAY), false);
                 successCount++;
             }
         }

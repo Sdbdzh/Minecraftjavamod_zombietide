@@ -997,14 +997,27 @@ public class HordeSpawner {
      *                  第二个结算点时直接复用。调用方仍传 {@code currentWaveSeq(...)} 的返回值。
      * @return 结算后的血债值；{@code null} 表示跳过（目标未在血债表注册）
      */
+    /**
+     * @param keepOldDebt 【v0.2.150 修 #282】是否保留结算前的旧血债（取较大值）。
+     *   <ul>
+     *     <li>{@code true}（23460 起火结算）：手动触发（{@code /zombietide trigger}）不会清零血债，
+     *         此时旧债仍代表场上没清掉的僵尸，取 {@code max(旧债, 本波残留)} 保证「血债只增不减」；
+     *         自然触发在触发瞬间已把血债清零（兑现成僵尸），旧债为 0，max 不影响结果。</li>
+     *     <li>{@code false}（时间跳变清场）：血债对应的僵尸就在场上，{@code survivors} 已是真实值，
+     *         不能再与旧债取 max，否则会保留虚高的旧值。</li>
+     *   </ul>
+     */
     private static Integer settleDebtForTarget(ServerLevel level, ZombietideConfig config,
                                                com.enik.zombietide.config.PlayerDebtData debtData,
-                                               UUID targetId, int survivors, int waveSeq) {
+                                               UUID targetId, int survivors, int waveSeq,
+                                               boolean keepOldDebt) {
         if (!debtData.isKnown(targetId)) return null;
         // v0.1.56：不再做「同一波已结算」跳过——结算点只剩 23460（与跳天强制清除）两处，
         // 且跳天路径会 clearPending，23460 的 drainPending 拿不到它，本身不会重复。
 
         String debtMode = config.debtMode();
+        // 【v0.2.150 修 #282】旧血债：自然触发时已被清零（=0），手动触发时保留原值。
+        int oldDebt = keepOldDebt ? debtData.getDebt(targetId) : 0;
         int newDebt;
         if ("last_only".equals(debtMode)) {
             // 【v0.2.146】只记「本波新增」的残留：按 waveSeq 过滤，排除上波血债加成过来的僵尸。
@@ -1013,15 +1026,17 @@ public class HordeSpawner {
             int fresh = waveSeq > 0
                     ? countHordeZombiesByTargetAndWave(level, targetId, waveSeq)
                     : 0;
-            newDebt = Math.min(config.debtCap(), fresh);
+            newDebt = Math.max(oldDebt, fresh);
         } else if ("none".equals(debtMode)) {
             newDebt = 0;
         } else {
             // 【v0.2.146】cumulative = 场上残留总量。
             // 旧写法 getDebt + survivors 里的 getDebt 在触发时已被清零（血债已兑现成僵尸），
             // 恒为 0，等于 survivors；去掉这个恒零项，避免误导。
-            newDebt = Math.min(config.debtCap(), survivors);
+            // 【v0.2.150】再与 oldDebt 取 max：手动触发未清零时保留旧债（只增不减）。
+            newDebt = Math.max(oldDebt, survivors);
         }
+        newDebt = Math.min(config.debtCap(), newDebt);
         if (survivors == 0) newDebt = 0; // 全灭清零
         debtData.setDebt(targetId, newDebt);
         return newDebt;
@@ -1043,7 +1058,8 @@ public class HordeSpawner {
             int waveSeq = waveSeqOf(level, targetId);
             String debtMode = config.debtMode();
             // 统一走 settleDebtForTarget（v0.1.56 起不做按波去重，结算点唯一）
-            Integer settled = settleDebtForTarget(level, config, debtData, targetId, survivorCount, waveSeq);
+            // 23460 起火结算：保留旧债（手动触发不清零，血债只增不减）
+            Integer settled = settleDebtForTarget(level, config, debtData, targetId, survivorCount, waveSeq, true);
             if (settled == null) continue;
             int newDebt = settled;
 
@@ -1216,8 +1232,9 @@ public class HordeSpawner {
         for (var e : survivorsByTarget.entrySet()) {
             UUID targetId = e.getKey();
             int survivors = e.getValue();
+            // 跳变清场：血债对应的僵尸就在场上，survivors 已是真实值，不与旧债取 max
             Integer newDebt = settleDebtForTarget(level, config, debtData, targetId, survivors,
-                    waveSeqOf(level, targetId));
+                    waveSeqOf(level, targetId), false);
             if (newDebt != null) {
                 settledDebt.put(targetId, newDebt);
                 ModLog.info("时间跳变提前结算：目标 {} 幸存 {} 只 → 血债 {}（模式：{}）",
