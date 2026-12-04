@@ -795,6 +795,11 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
      * 本机配置（HUD/氛围）纯客户端，人人可见。
      * <p>权限包未收到时按普通玩家处理（保守，避免误显示）。
      */
+    /** 【v0.2.155】当前玩家是否有世界级配置权限（OP 2+ / 单机房主） */
+    private boolean canWorldConfig() {
+        return com.enik.zombietide.network.ClientPermission.canModifyWorldConfig();
+    }
+
     private boolean isCategoryVisible(SettingsCategory cat) {
         return switch (cat) {
             case PLAYER, VILLAGER, SPAWN, WORLD, WARNING, LOG ->
@@ -831,12 +836,12 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
      */
     private List<SettingRow> currentRows() {
         if (!isSearching()) {
-            return SettingsRegistry.rowsFor(this.currentTab);
+            return SettingsRegistry.visibleRowsFor(this.currentTab, canWorldConfig());
         }
         String q = this.searchQuery.trim().toLowerCase(Locale.ROOT);
         List<SettingRow> out = new ArrayList<>();
         for (SettingsCategory cat : visibleCategories()) {
-            for (SettingRow row : SettingsRegistry.rowsFor(cat)) {
+            for (SettingRow row : SettingsRegistry.visibleRowsFor(cat, canWorldConfig())) {
                 if (row instanceof SettingRow.OptionRow optRow) {
                     OptionEntry e = optRow.entry();
                     if (matchesSearch(e, cat, q)) {
@@ -907,7 +912,7 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
     /** 某分类的选项数量（侧栏右侧显示，方案 3.1 布局图要求） */
     private int optionCountOf(SettingsCategory cat) {
         int n = 0;
-        for (SettingRow row : SettingsRegistry.rowsFor(cat)) {
+        for (SettingRow row : SettingsRegistry.visibleRowsFor(cat, canWorldConfig())) {
             if (row instanceof SettingRow.OptionRow) {
                 n++;
             }
@@ -1039,7 +1044,7 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
     private void resetCurrentPage() {
         boolean touchedWorld = false;
         boolean touchedClient = false;
-        for (SettingRow row : SettingsRegistry.rowsFor(this.currentTab)) {
+        for (SettingRow row : SettingsRegistry.visibleRowsFor(this.currentTab, canWorldConfig())) {
             if (row instanceof SettingRow.OptionRow optRow) {
                 OptionEntry e = optRow.entry();
                 e.writer().accept(this, e.defaultValue());

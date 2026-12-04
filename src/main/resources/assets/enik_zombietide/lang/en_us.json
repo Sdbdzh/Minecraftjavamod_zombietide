@@ -327,6 +327,5 @@
   "zombietide.settings.log.item2.tip": "Not recommended to disable long-term - these are the first clue when something goes wrong.",
   "zombietide.settings.log.item3.name": "Log DEBUG",
   "zombietide.settings.log.item3.desc": "Per-batch details (individual spawns, waveActive resets)",
-  "zombietide.settings.log.item3.tip": "Off by default. Enable temporarily when diagnosing; produces many lines.",
-  "zombietide.settings.hud.server.section": "Server-wide Display (OP only)"
+  "zombietide.settings.log.item3.tip": "Off by default. Enable temporarily when diagnosing; produces many lines."
 }

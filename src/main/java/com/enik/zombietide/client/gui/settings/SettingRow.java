@@ -5,8 +5,15 @@ package com.enik.zombietide.client.gui.settings;
  */
 public sealed interface SettingRow {
 
-    /** 分区标题（带分隔线） */
-    record SectionRow(String titleKey) implements SettingRow {
+    /**
+     * 分区标题（带分隔线）。
+     *
+     * @param requiresOp 【v0.2.155】为 true 时，整段分区（标题 + 后续项）只对
+     *                   OP 2+ / 单机房主显示；普通玩家完全看不到这一段。
+     *                   用于「村民列表」这类世界级功能组——普通玩家既改不了，
+     *                   也不该看到其中的列表参数（等同透视信息的入口）。
+     */
+    record SectionRow(String titleKey, boolean requiresOp) implements SettingRow {
     }
 
     /** 纯文本注释行 */

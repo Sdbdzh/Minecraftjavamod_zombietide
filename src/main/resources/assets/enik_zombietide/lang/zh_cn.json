@@ -327,6 +327,5 @@
   "zombietide.settings.log.item2.tip": "关闭后不再输出 WARN。不建议长期关闭——这些是发现问题的第一线索。",
   "zombietide.settings.log.item3.name": "记录 DEBUG 日志",
   "zombietide.settings.log.item3.desc": "批次级细节（单只僵尸生成、waveActive 重置等）",
-  "zombietide.settings.log.item3.tip": "默认关闭。排查具体问题时临时开启，会产生较多日志。",
-  "zombietide.settings.hud.server.section": "服务器级显示（需 OP）"
+  "zombietide.settings.log.item3.tip": "默认关闭。排查具体问题时临时开启，会产生较多日志。"
 }

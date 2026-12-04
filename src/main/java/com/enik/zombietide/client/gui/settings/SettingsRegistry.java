@@ -28,6 +28,27 @@ public final class SettingsRegistry {
 
     // ==================== 对外入口 ====================
 
+    /**
+     * 【v0.2.155】按权限过滤后的行列表：{@code canWorld=false} 时整段跳过
+     * {@link SettingRow.SectionRow#requiresOp()} 为 true 的分区（标题及其后所有项，
+     * 直到下一个分区标题）。
+     * <p>渲染、侧栏项数统计、重置本页三处必须统一用它，否则会出现「看到 15 项但只重置了 12 项」。
+     */
+    public static List<SettingRow> visibleRowsFor(SettingsCategory category, boolean canWorld) {
+        List<SettingRow> all = rowsFor(category);
+        if (canWorld) return all;
+        java.util.List<SettingRow> out = new java.util.ArrayList<>(all.size());
+        boolean skip = false;
+        for (SettingRow row : all) {
+            if (row instanceof SettingRow.SectionRow s) {
+                skip = s.requiresOp();
+                if (skip) continue;
+            }
+            if (!skip) out.add(row);
+        }
+        return out;
+    }
+
     /** 取某个分类的全部行（顺序即渲染顺序） */
     public static List<SettingRow> rowsFor(SettingsCategory category) {
         return switch (category) {
@@ -223,17 +244,15 @@ public final class SettingsRegistry {
                     hud -> Math.round(hud.villagerHordeScale() * 10),
                     (hud, v) -> hud.withVillagerHordeScale(v / 10.0f))),
 
-            section("zombietide.settings.common.text21"),
+            // 【v0.2.155】「村民列表」分区：第一项即总开关（与「玩家尸潮/村民尸潮/警告提示」同构），
+            // 后面才是列表参数。整段仅 OP 可见——普通玩家既改不了，也不该看到列表入口（等同透视）。
+            sectionOp("zombietide.settings.common.text21"),
+            opt(wBool("zombietide.settings.hud.item2.name", OptionScope.WORLD,
+                    ZombietideConfig::villagerListEnabled, ZombietideConfig::withVillagerListEnabled)),
             opt(hInt("zombietide.settings.hud.item11.name", 1, 512,
                     HudConfig::villagerHordeDisplayRange, HudConfig::withVillagerHordeDisplayRange)),
             opt(hInt("zombietide.settings.hud.item12.name", 1, 200,
-                    HudConfig::villagerHordeMaxEntries, HudConfig::withVillagerHordeMaxEntries)),
-
-            // 【v0.2.154 修】村民列表开关回归 HUD 分类（它控制的是 HUD 显示行为），
-            // 但保持世界级作用域（v0.2.144 起全员统一、需 OP，防透视）——作用域由徽标标示，分类不跟着变。
-            section("zombietide.settings.hud.server.section"),
-            opt(wBool("zombietide.settings.hud.item2.name", OptionScope.WORLD,
-                    ZombietideConfig::villagerListEnabled, ZombietideConfig::withVillagerListEnabled))
+                    HudConfig::villagerHordeMaxEntries, HudConfig::withVillagerHordeMaxEntries))
     );
 
     // ==================== 日志（世界级，需 OP） ====================
@@ -396,7 +415,12 @@ public final class SettingsRegistry {
     // ==================== 行构造辅助 ====================
 
     private static SettingRow section(String titleKey) {
-        return new SettingRow.SectionRow(titleKey);
+        return new SettingRow.SectionRow(titleKey, false);
+    }
+
+    /** 【v0.2.155】仅 OP 可见的分区：普通玩家整段（标题 + 后续项）都不渲染 */
+    private static SettingRow sectionOp(String titleKey) {
+        return new SettingRow.SectionRow(titleKey, true);
     }
 
     private static SettingRow note(String textKey) {
