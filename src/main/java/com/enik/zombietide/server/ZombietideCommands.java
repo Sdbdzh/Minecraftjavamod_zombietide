@@ -211,32 +211,28 @@ public class ZombietideCommands {
                             + inProgress + " 只未刷出），已跳过。如需强制重开，请先执行 /zombietide debug clear"));
                     continue;
                 }
-                // 【v0.2.149 修 #284】四散窗口（>= 23460 - despawnSeconds*20）内开波会被
-                // HordeSpawner.update() 立即作废，一只都刷不出来，但命令仍报成功。
-                // 提前拦截并明确告知，避免静默 no-op。
-                long phase = player.serverLevel().getDayTime() % 24000L;
-                long scatterStart = 23460L - config.despawnSeconds() * 20L;
-                if (phase >= scatterStart) {
-                    source.sendFailure(Component.literal("玩家 " + player.getScoreboardName()
-                            + " 当前已进入四散窗口（距日出不足 " + config.despawnSeconds()
-                            + " 秒），无法开启新一波，请等日出后重试"));
-                    continue;
-                }
                 PlayerHordeData data = ModAttachments.getPlayerHordeData(player);
                 int hordeSize = config.playerCount();
                 if (config.playerCountRandom()) {
                     hordeSize = HordeSpawner.rollHordeSize(config.playerCountMin(), config.playerCountMax());
                 }
-                // 【保留血债】调试触发不消耗血债：不把血债计入本波，也不清零，
-                // 血债原样保留给下一次常规波次（常规触发才会 hordeSize + bloodDebt 并清零）。
-                // 若这里把血债计入本波又保留，结算时 oldDebt + survivors 会重复计债。
-                int totalHorde = hordeSize;
-
-                // 【v0.2.147】手动触发也要记录本波序号（SavedData，离线可读），
-                // 否则结算时 last_only 无法区分本波新增。血债本身按注释保留、不消耗。
-                // 【v0.2.148 修 #271】基数取 PlayerDebtData 持久化值（附件 waveSeq 会被 4 参重建清零）
+                // 【v0.2.152 重定义】trigger = 提前触发一波与自然触发完全一致的尸潮：
+                // 血债兑现为本波数量并清零，数量/结算/日历全部与自然波相同，仅时间提前。
                 com.enik.zombietide.config.PlayerDebtData debtStore =
                         com.enik.zombietide.config.PlayerDebtData.get(overworld(source));
+                int totalHorde = hordeSize + debtStore.getDebt(player.getUUID());
+                debtStore.setDebt(player.getUUID(), 0);
+
+                // 【v0.2.149 修 #284】四散窗口（>= 23460 - despawnSeconds*20）内开波会被
+                // HordeSpawner.update() 立即作废（一只都刷不出来），提前拦截避免静默 no-op。
+                long phase = player.serverLevel().getDayTime() % 24000L;
+                long scatterStart = 23460L - config.despawnSeconds() * 20L;
+                if (phase >= scatterStart) {
+                    source.sendFailure(Component.literal("玩家 " + player.getScoreboardName()
+                            + " 距日出不足 " + config.despawnSeconds()
+                            + " 秒（四散窗口内），现在开波僵尸会被立即作废，请等日出后重试"));
+                    continue;
+                }
                 int newWaveSeq = Math.max(0, debtStore.getWaveSeq(player.getUUID())) + 1;
                 debtStore.setWaveSeq(player.getUUID(), newWaveSeq);
                 player.setData(ModAttachments.PLAYER_HORDE.get(),
@@ -249,16 +245,6 @@ public class ZombietideCommands {
                         .append(clickableUUID(player.getUUID()))
                         .append(Component.literal(") 触发玩家尸潮（数量 " + totalHorde + "）"))
                         .withStyle(ChatFormatting.RED), false);
-                // 【v0.2.151 修】差异说明必须按当前血债模式生成，不能写死——
-                // 「不结转」模式下结算会把血债归零，与「只增不减」相反。
-                final String debtHint = switch (config.debtMode()) {
-                    case "none" -> "结算时血债§c归零§7（当前为「不结转」模式）";
-                    case "last_only" -> "结算时只记本波新增残留，且§f不低于原有血债";
-                    default -> "结算时取「原有血债」与「本波残留」的较大值，§f不会减少";
-                };
-                source.sendSuccess(() -> Component.literal(
-                                "§7与自然触发的区别：本波数量§f不含血债加成§7；" + debtHint)
-                        .withStyle(ChatFormatting.GRAY), false);
                 successCount++;
 
             } else if (entity instanceof Villager villager) {
@@ -298,11 +284,6 @@ public class ZombietideCommands {
                         .append(clickableUUID(villager.getUUID()))
                         .append(Component.literal(") 触发村民尸潮（数量 " + finalHordeSize + "）"))
                         .withStyle(ChatFormatting.RED), false);
-                // 【v0.2.150】村民不记血债，差异说明与之不同
-                source.sendSuccess(() -> Component.literal(
-                                "§7与自然触发的区别：村民尸潮§f不记血债§7，本命令仅提前开启一波；"
-                                        + "同样占用当日触发日（当天黄昏不会再自动触发）")
-                        .withStyle(ChatFormatting.GRAY), false);
                 successCount++;
             }
         }
