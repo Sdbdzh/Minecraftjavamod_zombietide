@@ -249,10 +249,15 @@ public class ZombietideCommands {
                         .append(clickableUUID(player.getUUID()))
                         .append(Component.literal(") 触发玩家尸潮（数量 " + totalHorde + "）"))
                         .withStyle(ChatFormatting.RED), false);
-                // 【v0.2.150 修 #282】明确告知与自然触发的差异，避免 OP 误以为等价
+                // 【v0.2.151 修】差异说明必须按当前血债模式生成，不能写死——
+                // 「不结转」模式下结算会把血债归零，与「只增不减」相反。
+                final String debtHint = switch (config.debtMode()) {
+                    case "none" -> "结算时血债§c归零§7（当前为「不结转」模式）";
+                    case "last_only" -> "结算时只记本波新增残留，且§f不低于原有血债";
+                    default -> "结算时取「原有血债」与「本波残留」的较大值，§f不会减少";
+                };
                 source.sendSuccess(() -> Component.literal(
-                                "§7与自然触发的区别：本波数量§f不含血债加成§7；结算时血债§f只增不减§7"
-                                        + "（自然触发会把血债兑现成本波僵尸并清零，本命令不会）")
+                                "§7与自然触发的区别：本波数量§f不含血债加成§7；" + debtHint)
                         .withStyle(ChatFormatting.GRAY), false);
                 successCount++;
 
