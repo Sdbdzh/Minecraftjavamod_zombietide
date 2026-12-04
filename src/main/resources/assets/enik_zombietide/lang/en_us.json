@@ -101,9 +101,9 @@
   "zombietide.settings.hud.item12.desc": "Max number of rows",
   "zombietide.settings.hud.item12.name": "Max Entries",
   "zombietide.settings.hud.item12.tip": "Taken from the nearest after sorting.",
-  "zombietide.settings.hud.item2.desc": "Lists nearby villagers below the HUD",
-  "zombietide.settings.hud.item2.name": "Show Nearby Villagers",
-  "zombietide.settings.hud.item2.tip": "Sorted by distance, limited to the configured count.",
+  "zombietide.settings.hud.item2.desc": "List nearby villagers below the HUD (server-wide, requires OP)",
+  "zombietide.settings.hud.item2.name": "Show Nearby Villager Hordes",
+  "zombietide.settings.hud.item2.tip": "World-level toggle: when enabled, all players can see nearby villagers' DAY X and distance. Off by default.",
   "zombietide.settings.hud.item3.desc": "Renders DAY X in bold",
   "zombietide.settings.hud.item3.name": "Bold DAY X",
   "zombietide.settings.hud.item3.tip": "Only affects the player's DAY X text.",
@@ -317,9 +317,6 @@
   "zombietide.settings.warning.item8.name": "Zombie Spawn Call",
   "zombietide.settings.warning.item8.desc": "Random scream when a horde zombie spawns",
   "zombietide.settings.warning.item8.tip": "Independent of background music. On by default; turning off silences spawn calls.",
-  "zombietide.settings.villager.item10.name": "Show Nearby Villager Hordes",
-  "zombietide.settings.villager.item10.desc": "List nearby villagers below the HUD (server-wide, requires OP)",
-  "zombietide.settings.villager.item10.tip": "World-level toggle: when enabled, all players can see nearby villagers' DAY X and distance. Off by default.",
   "zombietide.settings.tab.log": "Logging",
   "zombietide.settings.common.text23": "Server Logging",
   "zombietide.settings.log.item1.name": "Log INFO",
@@ -330,5 +327,6 @@
   "zombietide.settings.log.item2.tip": "Not recommended to disable long-term - these are the first clue when something goes wrong.",
   "zombietide.settings.log.item3.name": "Log DEBUG",
   "zombietide.settings.log.item3.desc": "Per-batch details (individual spawns, waveActive resets)",
-  "zombietide.settings.log.item3.tip": "Off by default. Enable temporarily when diagnosing; produces many lines."
+  "zombietide.settings.log.item3.tip": "Off by default. Enable temporarily when diagnosing; produces many lines.",
+  "zombietide.settings.hud.server.section": "Server-wide Display (OP only)"
 }

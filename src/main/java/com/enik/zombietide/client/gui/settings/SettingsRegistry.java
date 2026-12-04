@@ -95,11 +95,7 @@ public final class SettingsRegistry {
             opt(wInt("zombietide.settings.villager.item8.name", OptionScope.VILLAGER, 1, 1024,
                     ZombietideConfig::villagerCountMin, ZombietideConfig::withVillagerCountMin)),
             opt(wInt("zombietide.settings.villager.item9.name", OptionScope.VILLAGER, 1, 1024,
-                    ZombietideConfig::villagerCountMax, ZombietideConfig::withVillagerCountMax)),
-
-            // 【v0.2.144】村民列表总开关：世界级、全员统一、需 OP（原先每个玩家各自开关，等同透视外挂）
-            opt(wBool("zombietide.settings.villager.item10.name", OptionScope.VILLAGER,
-                    ZombietideConfig::villagerListEnabled, ZombietideConfig::withVillagerListEnabled))
+                    ZombietideConfig::villagerCountMax, ZombietideConfig::withVillagerCountMax))
     );
 
     // ==================== 生成性能 ====================
@@ -231,7 +227,13 @@ public final class SettingsRegistry {
             opt(hInt("zombietide.settings.hud.item11.name", 1, 512,
                     HudConfig::villagerHordeDisplayRange, HudConfig::withVillagerHordeDisplayRange)),
             opt(hInt("zombietide.settings.hud.item12.name", 1, 200,
-                    HudConfig::villagerHordeMaxEntries, HudConfig::withVillagerHordeMaxEntries))
+                    HudConfig::villagerHordeMaxEntries, HudConfig::withVillagerHordeMaxEntries)),
+
+            // 【v0.2.154 修】村民列表开关回归 HUD 分类（它控制的是 HUD 显示行为），
+            // 但保持世界级作用域（v0.2.144 起全员统一、需 OP，防透视）——作用域由徽标标示，分类不跟着变。
+            section("zombietide.settings.hud.server.section"),
+            opt(wBool("zombietide.settings.hud.item2.name", OptionScope.WORLD,
+                    ZombietideConfig::villagerListEnabled, ZombietideConfig::withVillagerListEnabled))
     );
 
     // ==================== 日志（世界级，需 OP） ====================
