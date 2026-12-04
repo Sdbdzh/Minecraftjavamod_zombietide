@@ -70,6 +70,18 @@ public class ZombietideServerEvents {
         ModMessages.clearPermissionCache(event.getEntity().getUUID());
     }
 
+    /**
+     * 【v0.2.142 修 #227】重生/跨维度后清服务端权限下发缓存。
+     * <p>客户端 Clone 事件会把权限重置为「普通玩家」，但服务端 LAST_PERMISSION_SENT
+     * 的 key 未变 → refreshPermissions() 直接 return 不重发 → OP 重生后设置页永久无权限。
+     * 清掉缓存后下一次 20 tick 刷新会无条件重发。
+     */
+    @SubscribeEvent
+    public static void onPlayerClone(PlayerEvent.Clone event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        ModMessages.clearPermissionCache(player.getUUID());
+    }
+
     /** 玩家登入：将当前配置发送给客户端，同步模组天数 */
     @SubscribeEvent
     public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {

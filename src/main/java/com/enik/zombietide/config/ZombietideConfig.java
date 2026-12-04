@@ -214,7 +214,8 @@ public record ZombietideConfig(
             boolean blockNaturalSpawn,
             boolean morningWarningSound,   // 清晨提醒音效
             boolean scatterSound,          // 四散音效
-            boolean hordeBgmSound          // 尸潮背景音乐（仅玩家尸潮触发者）
+            boolean hordeBgmSound,         // 尸潮背景音乐（仅玩家尸潮触发者）
+            boolean spawnCallSound         // 【v0.2.142】僵尸出生叫声（独立开关）
     ) {
         public static final Codec<WarningConfig> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.BOOL.fieldOf("warningEnabled").forGetter(WarningConfig::warningEnabled),
@@ -224,20 +225,22 @@ public record ZombietideConfig(
                 // 新增字段用 optionalFieldOf：旧存档 NBT 缺少这些键时读取默认值 true，不会解码失败
                 Codec.BOOL.optionalFieldOf("morningWarningSound", true).forGetter(WarningConfig::morningWarningSound),
                 Codec.BOOL.optionalFieldOf("scatterSound", true).forGetter(WarningConfig::scatterSound),
-                Codec.BOOL.optionalFieldOf("hordeBgmSound", true).forGetter(WarningConfig::hordeBgmSound)
+                Codec.BOOL.optionalFieldOf("hordeBgmSound", true).forGetter(WarningConfig::hordeBgmSound),
+                Codec.BOOL.optionalFieldOf("spawnCallSound", true).forGetter(WarningConfig::spawnCallSound)
         ).apply(instance, WarningConfig::new));
 
         public static WarningConfig defaults() {
-            return new WarningConfig(true, true, true, true, true, true, true);
+            return new WarningConfig(true, true, true, true, true, true, true, true);
         }
 
-        public WarningConfig withWarningEnabled(boolean v) { return new WarningConfig(v, warningTitle, warningSound, blockNaturalSpawn, morningWarningSound, scatterSound, hordeBgmSound); }
-        public WarningConfig withWarningTitle(boolean v) { return new WarningConfig(warningEnabled, v, warningSound, blockNaturalSpawn, morningWarningSound, scatterSound, hordeBgmSound); }
-        public WarningConfig withWarningSound(boolean v) { return new WarningConfig(warningEnabled, warningTitle, v, blockNaturalSpawn, morningWarningSound, scatterSound, hordeBgmSound); }
-        public WarningConfig withBlockNaturalSpawn(boolean v) { return new WarningConfig(warningEnabled, warningTitle, warningSound, v, morningWarningSound, scatterSound, hordeBgmSound); }
-        public WarningConfig withMorningWarningSound(boolean v) { return new WarningConfig(warningEnabled, warningTitle, warningSound, blockNaturalSpawn, v, scatterSound, hordeBgmSound); }
-        public WarningConfig withScatterSound(boolean v) { return new WarningConfig(warningEnabled, warningTitle, warningSound, blockNaturalSpawn, morningWarningSound, v, hordeBgmSound); }
-        public WarningConfig withHordeBgmSound(boolean v) { return new WarningConfig(warningEnabled, warningTitle, warningSound, blockNaturalSpawn, morningWarningSound, scatterSound, v); }
+        public WarningConfig withWarningEnabled(boolean v) { return new WarningConfig(v, warningTitle, warningSound, blockNaturalSpawn, morningWarningSound, scatterSound, hordeBgmSound, spawnCallSound); }
+        public WarningConfig withWarningTitle(boolean v) { return new WarningConfig(warningEnabled, v, warningSound, blockNaturalSpawn, morningWarningSound, scatterSound, hordeBgmSound, spawnCallSound); }
+        public WarningConfig withWarningSound(boolean v) { return new WarningConfig(warningEnabled, warningTitle, v, blockNaturalSpawn, morningWarningSound, scatterSound, hordeBgmSound, spawnCallSound); }
+        public WarningConfig withBlockNaturalSpawn(boolean v) { return new WarningConfig(warningEnabled, warningTitle, warningSound, v, morningWarningSound, scatterSound, hordeBgmSound, spawnCallSound); }
+        public WarningConfig withMorningWarningSound(boolean v) { return new WarningConfig(warningEnabled, warningTitle, warningSound, blockNaturalSpawn, v, scatterSound, hordeBgmSound, spawnCallSound); }
+        public WarningConfig withScatterSound(boolean v) { return new WarningConfig(warningEnabled, warningTitle, warningSound, blockNaturalSpawn, morningWarningSound, v, hordeBgmSound, spawnCallSound); }
+        public WarningConfig withHordeBgmSound(boolean v) { return new WarningConfig(warningEnabled, warningTitle, warningSound, blockNaturalSpawn, morningWarningSound, scatterSound, v, spawnCallSound); }
+        public WarningConfig withSpawnCallSound(boolean v) { return new WarningConfig(warningEnabled, warningTitle, warningSound, blockNaturalSpawn, morningWarningSound, scatterSound, hordeBgmSound, v); }
     }
 
     public record HudConfig(
@@ -369,6 +372,8 @@ public record ZombietideConfig(
     public boolean morningWarningSound() { return warning.morningWarningSound(); }
     public boolean scatterSound() { return warning.scatterSound(); }
     public boolean hordeBgmSound() { return warning.hordeBgmSound(); }
+    /** 【v0.2.142】僵尸出生叫声独立开关 */
+    public boolean spawnCallSound() { return warning.spawnCallSound(); }
 
     public boolean hudEnabled() { return hud.hudEnabled(); }
     public String hudPosition() { return hud.hudPosition(); }
@@ -450,6 +455,7 @@ public record ZombietideConfig(
     public ZombietideConfig withMorningWarningSound(boolean v) { return withWarning(warning.withMorningWarningSound(v)); }
     public ZombietideConfig withScatterSound(boolean v) { return withWarning(warning.withScatterSound(v)); }
     public ZombietideConfig withHordeBgmSound(boolean v) { return withWarning(warning.withHordeBgmSound(v)); }
+    public ZombietideConfig withSpawnCallSound(boolean v) { return withWarning(warning.withSpawnCallSound(v)); }
 
     // HudConfig wither
     public ZombietideConfig withHudEnabled(boolean v) { return withHud(hud.withHudEnabled(v)); }

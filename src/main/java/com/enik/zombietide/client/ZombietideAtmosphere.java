@@ -50,8 +50,8 @@ public final class ZombietideAtmosphere {
     private static float threatStrength = 0.0F;
     /** 威胁淡入淡出速度：每 tick 变化量（20 tick = 1 秒完成过渡） */
     private static final float THREAT_LERP_STEP = 0.05F;
-    /** 闪光总时长（tick）：0.6 秒，短促不闹 */
-    private static final int FLASH_TICKS = 24;   // 【v0.2.116】12→24 tick（0.6s→1.2s）
+    /** 闪光总时长（tick）：v0.2.116 由 12（0.6s）延长到 24（1.2s），短促但不至于一闪而过 */
+    private static final int FLASH_TICKS = 24;
 
     private ZombietideAtmosphere() {
     }
@@ -59,8 +59,9 @@ public final class ZombietideAtmosphere {
     /** 收到服务端的尸潮触发闪光包：记录一个短促闪烁窗口。 */
     public static void onHordeFlash() {
         flashUntilTick = clientTicks + FLASH_TICKS;
-        // 【v0.2.117】镜头下沉改用触发包作为触发源（原来用 threatTarget 上升沿，
-        // 但触发时僵尸还在 150 格外、威胁强度=0，导致下沉永不触发）
+        // 【v0.2.117】镜头下沉的第一条触发源：尸潮触发包。
+        // 触发瞬间僵尸还在 150 格外、威胁强度=0，靠 threatTarget 上升沿会永不触发，
+        // 因此以触发包为准。第二条源见 onClientTick（威胁重现时补触发）。
         waveStartTick = clientTicks;
     }
 
@@ -110,7 +111,8 @@ public final class ZombietideAtmosphere {
             lastWaveActive = false;
             return;
         }
-        // 镜头下沉触发源改为威胁从无到有（替代原 waveActive 上升沿）
+        // 镜头下沉的第二条触发源：威胁从无到有。
+        // 与 onHordeFlash 的触发包互补——玩家主动走进尸潮（非触发瞬间）时也能下沉。
         boolean active = threatTarget > 0.5F;
         if (active && !lastWaveActive) {
             waveStartTick = clientTicks;

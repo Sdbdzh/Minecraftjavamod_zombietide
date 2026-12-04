@@ -94,10 +94,12 @@ public class ModMessages {
     public static final ResourceLocation PLAYER_MOD_DAY_ID = ResourceLocation.fromNamespaceAndPath(
             "enik_zombietide", "player_mod_day");
 
-    /** 玩家 HUD 状态同步（共 9 个字段 = playerUuid + 8 项数据）。
-     *  <p>数据字段：modDay / hordeDay（是否尸潮日）/ waveActive（是否进行中）/ bloodDebt（血债）/
-     *  activePlayerHordes / activeVillagerHordes / aliveHordeZombies（后三项为全局统计）/
-     *  hordeProgress（v0.2.91：距下次尸潮预兆期开始的进度 0~1，驱动 DAY X 渐进红）。
+    /** 玩家 HUD 状态同步（共 11 个字段 = playerUuid + 10 项数据）。
+     *  <p>数据字段：modDay / hordeDay（黄昏窗口版，供雾色）/ waveActive（是否进行中）/ bloodDebt（血债）/
+     *  activePlayerHordes / activeVillagerHordes / aliveHordeZombies（三项全局统计，供 overlay）/
+     *  hordeProgress（距下次尸潮预兆期开始的进度 0~1，驱动 DAY X 渐进红）/
+     *  hordeDayToday（v0.2.94：整天版尸潮日，二态模式用）/
+     *  ownAliveHordeZombies（v0.2.141：当前玩家**自己的**存活尸潮僵尸数，DAY X 次行用）。
      *  <p>客户端没有 attachment 与 SavedData，这些值只能由服务端下发。 */
     public record PlayerModDayPayload(UUID playerUuid, int modDay, boolean hordeDay,
                                       boolean waveActive, int bloodDebt,
@@ -400,6 +402,7 @@ public class ModMessages {
                 buf.writeBoolean(c.morningWarningSound());
                 buf.writeBoolean(c.scatterSound());
                 buf.writeBoolean(c.hordeBgmSound());
+                buf.writeBoolean(c.spawnCallSound());
                 // HUD
                 buf.writeBoolean(c.hudEnabled());
                 buf.writeBoolean(c.showVillagerHorde());
@@ -471,6 +474,7 @@ public class ModMessages {
                 boolean morningWarningSound = buf.readBoolean();
                 boolean scatterSound = buf.readBoolean();
                 boolean hordeBgmSound = buf.readBoolean();
+                boolean spawnCallSound = buf.readBoolean();
                 // HUD
                 boolean hudEnabled = buf.readBoolean();
                 boolean showVillagerHorde = buf.readBoolean();
@@ -507,7 +511,7 @@ public class ModMessages {
                         ),
                         new ZombietideConfig.WarningConfig(
                                 warningEnabled, warningTitle, warningSound, blockNaturalSpawn,
-                                morningWarningSound, scatterSound, hordeBgmSound
+                                morningWarningSound, scatterSound, hordeBgmSound, spawnCallSound
                         ),
                         new ZombietideConfig.HudConfig(
                                 hudEnabled, showVillagerHorde, hudPosition, hudX, hudY,

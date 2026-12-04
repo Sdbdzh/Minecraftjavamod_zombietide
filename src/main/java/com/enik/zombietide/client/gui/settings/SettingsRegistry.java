@@ -11,7 +11,7 @@ import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
 
 /**
- * 设置页全部选项的**声明式定义**（共 63 项，6 个分类）。
+ * 设置页全部选项的**声明式定义**（按分类组织的静态表；具体项数见 {@link #rowsFor}）。
  * <p>这是 P1 重构的核心：把原来散落在屏幕类 {@code init()} 里约 460 行的命令式
  * {@code addCheckbox/addIntField} 调用，收敛成一张按分类组织的静态表。
  * <p>新增一个设置项只需要在这里加一行，不用碰任何布局/渲染代码。
@@ -185,6 +185,8 @@ public final class SettingsRegistry {
                     ZombietideConfig::scatterSound, ZombietideConfig::withScatterSound)),
             opt(wBool("zombietide.settings.warning.item6.name", OptionScope.WORLD,
                     ZombietideConfig::hordeBgmSound, ZombietideConfig::withHordeBgmSound)),
+            opt(wBool("zombietide.settings.warning.item8.name", OptionScope.WORLD,
+                    ZombietideConfig::spawnCallSound, ZombietideConfig::withSpawnCallSound)),
 
             section("zombietide.settings.common.text17"),
             opt(wInt("zombietide.settings.warning.item7.name", OptionScope.VILLAGER, 1, 512,

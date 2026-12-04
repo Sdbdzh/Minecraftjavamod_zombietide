@@ -313,5 +313,8 @@
   "zombietide.settings.hud.item15.tip": "仅本机显示偏好。血债为 0 时该行自动隐藏。",
   "zombietide.settings.hud.item16.name": "DAY X 显示僵尸数",
   "zombietide.settings.hud.item16.desc": "波次中在天数下方显示存活的尸潮僵尸数",
-  "zombietide.settings.hud.item16.tip": "仅本机显示偏好。非波次时该行自动隐藏。"
+  "zombietide.settings.hud.item16.tip": "仅本机显示偏好。非波次时该行自动隐藏。",
+  "zombietide.settings.warning.item8.name": "僵尸出生叫声",
+  "zombietide.settings.warning.item8.desc": "尸潮僵尸出生时随机发出的叫声",
+  "zombietide.settings.warning.item8.tip": "独立于背景音乐。默认开启；关闭后僵尸出生不再发声。"
 }

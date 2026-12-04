@@ -73,8 +73,18 @@ public class VillagerScheduleData extends SavedData {
     public VillagerScheduleData() {
     }
 
+    /**
+     * 取调度条目，缺失时创建默认条目（modDay=0 / lastTriggerDay=-1）。
+     * <p>【v0.2.142 修 #248】新建分支必须 {@code setDirty()}：否则广播路径
+     * （每 20 tick 对所有已加载村民调用 get()）在 prune 后重建的条目不会落盘，
+     * 且 HUD 会短暂显示 DAY 0。
+     * <p>只读场景请用 {@link #getScheduleOrNull(UUID)}，避免为无关 UUID 建条目。
+     */
     public ScheduleEntry get(UUID villagerUuid) {
-        return schedules.computeIfAbsent(villagerUuid, k -> new ScheduleEntry(0, -1, 0, false));
+        boolean absent = !schedules.containsKey(villagerUuid);
+        ScheduleEntry entry = schedules.computeIfAbsent(villagerUuid, k -> new ScheduleEntry(0, -1, 0, false));
+        if (absent) setDirty();
+        return entry;
     }
 
     /** 只读查询（不建条目）：恢复逻辑用，避免为无关 UUID 建空调度 */

@@ -58,8 +58,8 @@ public final class HordeOmenScheduler {
 
         long phase = Math.floorMod(overworld.getDayTime(), 24000L);
         boolean inWindow = phase >= OMEN_START_PHASE && phase < OMEN_END_PHASE;
-        // v0.2.80：尸潮日白天给基础强度 0.3（DAY X 暗红提示"今天有尸潮"），
-        // 黄昏前 1 小时从 0.3 线性升到 1.0（暗红→亮红 + 雾色渐变 + drone 铺垫）。
+        // 预兆窗口内强度从 0 线性升到 1.0（暗红→亮红 + 雾色渐变 + drone 铺垫）。
+        // v0.2.81 起白天基础强度改为 0（DAYTIME_BASE_STRENGTH=0.0）：白天黄色观感差，用户反馈后回退。
         float rawStrength = inWindow
                 ? 0.30F + 0.70F * (float) (phase - OMEN_START_PHASE) / (float) (OMEN_END_PHASE - OMEN_START_PHASE)
                 : DAYTIME_BASE_STRENGTH;
@@ -88,7 +88,7 @@ public final class HordeOmenScheduler {
             ModMessages.sendOmen(player, effectiveStep / (float) STRENGTH_STEPS);
 
             // 只在「曾经处于黄昏预兆态」时处理退出，避免波次期每 tick 误停刚起播的波次 drone。
-            // 白天基础强度 0.3 只给 HUD 暗红提示，不播 drone（否则白天就响 3 分钟太吵）。
+            // 白天基础强度为 0，不播 drone；只有进入黄昏预兆窗口才铺垫。
             boolean wasInDuskOmen = last != null && last > Math.round(DAYTIME_BASE_STRENGTH * STRENGTH_STEPS);
             if (hordeDayToday && inDuskWindow) {
                 Integer played = DRONE_PLAYED_STEP.get(id);

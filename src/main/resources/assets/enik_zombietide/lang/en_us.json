@@ -313,5 +313,8 @@
   "zombietide.settings.hud.item15.tip": "Client-side only. The line hides itself when debt is 0.",
   "zombietide.settings.hud.item16.name": "Show Zombie Count on DAY X",
   "zombietide.settings.hud.item16.desc": "Show alive horde zombies below the day counter during waves",
-  "zombietide.settings.hud.item16.tip": "Client-side only. The line hides itself outside waves."
+  "zombietide.settings.hud.item16.tip": "Client-side only. The line hides itself outside waves.",
+  "zombietide.settings.warning.item8.name": "Zombie Spawn Call",
+  "zombietide.settings.warning.item8.desc": "Random scream when a horde zombie spawns",
+  "zombietide.settings.warning.item8.tip": "Independent of background music. On by default; turning off silences spawn calls."
 }

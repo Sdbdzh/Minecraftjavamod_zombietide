@@ -78,7 +78,13 @@ public class HordeSpawner {
      *  → 增援约 1.0 只/秒，而刷怪引擎只有 0.4 只/秒 → 剩余数无限增长（实测 68→154），
      *  尸潮永远刷不完。100±20 秒后增援约 0.35~0.5 只/秒，接近刷怪 0.4（如需绝对不雪球可回调基准）。 */
     private static final long SCREAMER_COOLDOWN_TICKS = 2000L;   // 【v0.2.123】100 秒基准
-    /** 【v0.2.123】冷却随机浮动 ±20 秒（±400 tick），实际范围 1600~2400 tick */
+    /**
+     * 【v0.2.123】冷却随机浮动 ±20 秒（±400 tick）。
+     * <p><b>【v0.2.142 修 #247】已无读取点</b>：v0.2.125 起冷却改为
+     * {@code config.screamerCooldownMin/Max()} 区间随机，本常量仅作历史参考。
+     * 按项目约定「死代码保留并标注」——保留不删。
+     */
+    @SuppressWarnings("unused")
     private static final long SCREAMER_COOLDOWN_JITTER = 400L;
     /** 每只尖啸者本次的冷却值（NBT，尖叫时随机生成并持久化） */
     private static final String SCREAMER_COOLDOWN_NBT_KEY = "zombietide_screamer_cooldown";
@@ -386,11 +392,13 @@ public class HordeSpawner {
     }
 
     /**
-     * 【v0.2.97】尖啸者：发现玩家后尖叫一次并追加 8~12 只增援。
-     * <p>每 20 tick 由 {@link #update} 调用。只处理带 {@link #SCREAMER_KEY} 标记、
-     * state==0（活跃）、且当前目标就是玩家的僵尸；同一只 30 秒冷却（NBT 记录游戏 tick）。
-     * <p>增援走方案 A：直接往 {@code activeHordes} 剩余数追加，由刷怪引擎自然产出——
-     * 不另开独立刷怪路径，黎明清理/血债结算/进度持久化全部复用现有逻辑。
+     * 【v0.2.97】尖啸者：发现玩家后尖叫一次并追加增援。
+     * <p><b>每 5 tick</b> 由 {@link #update} 调用（{@code gameTime % 5 == 0}）。只处理带
+     * {@link #SCREAMER_KEY} 标记、state==0（活跃）、且当前目标就是玩家的僵尸。
+     * <p>冷却按配置区间随机：每次尖叫后写入 NBT {@code zombietide_screamer_cooldown}，
+     * 取值 {@code screamerCooldownMin..Max}（默认 80~120 秒），不是固定值。
+     * <p>增援直接循环调用 {@link #spawnZombie}（受 {@code globalCap} 约束），
+     * 不经 {@code activeHordes} 的剩余数——波次刷怪阶段早已结束时也能补人。
      */
     private static void checkScreamers(ServerLevel level, ZombietideConfig config) {
         long now = level.getGameTime();
@@ -594,6 +602,8 @@ public class HordeSpawner {
      */
     private static void maybePlaySpawnCall(ServerLevel level, net.minecraft.world.entity.Mob mob,
                                            ZombietideConfig config) {
+        // 【v0.2.142】独立开关：出生叫声不再挂在「尸潮背景音乐」下
+        if (!config.spawnCallSound()) return;
         long now = level.getGameTime();
         if (now - LAST_SPAWN_CALL_TICK < SPAWN_CALL_COOLDOWN_TICKS) return;
         if (RANDOM.nextFloat() >= SPAWN_CALL_CHANCE) return;

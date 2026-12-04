@@ -330,8 +330,8 @@ public class ZombietideCommands {
      * 客户端存在静态字段 {@code ZombietideHud.infoOverlayEnabled}，因此<b>客户端重启后状态丢失</b>，
      * 需要重新执行本命令。控制台/命令方块没有客户端渲染环境，直接拒绝。
      *
-     * <p>面板还受 HUD 总开关 {@code hudEnabled} 约束（{@code ZombietideHud.render} 开头就 return），
-     * 关闭时给出提示但不阻止命令执行。
+     * <p>面板还受 HUD 总开关 {@code hudEnabled} 约束（{@code ZombietideHud.render} 开头就 return）；
+     * <b>开启</b>面板时给出排查提示，但不阻止命令执行（服务端读不到客户端的 HUD 开关）。
      *
      * <p><b>本方法为无参入口</b>：按服务端记录的当前状态取反（执行一次开、再执行一次关）。
      */

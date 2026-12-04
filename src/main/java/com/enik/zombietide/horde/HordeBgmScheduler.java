@@ -21,8 +21,8 @@ import java.util.UUID;
  *   <li><b>drone（底层）</b>：{@link ModSounds#HORDE_DRONE}，进入波次立即播放，
  *       素材约 3 分 42 秒，到点重播一次实现近似无缝循环（MC 的 SoundEvent 无原生 loop）。
  *       音量 0.35，作为持续压迫底噪，不抢叫声。</li>
- *   <li><b>叫声（顶层）</b>：{@link ModSounds#HORDE_BGM} 的 5 段变体，每隔随机 30 秒 ~ 2 分钟播一段，
- *       作为「远处有东西」的间断预警。间隔从**本次开始播放**时刻起算。</li>
+ *   <li><b>叫声</b>：{@link ModSounds#HORDE_CALL} 的 5 段变体，由 {@code HordeSpawner.maybePlaySpawnCall()}
+ *       在僵尸出生时以 50% 概率触发（3 秒冷却），按生成坐标发包；受「僵尸出生叫声」独立开关控制。</li>
  * </ul>
  * 两条音轨用不同的 ResourceLocation，停止包互不误伤；波次结束时一起停。
  * <p>
@@ -43,6 +43,14 @@ public final class HordeBgmScheduler {
 
     /** 玩家 UUID -> drone 下一次重播的服务端 tick */
     private static final Map<UUID, Long> DRONE_REPLAY_TICK = new HashMap<>();
+
+    /**
+     * 【v0.2.142 修 #226】ThreatDetector 起播 drone 后登记到期时间，
+     * 避免本调度器在同一 tick 看到 null 又起播一次（激活瞬间双播）。
+     */
+    public static void markDroneStarted(UUID playerId, long now) {
+        DRONE_REPLAY_TICK.put(playerId, now + DRONE_DURATION_TICKS - DRONE_REPLAY_LEAD_TICKS);
+    }
 
     private HordeBgmScheduler() {
     }
