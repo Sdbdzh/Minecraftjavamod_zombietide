@@ -47,7 +47,7 @@ public final class SettingsRegistry {
                 continue;
             }
             if (skip) continue;
-            if (row instanceof SettingRow.OptionRow o && !o.visibleFor(host)) continue;
+            if (row instanceof SettingRow.OptionRow o && !o.visibleFor(host, canWorld)) continue;
             out.add(row);
         }
         return dropEmptySections(out);
@@ -332,6 +332,7 @@ public final class SettingsRegistry {
             opt(dayGradientRedEntry(), HUD_ON),
             opt(showDebtEntry(), HUD_ON),
             opt(showAliveCountEntry(), HUD_ON),
+            // 【v0.2.157】村民粗体属纯 UI 偏好：列表开启后普通玩家可自行调整
             opt(hBool("zombietide.settings.hud.item4.name", HudConfig::villagerHordeBold, HudConfig::withVillagerHordeBold),
                     HUD_LIST_ON),
 
@@ -351,13 +352,16 @@ public final class SettingsRegistry {
                     (hud, v) -> hud.withVillagerHordeScale(v / 10.0f)),
                     HUD_LIST_ON),
 
-            // 【v0.2.155】「村民列表」分区：第一项即总开关（与「玩家尸潮/村民尸潮/警告提示」同构），
-            // 后面才是列表参数。整段仅 OP 可见——普通玩家既改不了，也不该看到列表入口（等同透视）。
-            sectionOp("zombietide.settings.common.text21"),
-            opt(wBool("zombietide.settings.hud.item2.name", OptionScope.WORLD,
+            // 【v0.2.157】「村民列表」分区：第一项即总开关（与「玩家尸潮/村民尸潮/警告提示」同构）。
+            // 权限按项区分（策划定义）：
+            //   - 开关「显示附近村民尸潮信息」= OP 专属（普通玩家不能开，防透视）
+            //   - 「显示距离」= OP 专属（决定能看多远，属公平性参数）
+            //   - 「最大显示数量」= 普通玩家可调（纯 UI 偏好：列表最多列几条）
+            section("zombietide.settings.common.text21"),
+            optOp(wBool("zombietide.settings.hud.item2.name", OptionScope.WORLD,
                     ZombietideConfig::villagerListEnabled, ZombietideConfig::withVillagerListEnabled),
                     HUD_ON),
-            opt(hInt("zombietide.settings.hud.item11.name", 1, 512,
+            optOp(hInt("zombietide.settings.hud.item11.name", 1, 512,
                     HudConfig::villagerHordeDisplayRange, HudConfig::withVillagerHordeDisplayRange),
                     HUD_LIST_ON),
             opt(hInt("zombietide.settings.hud.item12.name", 1, 200,
@@ -575,13 +579,23 @@ public final class SettingsRegistry {
     }
 
     private static SettingRow opt(OptionEntry entry) {
-        return new SettingRow.OptionRow(entry, ALWAYS);
+        return new SettingRow.OptionRow(entry, ALWAYS, false);
     }
 
     /** 【v0.2.156】条件可见：visibleWhen 为 false 时该行从列表消失 */
     private static SettingRow opt(OptionEntry entry,
                                   java.util.function.Predicate<SettingsHost> visibleWhen) {
-        return new SettingRow.OptionRow(entry, visibleWhen);
+        return new SettingRow.OptionRow(entry, visibleWhen, false);
+    }
+
+    /**
+     * 【v0.2.157】OP 专属行：普通玩家无条件看不到，与 visibleWhen 是「与」关系。
+     * <p>用于混在本机页里的世界级/管理级配置（如 HUD 页的村民列表整组）——
+     * 普通玩家既不该开启，也不该调参数，无论 OP 是否已开启该功能。
+     */
+    private static SettingRow optOp(OptionEntry entry,
+                                    java.util.function.Predicate<SettingsHost> visibleWhen) {
+        return new SettingRow.OptionRow(entry, visibleWhen, true);
     }
 
     private static String tr(String key) {

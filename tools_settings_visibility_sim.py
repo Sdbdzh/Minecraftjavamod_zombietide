@@ -4,7 +4,9 @@
 
 def visible(rows, can_world, cfg):
     out, skip = [], False
-    for kind, key, req_op, pred in rows:
+    for row in rows:
+        kind, key, req_op, pred = row[0], row[1], row[2], row[3]
+        row_op = row[4] if len(row) > 4 else False
         if kind == "section":
             skip = req_op and not can_world
             if skip:
@@ -12,6 +14,8 @@ def visible(rows, can_world, cfg):
             out.append((kind, key))
             continue
         if skip:
+            continue
+        if row_op and not can_world:      # 【v0.2.157】行级 OP 专属
             continue
         if kind == "opt" and pred and not pred(cfg):
             continue
@@ -128,8 +132,8 @@ HUD = [("note", "说明", False, None),
        ("opt", "Y", False, HUD_ON), ("opt", "缩放", False, HUD_ON),
        ("opt", "村民X", False, HUD_LIST), ("opt", "村民Y", False, HUD_LIST),
        ("opt", "村民缩放", False, HUD_LIST),
-       ("section", "村民列表", True, None), ("opt", "村民列表开关", False, HUD_ON),
-       ("opt", "显示距离", False, HUD_LIST), ("opt", "最大数量", False, HUD_LIST)]
+       ("section", "村民列表", False, None), ("opt", "村民列表开关", False, HUD_ON, True),
+       ("opt", "显示距离", False, HUD_LIST, True), ("opt", "最大数量", False, HUD_LIST)]
 print("=== HUD（全量 15 项）===")
 for name, cw, cfg in [("OP+列表开", True, C(villagerListEnabled=True)),
                       ("OP+列表关", True, C(villagerListEnabled=False)),
@@ -163,7 +167,7 @@ chk("WORLD 禁睡关6项", n_opt(visible(WORLD, True, C(blockSleep=False))) == 6
 chk("WORLD 血债none6项", n_opt(visible(WORLD, True, C(debtMode="none"))) == 6)
 chk("WARNING 关只剩1项", n_opt(visible(WARNING, True, C(warningEnabled=False))) == 1)
 chk("HUD 普通玩家列表关8项", n_opt(visible(HUD, False, C(villagerListEnabled=False))) == 8)
-chk("HUD 普通玩家列表开12项", n_opt(visible(HUD, False, C(villagerListEnabled=True))) == 12)
+chk("HUD 普通玩家列表开13项(仅开关/距离OP专属)", n_opt(visible(HUD, False, C(villagerListEnabled=True))) == 13)
 chk("HUD OP列表关9项", n_opt(visible(HUD, True, C(villagerListEnabled=False))) == 9)
 chk("HUD OP列表开15项", n_opt(visible(HUD, True, C(villagerListEnabled=True))) == 15)
 chk("HUD 总开关关只剩1项", n_opt(visible(HUD, True, C(hudEnabled=False))) == 1)

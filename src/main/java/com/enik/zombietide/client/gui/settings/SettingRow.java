@@ -25,10 +25,15 @@ public sealed interface SettingRow {
      *
      * @param visibleWhen 【v0.2.156】行级可见性条件：返回 false 时整行从列表消失（不是灰显）。
      *                    为 null 视为恒显。
+     * @param requiresOp  【v0.2.157】行级权限：为 true 时该行只对 OP 2+ / 单机房主显示，
+     *                    与 {@code visibleWhen} 是「与」关系。用于混在本机页里的 OP 专属配置项
+     *                    （例如 HUD 页的「村民列表」整组——普通玩家既不该开启，也不该调参数）。
      */
-    record OptionRow(OptionEntry entry, Predicate<SettingsHost> visibleWhen) implements SettingRow {
+    record OptionRow(OptionEntry entry, Predicate<SettingsHost> visibleWhen, boolean requiresOp)
+            implements SettingRow {
 
-        public boolean visibleFor(SettingsHost host) {
+        public boolean visibleFor(SettingsHost host, boolean canWorld) {
+            if (requiresOp && !canWorld) return false;
             return visibleWhen == null || visibleWhen.test(host);
         }
     }
