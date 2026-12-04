@@ -76,9 +76,16 @@ public class ZombietideHud {
         clientConfig = config;
     }
 
+    /**
+     * 兜底默认值：必须是**稳定单例**。
+     * <p>【v0.2.158】设置页每帧用 {@code getClientConfig() != this.config} 判断是否需要同步；
+     * 若这里每次 new defaults，未收到服务端配置时该比较恒为 true，会把玩家正在编辑的值覆盖掉。
+     */
+    private static final ZombietideConfig FALLBACK_CONFIG = ZombietideConfig.defaults();
+
     /** 获取客户端缓存的配置（用于设置界面初始化） */
     public static ZombietideConfig getClientConfig() {
-        return clientConfig != null ? clientConfig : ZombietideConfig.defaults();
+        return clientConfig != null ? clientConfig : FALLBACK_CONFIG;
     }
 
     /** 接收服务端同步的玩家模组天数（PlayerModDayPayload） */

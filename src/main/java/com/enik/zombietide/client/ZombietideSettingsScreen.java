@@ -96,6 +96,8 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
     private boolean pendingRebuild = false;
     /** 当前控件集合对应的行快照（与 currentRows() 比对，判断是否需要重建） */
     private List<SettingRow> builtRows = List.of();
+    /** 【v0.2.158】上次重建时的世界配置权限（权限升降必须单独判定：整页 OP 分类的行集合本身不变） */
+    private boolean builtCanWorld = false;
 
     /** 【P2】紧凑单行：一行 = 标签（左）+ 控件（右），描述改为悬停提示 */
     private static final int ROW_HEIGHT = 26;
@@ -304,6 +306,7 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
         this.contentHeight = Math.max(ROW_HEIGHT, (y - CONTENT_TOP) + 16);
         this.scrollOffset = Math.max(0, Math.min(maxScroll(), this.scrollOffset));
         this.pendingRebuild = false;   // 任何一次重建都满足挂起的重建请求
+        this.builtCanWorld = canWorldConfig();
     }
 
     /**
@@ -442,6 +445,24 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
 
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        // 【v0.2.158】实时同步外部变化：权限升降 / 服务端广播新配置（如 OP 改了村民列表开关）
+        // 都会改变「可见行集合」。侧栏每帧现算所以会变，但右侧控件只在 rebuild 时生成——
+        // 必须在这里比对并重建，否则会出现「页签已变、右侧仍是旧权限的内容」。
+        com.enik.zombietide.config.ZombietideConfig latest =
+                com.enik.zombietide.config.ConfigManager.getClientConfig();
+        if (latest != this.config) {
+            this.config = latest;   // 服务端刚广播过新配置：同步到编辑副本
+        }
+        boolean permissionChanged = canWorldConfig() != this.builtCanWorld;
+        if (permissionChanged || !currentRows().equals(this.builtRows)) {
+            // 权限降到看不见当前分类时回退（整页 OP 分类的行集合本身不变，必须靠 permissionChanged 触发）
+            if (!isCategoryVisible(this.currentTab)) {
+                this.currentTab = resolveInitialTab();
+                this.scrollOffset = 0;
+            }
+            this.rebuildWidgets();
+        }
+
         this.renderWallpaper(guiGraphics);
 
         // 标题垂直居中于 56px 顶栏（原 y=6 在加高后过于靠上）
