@@ -257,6 +257,8 @@ public record ZombietideConfig(
 
     public record HudConfig(
             boolean hudEnabled,
+            /** 【遗留字段，不参与显示判断】v0.2.144 起村民列表由世界级 villagerListEnabled 控制，
+             *  本字段仅保留以兼容老存档与协议字段（仍有序列化/传输，但渲染与设置页都不再读取）。 */
             boolean showVillagerHorde,
             String hudPosition,
             int hudX,

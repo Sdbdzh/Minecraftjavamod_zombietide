@@ -569,7 +569,12 @@ public final class SettingsRegistry {
         return new SettingRow.SectionRow(titleKey, false);
     }
 
-    /** 【v0.2.155】仅 OP 可见的分区：普通玩家整段（标题 + 后续项）都不渲染 */
+    /**
+     * 【v0.2.155】仅 OP 可见的分区：普通玩家整段（标题 + 后续项）都不渲染。
+     * <p>【当前无调用点，保留备查】v0.2.157 起村民列表分区改为普通 {@code section} + 行级 {@code optOp}
+     * （因为「最大显示数量」等项普通玩家要能看到）。将来若有整段都要 OP 专属的分区，直接用本工厂。
+     */
+    @SuppressWarnings("unused")
     private static SettingRow sectionOp(String titleKey) {
         return new SettingRow.SectionRow(titleKey, true);
     }
