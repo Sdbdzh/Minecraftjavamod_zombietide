@@ -211,6 +211,17 @@ public class ZombietideCommands {
                             + inProgress + " 只未刷出），已跳过。如需强制重开，请先执行 /zombietide debug clear"));
                     continue;
                 }
+                // 【v0.2.149 修 #284】四散窗口（>= 23460 - despawnSeconds*20）内开波会被
+                // HordeSpawner.update() 立即作废，一只都刷不出来，但命令仍报成功。
+                // 提前拦截并明确告知，避免静默 no-op。
+                long phase = player.serverLevel().getDayTime() % 24000L;
+                long scatterStart = 23460L - config.despawnSeconds() * 20L;
+                if (phase >= scatterStart) {
+                    source.sendFailure(Component.literal("玩家 " + player.getScoreboardName()
+                            + " 当前已进入四散窗口（距日出不足 " + config.despawnSeconds()
+                            + " 秒），无法开启新一波，请等日出后重试"));
+                    continue;
+                }
                 PlayerHordeData data = ModAttachments.getPlayerHordeData(player);
                 int hordeSize = config.playerCount();
                 if (config.playerCountRandom()) {
@@ -318,8 +329,7 @@ public class ZombietideCommands {
 
     // ========== 工具方法 ==========
 
-    /** 创建可点击填入聊天框的 UUID 组件（点击在聊天输入框自动填入，悬停显示“点击填入”） */
-    /** 可点击填入的 UUID 文本（其他类也需要，故 public） */
+    /** 创建可点击填入聊天框的 UUID 组件（点击在聊天输入框自动填入，悬停显示"点击填入"；其他类也需要，故 public） */
     public static Component clickableUUID(UUID uuid) {
         // 必须用 withStyle(UnaryOperator) 叠加样式；若再调 withStyle(Style.EMPTY...) 会整体替换样式，
         // 把颜色清掉（点击事件虽在，但看起来像普通文本，容易被误认为“不可点击”）。

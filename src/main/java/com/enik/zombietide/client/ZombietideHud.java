@@ -28,7 +28,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * - 模组天数来自服务端同步（`PlayerModDayPayload`），客户端不再用世界时间推算
  * - 位置完全由本机 `ClientHudConfig` 的 `hudX` / `hudY` 决定（屏幕绝对坐标，左上为原点）；
  *   `hudPosition` 是历史保留字段，**当前不参与渲染**
- * - 村民列表默认**关闭**（`showVillagerHorde=false`），开启后在 `villagerHordeX/Y` 处按距离列出
+ * - 村民列表默认**关闭**（世界级开关 `villagerListEnabled`，v0.2.144 起由 OP 统一控制），开启后在 `villagerHordeX/Y` 处按距离列出
  */
 public class ZombietideHud {
 

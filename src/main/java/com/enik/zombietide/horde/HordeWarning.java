@@ -97,7 +97,7 @@ public class HordeWarning {
                     ModSounds.HORDE_TRIGGER.get(), SoundSource.HOSTILE, 1.0F, 1.0F);
         }
 
-        // 【v0.2.73】触发瞬间的一次性暗红闪烁（0.6 秒），客户端渲染，只发给目标玩家
+        // 【v0.2.73】触发瞬间的一次性暗红闪烁（v0.2.116 起 1.2 秒），客户端渲染，只发给目标玩家
         com.enik.zombietide.network.ModMessages.sendHordeFlash(player);
         // 【v0.2.78】触发即清预兆状态：服务端下发强度 0 并清调度档位，
         // 否则预兆的极低音量 drone 会与波次期 drone 叠加。

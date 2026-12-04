@@ -99,9 +99,7 @@ public class HordeSpawner {
     // 正在进行的尸潮：target UUID -> 剩余需刷怪数量
     private static final Map<UUID, Integer> activeHordes = new HashMap<>();
     // 已刷出数量
-    private static final Map<UUID, Integer> spawnedCount = new HashMap<>();
     // 本波总数
-    private static final Map<UUID, Integer> totalCount = new HashMap<>();
     // 批次计时器
     private static final Map<UUID, Integer> batchTimer = new HashMap<>();
 
@@ -150,8 +148,6 @@ public class HordeSpawner {
      */
     public static void resetState() {
         activeHordes.clear();
-        spawnedCount.clear();
-        totalCount.clear();
         batchTimer.clear();
         villagerHordeRadii.clear();
         scatteringZombies.clear();
@@ -160,6 +156,9 @@ public class HordeSpawner {
         scatterZombieTarget.clear();
         seenHordesThisSession.clear();
         warnedNightBefore.clear();
+        // 【v0.2.149 修 #286】v0.2.146 新增的波次缓存也要清：
+        // 单机换存档不重启 JVM 时残留条目会让恢复路径 putIfAbsent 沿用旧波次号。
+        currentWaveSeqCache.clear();
     }
 
     /**
@@ -193,8 +192,6 @@ public class HordeSpawner {
         // 【v0.2.146】缓存本波序号：spawnZombie 会把它写进每只僵尸的 NBT
         currentWaveSeqCache.put(targetId, waveSeqOf(level, targetId));
         activeHordes.put(targetId, total);
-        spawnedCount.put(targetId, 0);
-        totalCount.put(targetId, total);
         // 保护：第1批延迟 batchTick 才生成，避免同一 tick 瞬间全部刷完
         batchTimer.put(targetId, Math.max(1, config.batchTick()));
         // 存储是否为村民尸潮和半径信息（用于后续刷怪）
@@ -290,8 +287,6 @@ public class HordeSpawner {
                 // 裸查会把「已加载的村民」误判为「未加载」，导致村民尸潮重启后永不恢复。
                 if (findTarget(level, targetId) == null) continue;
                 activeHordes.put(targetId, entry.remaining());
-                spawnedCount.put(targetId, 0);
-                totalCount.put(targetId, entry.remaining());
                 batchTimer.put(targetId, Math.max(1, config.batchTick()));
                 // 【v0.2.146】恢复路径不经过 startHorde，必须在这里补填波次缓存，
                 // 否则续刷的僵尸 wave_id 写成 0，与真实 waveSeq 不匹配 → last_only 统计为 0。
@@ -320,8 +315,6 @@ public class HordeSpawner {
                     // 所有僵尸已生成完毕，但尸潮仍在进行中（僵尸存活追逐中），
                     // waveActive 仅在黎明四散/结算时重置，不在此处重置
                     activeHordes.remove(targetId);
-                    spawnedCount.remove(targetId);
-                    totalCount.remove(targetId);
                     batchTimer.remove(targetId);
                     continue;
                 }
@@ -333,8 +326,6 @@ public class HordeSpawner {
                 long phaseNow = level.getDayTime() % 24000L;
                 if (phaseNow >= 23460L - config.despawnSeconds() * 20L) {
                     activeHordes.remove(targetId);
-                    spawnedCount.remove(targetId);
-                    totalCount.remove(targetId);
                     batchTimer.remove(targetId);
                     com.enik.zombietide.config.HordeProgressData.get(level).remove(targetId);
                     ModLog.info("尸潮 {} 处于四散窗口，停止生成并作废剩余批次", targetId);
@@ -376,7 +367,6 @@ public class HordeSpawner {
                 }
 
                 if (actuallySpawned > 0) {
-                    spawnedCount.put(targetId, spawnedCount.get(targetId) + actuallySpawned);
                     activeHordes.put(targetId, remaining - actuallySpawned);
                     ModLog.info("尸潮 {} 本批次成功生成 {} 只，剩余 {}", targetId, actuallySpawned, remaining - actuallySpawned);
                 } else {
@@ -1283,8 +1273,6 @@ public class HordeSpawner {
                 debtData.clearPending(targetId);
             }
             activeHordes.remove(targetId);
-            spawnedCount.remove(targetId);
-            totalCount.remove(targetId);
             batchTimer.remove(targetId);
             villagerHordeRadii.remove(targetId);
             progressData.remove(targetId);
@@ -1337,11 +1325,13 @@ public class HordeSpawner {
             UUID villagerUuid = entry.getKey();
             var sched = entry.getValue();
 
-            // lastTriggerDay 只对「本次清除涉及的目标」重置为 -1（从未触发），
-            // 让 HUD 的 DAY X 不再因为 `lastTriggerDay == modDay` 而保持红色。
+            // 【v0.2.149 修 #283】与玩家侧统一：本次清除涉及的目标记为**清场当天**。
+            // 旧写法写 -1（从未触发），会让 checkVillagerHordes 的去重守卫
+            // `lastTriggerDay == modDay && waveCount > 0` 失效 → 同一天黄昏村民尸潮再次触发。
+            // 不会恒红：hordeProgress 开头有 `lastTriggerDay == modDay → return 0.0F` 早退（v0.2.140）。
             // 其他村民保持原值——否则 modDay 跳大后 `modDay + 1 >= need` 会让它们
             // 全部立刻满足触发条件，下一 tick 批量触发（正是 v0.1.50 修过的刷屏问题）。
-            int newLastTrigger = targets.contains(villagerUuid) ? -1 : sched.lastTriggerDay();
+            int newLastTrigger = targets.contains(villagerUuid) ? sched.modDay() : sched.lastTriggerDay();
             boolean needReset = sched.waveActive() || newLastTrigger != sched.lastTriggerDay();
             if (!needReset) continue;
 
@@ -1924,8 +1914,6 @@ public class HordeSpawner {
     private static void clearInternalState(ServerLevel level, UUID targetId) {
         currentWaveSeqCache.remove(targetId);
         activeHordes.remove(targetId);
-        spawnedCount.remove(targetId);
-        totalCount.remove(targetId);
         batchTimer.remove(targetId);
         villagerHordeRadii.remove(targetId);
         if (level != null) com.enik.zombietide.config.PlayerDebtData.get(level).clearPending(targetId);
@@ -2193,8 +2181,6 @@ public class HordeSpawner {
         // 清理内部 Map
         activeHordes.clear();
         seenHordesThisSession.clear();
-        spawnedCount.clear();
-        totalCount.clear();
         batchTimer.clear();
         hordeZombieUuids.clear();
         scatteringZombies.clear();
@@ -2202,6 +2188,7 @@ public class HordeSpawner {
         scatterZombieTarget.clear();
         villagerHordeRadii.clear();
         warnedNightBefore.clear();
+        currentWaveSeqCache.clear();   // 【v0.2.149 修 #286】debug clear 路径同样要清波次缓存
         if (level != null) {
             com.enik.zombietide.config.PlayerDebtData.get(level).clearAll();
             com.enik.zombietide.config.HordeProgressData.get(level).clearAll();

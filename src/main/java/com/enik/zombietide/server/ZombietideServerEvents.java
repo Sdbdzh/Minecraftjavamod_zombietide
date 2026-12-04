@@ -294,7 +294,6 @@ public class ZombietideServerEvents {
         ZombietideCommands.register(event.getDispatcher());
     }
 
-    /** 睡眠拦截：波次期间阻止玩家入睡（玩家尸潮禁触发者，村民尸潮禁配置范围内玩家） */
     /**
      * 禁睡提示文案轮换（v0.2.70）。
      * <p>每次点床都弹是**有意的**——反复被拒等于反复确认「你被困住了」，是压迫感的一部分；

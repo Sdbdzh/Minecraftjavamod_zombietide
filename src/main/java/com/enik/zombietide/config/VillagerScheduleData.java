@@ -45,8 +45,10 @@ public class VillagerScheduleData extends SavedData {
             boolean waveActive,
             /** 最后一次确认该村民仍存在的游戏日；<b>-1 表示未知</b>（老存档没有这个字段） */
             int lastSeenDay,
-            /** 【当前仅写入、不读取】波次序号：每次 startHorde 自增（0 = 未分配）。
-             *  v0.1.55 曾供血债「按波去重」使用，v0.1.56 结算点唯一化后无消费方；保留以兼容老存档。 */
+            /** 波次序号：每次触发自增（0 = 未分配）。
+             *  <p>村民不记血债（{@code PlayerDebtData.isKnown} 过滤），因此它不参与血债结算；
+             *  但 {@code HordeSpawner.waveSeqOf} 在 PlayerDebtData 无记录时会回退读这里，
+             *  用于给村民僵尸写 {@code zombietide_wave_id}。 */
 
             int waveSeq
     ) {
