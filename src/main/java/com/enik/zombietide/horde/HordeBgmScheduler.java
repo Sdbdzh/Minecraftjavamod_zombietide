@@ -62,7 +62,10 @@ public final class HordeBgmScheduler {
     public static void onServerTick(ServerLevel overworld, ZombietideConfig config) {
         MinecraftServer server = overworld.getServer();
         if (server == null) return;
-        long now = server.getTickCount();
+        // 【v0.2.148 修 #272】必须用世界时间：markDroneStarted 写入的是 getGameTime()，
+        // 而 getTickCount() 每次 JVM 启动从 0 开始，两者不同源——
+        // 旧存档里 gameTime 远大于 tickCount，droneNext 永不可达 → 播完 223 秒后彻底静音。
+        long now = overworld.getGameTime();
 
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             UUID id = player.getUUID();

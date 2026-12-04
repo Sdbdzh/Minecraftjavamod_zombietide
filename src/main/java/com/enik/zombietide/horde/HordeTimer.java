@@ -515,7 +515,10 @@ public class HordeTimer {
             debtData.setDebt(player.getUUID(), 0);
 
             // 【v0.2.147】记录本波序号到 SavedData：结算时（含玩家离线）按它区分本波新增
-            int newWaveSeq = hordeData.waveSeq() + 1;
+            // 【v0.2.148 修 #271】基数必须取 PlayerDebtData 的持久化值：
+            // 附件里的 waveSeq 会被 advanceModDay / 登录 / 结算等路径用 4 参构造重建为 0，
+            // 若以它为基数，newWaveSeq 恒为 1 → 所有波次 wave_id 相同 → last_only 退化为 cumulative。
+            int newWaveSeq = Math.max(0, debtData.getWaveSeq(player.getUUID())) + 1;
             debtData.setWaveSeq(player.getUUID(), newWaveSeq);
             player.setData(ModAttachments.PLAYER_HORDE.get(),
                     new PlayerHordeData(hordeData.modDay(), modDay,
@@ -660,7 +663,10 @@ public class HordeTimer {
             debtData.setDebt(player.getUUID(), 0);
 
             // 【v0.2.147】记录本波序号到 SavedData（跳变补偿路径）
-            int newWaveSeq = hordeData.waveSeq() + 1;
+            // 【v0.2.148 修 #271】基数必须取 PlayerDebtData 的持久化值：
+            // 附件里的 waveSeq 会被 advanceModDay / 登录 / 结算等路径用 4 参构造重建为 0，
+            // 若以它为基数，newWaveSeq 恒为 1 → 所有波次 wave_id 相同 → last_only 退化为 cumulative。
+            int newWaveSeq = Math.max(0, debtData.getWaveSeq(player.getUUID())) + 1;
             debtData.setWaveSeq(player.getUUID(), newWaveSeq);
             player.setData(ModAttachments.PLAYER_HORDE.get(),
                     new PlayerHordeData(hordeData.modDay(), targetModDay,
@@ -756,7 +762,10 @@ public class HordeTimer {
             debtData.setDebt(player.getUUID(), 0);
 
             // 【v0.2.147】记录本波序号到 SavedData（绕过窗口路径）
-            int newWaveSeq = hordeData.waveSeq() + 1;
+            // 【v0.2.148 修 #271】基数必须取 PlayerDebtData 的持久化值：
+            // 附件里的 waveSeq 会被 advanceModDay / 登录 / 结算等路径用 4 参构造重建为 0，
+            // 若以它为基数，newWaveSeq 恒为 1 → 所有波次 wave_id 相同 → last_only 退化为 cumulative。
+            int newWaveSeq = Math.max(0, debtData.getWaveSeq(player.getUUID())) + 1;
             debtData.setWaveSeq(player.getUUID(), newWaveSeq);
             player.setData(ModAttachments.PLAYER_HORDE.get(),
                     new PlayerHordeData(hordeData.modDay(), modDay,

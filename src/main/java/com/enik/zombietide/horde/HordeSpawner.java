@@ -623,7 +623,8 @@ public class HordeSpawner {
      * 【v0.2.82】僵尸出生大叫：50% 概率在生成位置发出，**范围随配置的生成半径**。
      * <p>范围不用音效注册值决定（那是 512 的技术上限），而是服务端按
      * {@code max(playerRadius, villagerRadius)} 逐个玩家过滤——配置改大改小，可听范围跟着变。
-     * 音量按距离线性衰减（近 1.0 → 边缘 0.45），保证半径边缘也听得到、又不会近处爆音。
+     * volume 固定 1.0：远近衰减交给客户端 `sounds.json` 的 `attenuation_distance`（512），
+     * 服务端只做半径过滤、不做音量缩放。
      * <p>3 秒全局冷却：避免一波几百只僵尸时每只都叫、把氛围变成噪音。
      */
     private static void maybePlaySpawnCall(ServerLevel level, net.minecraft.world.entity.Mob mob,

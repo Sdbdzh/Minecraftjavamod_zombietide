@@ -223,9 +223,11 @@ public class ZombietideCommands {
 
                 // 【v0.2.147】手动触发也要记录本波序号（SavedData，离线可读），
                 // 否则结算时 last_only 无法区分本波新增。血债本身按注释保留、不消耗。
-                int newWaveSeq = data.waveSeq() + 1;
-                com.enik.zombietide.config.PlayerDebtData.get(overworld(source))
-                        .setWaveSeq(player.getUUID(), newWaveSeq);
+                // 【v0.2.148 修 #271】基数取 PlayerDebtData 持久化值（附件 waveSeq 会被 4 参重建清零）
+                com.enik.zombietide.config.PlayerDebtData debtStore =
+                        com.enik.zombietide.config.PlayerDebtData.get(overworld(source));
+                int newWaveSeq = Math.max(0, debtStore.getWaveSeq(player.getUUID())) + 1;
+                debtStore.setWaveSeq(player.getUUID(), newWaveSeq);
                 player.setData(ModAttachments.PLAYER_HORDE.get(),
                         new PlayerHordeData(data.modDay(), data.modDay(), data.waveCount() + 1, true, newWaveSeq));
 

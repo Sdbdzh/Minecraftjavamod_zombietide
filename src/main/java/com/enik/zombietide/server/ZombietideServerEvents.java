@@ -59,6 +59,9 @@ public class ZombietideServerEvents {
         // 残留的 lastScatterTick 会比 nowTick 还大 → nowTick - lastScatterTick 为负 → 永不四散。
         HordeTimer.resetState();
         HordeSpawner.resetState();
+        // 【v0.2.148 修 #274】预兆调度器的静态档位表也必须清：单机换存档不重启 JVM，
+        // 残留档位会让新世界首个预兆包被去重跳过，黄昏前的雾色渐变与 drone 铺垫整体缺失。
+        HordeOmenScheduler.reset();
         ModLog.info("Zombietide server started");
     }
 
