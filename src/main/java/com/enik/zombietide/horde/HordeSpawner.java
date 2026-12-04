@@ -1050,6 +1050,17 @@ public class HordeSpawner {
                     && pl.gameMode.getGameModeForPlayer() != GameType.ADVENTURE)) {
                 p.sendSystemMessage(debtMsg);
             }
+            // 【v0.2.145】当事人本人补一条个人提示：
+            // 上面的广播只覆盖创造/旁观，生存/冒险玩家（真正欠债的人）收不到。
+            GameType ownMode = player.gameMode.getGameModeForPlayer();
+            if (ownMode == GameType.SURVIVAL || ownMode == GameType.ADVENTURE) {
+                player.sendSystemMessage(net.minecraft.network.chat.Component.literal("[尸潮] 本波结束：幸存 ")
+                        .append(net.minecraft.network.chat.Component.literal(String.valueOf(survivorCount))
+                                .withStyle(survivorCount > 0 ? net.minecraft.ChatFormatting.RED : net.minecraft.ChatFormatting.GREEN))
+                        .append(net.minecraft.network.chat.Component.literal(" 只，当前血债 "))
+                        .append(net.minecraft.network.chat.Component.literal(String.valueOf(newDebt))
+                                .withStyle(net.minecraft.ChatFormatting.RED)));
+            }
         }
 
         // 【关键修复】在 23460 起火时刻一次性清除所有四散僵尸
@@ -1247,6 +1258,18 @@ public class HordeSpawner {
             for (ServerPlayer p : level.getPlayers(pl -> pl.gameMode.getGameModeForPlayer() != GameType.SURVIVAL
                     && pl.gameMode.getGameModeForPlayer() != GameType.ADVENTURE)) {
                 p.sendSystemMessage(jumpMsg);
+            }
+            // 【v0.2.145】当事人本人补一条个人提示（生存/冒险玩家看不到上面的广播）
+            if (target instanceof ServerPlayer sp) {
+                GameType ownMode = sp.gameMode.getGameModeForPlayer();
+                if (ownMode == GameType.SURVIVAL || ownMode == GameType.ADVENTURE) {
+                    sp.sendSystemMessage(net.minecraft.network.chat.Component.literal("[尸潮] 时间跳变，本波提前结束：幸存 ")
+                            .append(net.minecraft.network.chat.Component.literal(String.valueOf(survivors))
+                                    .withStyle(survivors > 0 ? net.minecraft.ChatFormatting.RED : net.minecraft.ChatFormatting.GREEN))
+                            .append(net.minecraft.network.chat.Component.literal(settled != null
+                                    ? " 只，当前血债 " + settled
+                                    : " 只，血债未变")));
+                }
             }
         }
 
