@@ -316,5 +316,19 @@
   "zombietide.settings.hud.item16.tip": "Client-side only. The line hides itself outside waves.",
   "zombietide.settings.warning.item8.name": "Zombie Spawn Call",
   "zombietide.settings.warning.item8.desc": "Random scream when a horde zombie spawns",
-  "zombietide.settings.warning.item8.tip": "Independent of background music. On by default; turning off silences spawn calls."
+  "zombietide.settings.warning.item8.tip": "Independent of background music. On by default; turning off silences spawn calls.",
+  "zombietide.settings.villager.item10.name": "Show Nearby Villager Hordes",
+  "zombietide.settings.villager.item10.desc": "List nearby villagers below the HUD (server-wide, requires OP)",
+  "zombietide.settings.villager.item10.tip": "World-level toggle: when enabled, all players can see nearby villagers' DAY X and distance. Off by default.",
+  "zombietide.settings.tab.log": "Logging",
+  "zombietide.settings.common.text23": "Server Logging",
+  "zombietide.settings.log.item1.name": "Log INFO",
+  "zombietide.settings.log.item1.desc": "Routine info (triggers, settlements, reconciliation)",
+  "zombietide.settings.log.item1.tip": "Disables INFO-level mod logs on the server when off. Keep on while troubleshooting.",
+  "zombietide.settings.log.item2.name": "Log WARN",
+  "zombietide.settings.log.item2.desc": "Recoverable issues (spawn failures, permission denials)",
+  "zombietide.settings.log.item2.tip": "Not recommended to disable long-term - these are the first clue when something goes wrong.",
+  "zombietide.settings.log.item3.name": "Log DEBUG",
+  "zombietide.settings.log.item3.desc": "Per-batch details (individual spawns, waveActive resets)",
+  "zombietide.settings.log.item3.tip": "Off by default. Enable temporarily when diagnosing; produces many lines."
 }

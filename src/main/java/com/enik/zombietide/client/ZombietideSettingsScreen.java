@@ -797,7 +797,7 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
      */
     private boolean isCategoryVisible(SettingsCategory cat) {
         return switch (cat) {
-            case PLAYER, VILLAGER, SPAWN, WORLD, WARNING ->
+            case PLAYER, VILLAGER, SPAWN, WORLD, WARNING, LOG ->
                     com.enik.zombietide.network.ClientPermission.canModifyWorldConfig();
             case HUD, ATMO -> true;
         };

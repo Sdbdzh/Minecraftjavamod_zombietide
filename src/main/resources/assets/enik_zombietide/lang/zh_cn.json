@@ -316,5 +316,19 @@
   "zombietide.settings.hud.item16.tip": "仅本机显示偏好。非波次时该行自动隐藏。",
   "zombietide.settings.warning.item8.name": "僵尸出生叫声",
   "zombietide.settings.warning.item8.desc": "尸潮僵尸出生时随机发出的叫声",
-  "zombietide.settings.warning.item8.tip": "独立于背景音乐。默认开启；关闭后僵尸出生不再发声。"
+  "zombietide.settings.warning.item8.tip": "独立于背景音乐。默认开启；关闭后僵尸出生不再发声。",
+  "zombietide.settings.villager.item10.name": "显示附近村民尸潮信息",
+  "zombietide.settings.villager.item10.desc": "在 HUD 下方列出附近村民（全员统一，需 OP 开启）",
+  "zombietide.settings.villager.item10.tip": "世界级开关：开启后所有玩家都能看到附近村民的 DAY X 与距离。默认关闭。",
+  "zombietide.settings.tab.log": "日志",
+  "zombietide.settings.common.text23": "服务器日志",
+  "zombietide.settings.log.item1.name": "记录 INFO 日志",
+  "zombietide.settings.log.item1.desc": "常规运行信息（触发、结算、对账等）",
+  "zombietide.settings.log.item1.tip": "关闭后服务端不再输出 INFO 级别的模组日志。排查问题时建议开启。",
+  "zombietide.settings.log.item2.name": "记录 WARN 日志",
+  "zombietide.settings.log.item2.desc": "异常但可恢复的情况（刷怪失败、权限拒绝等）",
+  "zombietide.settings.log.item2.tip": "关闭后不再输出 WARN。不建议长期关闭——这些是发现问题的第一线索。",
+  "zombietide.settings.log.item3.name": "记录 DEBUG 日志",
+  "zombietide.settings.log.item3.desc": "批次级细节（单只僵尸生成、waveActive 重置等）",
+  "zombietide.settings.log.item3.tip": "默认关闭。排查具体问题时临时开启，会产生较多日志。"
 }

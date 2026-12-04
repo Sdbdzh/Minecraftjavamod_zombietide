@@ -38,6 +38,7 @@ public final class SettingsRegistry {
             case WARNING -> WARNING_ROWS;
             case HUD -> HUD_ROWS;
             case ATMO -> ATMO_ROWS;
+            case LOG -> LOG_ROWS;
         };
     }
 
@@ -94,7 +95,11 @@ public final class SettingsRegistry {
             opt(wInt("zombietide.settings.villager.item8.name", OptionScope.VILLAGER, 1, 1024,
                     ZombietideConfig::villagerCountMin, ZombietideConfig::withVillagerCountMin)),
             opt(wInt("zombietide.settings.villager.item9.name", OptionScope.VILLAGER, 1, 1024,
-                    ZombietideConfig::villagerCountMax, ZombietideConfig::withVillagerCountMax))
+                    ZombietideConfig::villagerCountMax, ZombietideConfig::withVillagerCountMax)),
+
+            // 【v0.2.144】村民列表总开关：世界级、全员统一、需 OP（原先每个玩家各自开关，等同透视外挂）
+            opt(wBool("zombietide.settings.villager.item10.name", OptionScope.VILLAGER,
+                    ZombietideConfig::villagerListEnabled, ZombietideConfig::withVillagerListEnabled))
     );
 
     // ==================== 生成性能 ====================
@@ -200,7 +205,7 @@ public final class SettingsRegistry {
 
             section("zombietide.settings.common.text19"),
             opt(hBool("zombietide.settings.hud.item1.name", HudConfig::hudEnabled, HudConfig::withHudEnabled)),
-            opt(hBool("zombietide.settings.hud.item2.name", HudConfig::showVillagerHorde, HudConfig::withShowVillagerHorde)),
+            // 【v0.2.144】「显示附近村民尸潮信息」已迁移到「村民尸潮」分类，改为世界级 OP 开关
             opt(hBool("zombietide.settings.hud.item3.name", HudConfig::hudBold, HudConfig::withHudBold)),
             opt(dayGradientRedEntry()),
             opt(showDebtEntry()),
@@ -225,6 +230,18 @@ public final class SettingsRegistry {
                     HudConfig::villagerHordeDisplayRange, HudConfig::withVillagerHordeDisplayRange)),
             opt(hInt("zombietide.settings.hud.item12.name", 1, 200,
                     HudConfig::villagerHordeMaxEntries, HudConfig::withVillagerHordeMaxEntries))
+    );
+
+    // ==================== 日志（世界级，需 OP） ====================
+
+    private static final List<SettingRow> LOG_ROWS = List.of(
+            section("zombietide.settings.common.text23"),
+            opt(wBool("zombietide.settings.log.item1.name", OptionScope.WORLD,
+                    ZombietideConfig::logInfo, ZombietideConfig::withLogInfo)),
+            opt(wBool("zombietide.settings.log.item2.name", OptionScope.WORLD,
+                    ZombietideConfig::logWarn, ZombietideConfig::withLogWarn)),
+            opt(wBool("zombietide.settings.log.item3.name", OptionScope.WORLD,
+                    ZombietideConfig::logDebug, ZombietideConfig::withLogDebug))
     );
 
     // ==================== 氛围（纯客户端视觉，独立分类） ====================

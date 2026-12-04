@@ -1,5 +1,7 @@
 package com.enik.zombietide.config;
 
+import com.enik.zombietide.ModLog;
+
 import com.enik.zombietide.EnikZombietide;
 import net.neoforged.fml.loading.FMLPaths;
 
@@ -116,7 +118,7 @@ public final class ClientAtmosphereConfig {
         try (InputStream in = Files.newInputStream(FILE)) {
             p.load(in);
         } catch (IOException e) {
-            EnikZombietide.LOGGER.warn("[Zombietide] 读取氛围配置失败，使用默认值: {}", e.toString());
+            ModLog.warn("[Zombietide] 读取氛围配置失败，使用默认值: {}", e.toString());
             return;
         }
         atmosphereEnabled = bool(p, "atmosphereEnabled", true);
@@ -139,7 +141,7 @@ public final class ClientAtmosphereConfig {
                 p.store(out, "Zombietide client atmosphere settings (global, not per-world)");
             }
         } catch (IOException e) {
-            EnikZombietide.LOGGER.warn("[Zombietide] 保存氛围配置失败: {}", e.toString());
+            ModLog.warn("[Zombietide] 保存氛围配置失败: {}", e.toString());
         }
     }
 

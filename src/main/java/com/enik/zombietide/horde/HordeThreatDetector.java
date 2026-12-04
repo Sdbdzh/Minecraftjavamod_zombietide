@@ -1,5 +1,7 @@
 package com.enik.zombietide.horde;
 
+import com.enik.zombietide.ModLog;
+
 import com.enik.zombietide.EnikZombietide;
 import com.enik.zombietide.config.ZombietideConfig;
 import com.enik.zombietide.network.ModMessages;
@@ -94,11 +96,11 @@ public final class HordeThreatDetector {
                     HordeBgmScheduler.markDroneStarted(id, overworld.getGameTime());
                 }
                 ModSounds.stopVanillaMusic(player);
-                EnikZombietide.LOGGER.debug("[威胁] 玩家 {} 附近有 {} 只活跃尸潮僵尸，氛围激活",
+                ModLog.debug("[威胁] 玩家 {} 附近有 {} 只活跃尸潮僵尸，氛围激活",
                         player.getScoreboardName(), nearby);
             } else {
                 ModSounds.stopAllHordeAudio(player);
-                EnikZombietide.LOGGER.debug("[威胁] 玩家 {} 威胁解除，氛围关闭", player.getScoreboardName());
+                ModLog.debug("[威胁] 玩家 {} 威胁解除，氛围关闭", player.getScoreboardName());
             }
         }
     }

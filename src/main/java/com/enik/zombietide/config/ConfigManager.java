@@ -1,5 +1,7 @@
 package com.enik.zombietide.config;
 
+import com.enik.zombietide.ModLog;
+
 import com.enik.zombietide.EnikZombietide;
 import net.minecraft.server.level.ServerLevel;
 
@@ -14,10 +16,13 @@ public class ConfigManager {
      * SavedData 通过 computeIfAbsent 加载，首次访问时若不存在则创建默认实例。
      */
     public static ZombietideConfigData getConfigData(ServerLevel level) {
-        return level.getDataStorage().computeIfAbsent(
+        ZombietideConfigData data = level.getDataStorage().computeIfAbsent(
                 ZombietideConfigData.FACTORY,
                 ZombietideConfigData.ID
         );
+        // 【v0.2.144】同步日志开关到 ModLog 静态字段（设置页改完立即生效）
+        ModLog.refresh(data.getConfig());
+        return data;
     }
 
     /**
@@ -30,9 +35,10 @@ public class ConfigManager {
         if (level != null) {
             ZombietideConfigData data = getConfigData(level);
             data.setConfig(newConfig);
-            EnikZombietide.LOGGER.info("Zombietide config updated via remote config sync (Level Data)");
+            ModLog.refresh(newConfig);
+            ModLog.info("Zombietide config updated via remote config sync (Level Data)");
         } else {
-            EnikZombietide.LOGGER.info("Zombietide config received on client (no server level)");
+            ModLog.info("Zombietide config received on client (no server level)");
         }
     }
 
@@ -43,7 +49,8 @@ public class ConfigManager {
      * 玩法参数由服务端在 {@code HordeTimer} / {@code HordeSpawner} 里读取世界级配置。
      */
     public static void applyClientConfig(ZombietideConfig newConfig) {
-        EnikZombietide.LOGGER.info("Zombietide client config refreshed from server");
+        ModLog.refresh(newConfig);
+        ModLog.info("Zombietide client config refreshed from server");
     }
 
     /** 获取客户端缓存的配置（用于设置界面初始化） */

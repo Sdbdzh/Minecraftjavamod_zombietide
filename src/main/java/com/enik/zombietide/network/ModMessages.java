@@ -1,5 +1,7 @@
 package com.enik.zombietide.network;
 
+import com.enik.zombietide.ModLog;
+
 import com.enik.zombietide.EnikZombietide;
 import com.enik.zombietide.attachments.ModAttachments;
 import com.enik.zombietide.client.ZombietideHud;
@@ -393,6 +395,10 @@ public class ModMessages {
                 buf.writeInt(c.despawnSeconds());
                 buf.writeInt(c.villagerWarningRange());
                 buf.writeInt(c.villagerSleepBlockRange());
+                buf.writeBoolean(c.villagerListEnabled());
+                buf.writeBoolean(c.logInfo());
+                buf.writeBoolean(c.logWarn());
+                buf.writeBoolean(c.logDebug());
                 // 警告
                 buf.writeBoolean(c.warningEnabled());
                 buf.writeBoolean(c.warningTitle());
@@ -465,6 +471,10 @@ public class ModMessages {
                 int despawnSeconds = buf.readInt();
                 int villagerWarningRange = buf.readInt();
                 int villagerSleepBlockRange = buf.readInt();
+                boolean villagerListEnabled = buf.readBoolean();
+                boolean logInfo = buf.readBoolean();
+                boolean logWarn = buf.readBoolean();
+                boolean logDebug = buf.readBoolean();
                 // 警告
                 boolean warningEnabled = buf.readBoolean();
                 boolean warningTitle = buf.readBoolean();
@@ -507,7 +517,8 @@ public class ModMessages {
                         ),
                         new ZombietideConfig.WorldConfig(
                                 globalCap, daylightBurn, blockSleep,
-                                debtMode, debtCap, despawnSeconds, villagerWarningRange, villagerSleepBlockRange
+                                debtMode, debtCap, despawnSeconds, villagerWarningRange, villagerSleepBlockRange,
+                                villagerListEnabled, logInfo, logWarn, logDebug
                         ),
                         new ZombietideConfig.WarningConfig(
                                 warningEnabled, warningTitle, warningSound, blockNaturalSpawn,
@@ -540,7 +551,7 @@ public class ModMessages {
                                             && server.getSingleplayerProfile() != null
                                             && serverPlayer.getUUID().equals(server.getSingleplayerProfile().getId());
                                     if (!isHost && !serverPlayer.hasPermissions(2)) {
-                                        EnikZombietide.LOGGER.warn("拒绝 {} 的配置修改请求：权限不足（需要 OP 2 或单机房主）",
+                                        ModLog.warn("拒绝 {} 的配置修改请求：权限不足（需要 OP 2 或单机房主）",
                                                 serverPlayer.getScoreboardName());
                                         serverPlayer.sendSystemMessage(
                                                 net.minecraft.network.chat.Component.translatable("zombietide.settings.no_permission")
@@ -812,7 +823,7 @@ public class ModMessages {
         }
         // 极少数边界情况：回退到 toString
         String prof = profession.toString();
-        EnikZombietide.LOGGER.warn("村民 {} 职业提取失败，回退原始值：{}", villager.getUUID(), prof);
+        ModLog.warn("村民 {} 职业提取失败，回退原始值：{}", villager.getUUID(), prof);
         return prof;
     }
 

@@ -1,5 +1,7 @@
 package com.enik.zombietide.horde;
 
+import com.enik.zombietide.ModLog;
+
 import com.enik.zombietide.EnikZombietide;
 import com.enik.zombietide.attachments.ModAttachments;
 import com.enik.zombietide.attachments.PlayerHordeData;
@@ -132,7 +134,7 @@ public class HordeTimer {
                 // （lo/hi 是绝对 dayTime，判断对每个中间日都成立），导致刷屏与卡顿。
                 // 这里只推进 modDay，不补发尸潮——玩家不在场的那些天补发没有意义。
                 advanceModDay(overworld, config, (int) currentGameDay);
-                EnikZombietide.LOGGER.info(
+                ModLog.info(
                         "时间跳变 {} 天（阈值 {}），仅推进 modDay 到 DAY {}，不补偿触发尸潮",
                         skippedDays, MAX_COMPENSATE_DAYS, currentGameDay);
             }
@@ -474,7 +476,7 @@ public class HordeTimer {
         }
 
         if (!loggedPlayerDuskCheckThisWindow) {
-            EnikZombietide.LOGGER.debug("checkPlayerHordes: 黄昏时段检查触发，dayTime={}", dayTime);
+            ModLog.debug("checkPlayerHordes: 黄昏时段检查触发，dayTime={}", dayTime);
             loggedPlayerDuskCheckThisWindow = true;
         }
 
@@ -505,7 +507,7 @@ public class HordeTimer {
             int debt = debtData.getDebt(player.getUUID());
             int totalHorde = hordeSize + debt;
 
-            EnikZombietide.LOGGER.info("checkPlayerHordes: 触发玩家 {} 尸潮 modDay={} hordeSize={} bloodDebt={} total={}",
+            ModLog.info("checkPlayerHordes: 触发玩家 {} 尸潮 modDay={} hordeSize={} bloodDebt={} total={}",
                     player.getScoreboardName(), modDay, hordeSize, debt, totalHorde);
 
             // 注册玩家（血债表的「已知玩家」标记），本波已计入的血债随即清零
@@ -532,7 +534,7 @@ public class HordeTimer {
         }
 
         if (!loggedVillagerDuskCheckThisWindow) {
-            EnikZombietide.LOGGER.debug("checkVillagerHordes: 黄昏时段检查触发，dayTime={}", dayTime);
+            ModLog.debug("checkVillagerHordes: 黄昏时段检查触发，dayTime={}", dayTime);
             loggedVillagerDuskCheckThisWindow = true;
         }
 
@@ -563,7 +565,7 @@ public class HordeTimer {
                 hordeSize = HordeSpawner.rollHordeSize(config.villagerCountMin(), config.villagerCountMax());
             }
 
-            EnikZombietide.LOGGER.info("checkVillagerHordes: 触发村民 {} 尸潮 modDay={} hordeSize={}",
+            ModLog.info("checkVillagerHordes: 触发村民 {} 尸潮 modDay={} hordeSize={}",
                     villager.getStringUUID(), modDay, hordeSize);
 
             // 更新调度表

@@ -12,7 +12,8 @@ public enum SettingsCategory {
     WORLD("zombietide.settings.tab.world"),
     WARNING("zombietide.settings.tab.warning"),
     HUD("zombietide.settings.tab.hud"),
-    ATMO("zombietide.settings.tab.atmo");
+    ATMO("zombietide.settings.tab.atmo"),
+    LOG("zombietide.settings.tab.log");
 
     private final String key;
 

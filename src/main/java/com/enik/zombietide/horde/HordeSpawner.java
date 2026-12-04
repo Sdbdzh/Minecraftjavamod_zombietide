@@ -1,5 +1,7 @@
 package com.enik.zombietide.horde;
 
+import com.enik.zombietide.ModLog;
+
 import com.enik.zombietide.EnikZombietide;
 import com.enik.zombietide.config.VillagerScheduleData;
 import com.enik.zombietide.config.ZombietideConfig;
@@ -179,7 +181,7 @@ public class HordeSpawner {
         // 这里保留 warn 以便其它调用路径出问题时能从日志发现。
         int previous = getActiveRemaining(targetId);
         if (previous > 0) {
-            EnikZombietide.LOGGER.warn("尸潮 {} 仍在生成中（剩余 {} 只），本次 startHorde 将覆盖并丢弃该进度", targetId, previous);
+            ModLog.warn("尸潮 {} 仍在生成中（剩余 {} 只），本次 startHorde 将覆盖并丢弃该进度", targetId, previous);
         }
         seenHordesThisSession.add(targetId);
         activeHordes.put(targetId, total);
@@ -197,7 +199,7 @@ public class HordeSpawner {
         // 持久化剩余待刷数：服务器重启后由 update() 的恢复逻辑继续刷
         com.enik.zombietide.config.HordeProgressData.get(level).setRemaining(targetId, total, isVillager);
 
-        EnikZombietide.LOGGER.info("尸潮触发：目标 {}，数量 {}，类型 {}", targetId, total, isVillager ? "村民" : "玩家");
+        ModLog.info("尸潮触发：目标 {}，数量 {}，类型 {}", targetId, total, isVillager ? "村民" : "玩家");
 
         // 根据目标所在生物群系预测僵尸变种分布
         String variantInfo = predictVariantDistribution(level, target.blockPosition());
@@ -226,14 +228,11 @@ public class HordeSpawner {
                 .append(net.minecraft.network.chat.Component.literal(" 变种=" + variantInfo)
                         .withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(net.minecraft.ChatFormatting.LIGHT_PURPLE)));
 
-        if (target instanceof ServerPlayer player) {
-            player.sendSystemMessage(hordeMsg);
-        } else if (target instanceof net.minecraft.world.entity.npc.Villager villager) {
-            // 村民尸潮：发送给村民周围 villagerHordeDisplayRange 范围内的玩家（与HUD村民信息显示范围共用）
-            double range = config.villagerHordeDisplayRange();
-            for (ServerPlayer p : level.getPlayers(p2 -> p2.distanceToSqr(villager) <= range * range)) {
-                p.sendSystemMessage(hordeMsg);
-            }
+        // 【v0.2.144】触发通知改为全服非生存/非冒险玩家（创造、旁观）可见——
+        // 与血债结算/四散通知口径一致；生存玩家靠标题与旁白感知，不刷聊天栏。
+        for (ServerPlayer p : level.getPlayers(pl -> pl.gameMode.getGameModeForPlayer() != GameType.SURVIVAL
+                && pl.gameMode.getGameModeForPlayer() != GameType.ADVENTURE)) {
+            p.sendSystemMessage(hordeMsg);
         }
     }
 
@@ -293,7 +292,7 @@ public class HordeSpawner {
                 // 返回 false 表示本进程内已触发过 -> 只是目标重新上线 / 重新加载，并非重启。
                 boolean firstSeen = seenHordesThisSession.add(targetId);
                 String reason = firstSeen ? "服务器重启" : "目标重新上线/加载";
-                EnikZombietide.LOGGER.info("尸潮进度恢复（{}）：目标 {} 剩余 {} 只继续生成（类型 {}）",
+                ModLog.info("尸潮进度恢复（{}）：目标 {} 剩余 {} 只继续生成（类型 {}）",
                         reason, targetId, entry.remaining(), entry.villager() ? "村民" : "玩家");
             }
         }
@@ -327,7 +326,7 @@ public class HordeSpawner {
                     totalCount.remove(targetId);
                     batchTimer.remove(targetId);
                     com.enik.zombietide.config.HordeProgressData.get(level).remove(targetId);
-                    EnikZombietide.LOGGER.info("尸潮 {} 处于四散窗口，停止生成并作废剩余批次", targetId);
+                    ModLog.info("尸潮 {} 处于四散窗口，停止生成并作废剩余批次", targetId);
                     continue;
                 }
 
@@ -348,13 +347,13 @@ public class HordeSpawner {
                 int availableSlots = Math.max(0, config.globalCap() - currentHordeZombies);
                 if (availableSlots == 0) {
                     // 已达上限，挂起本批次，等待僵尸死亡释放名额
-                    EnikZombietide.LOGGER.debug("尸潮 {} 已达全局上限 {}，挂起本批次", targetId, config.globalCap());
+                    ModLog.debug("尸潮 {} 已达全局上限 {}，挂起本批次", targetId, config.globalCap());
                     batchTimer.put(targetId, config.batchTick());
                     continue;
                 }
                 toSpawn = Math.min(toSpawn, availableSlots);
 
-                EnikZombietide.LOGGER.debug("尸潮 {} 开始生成批次：目标生成={}, 剩余={}, 当前存活尸潮僵尸={}, 全局上限={}", 
+                ModLog.debug("尸潮 {} 开始生成批次：目标生成={}, 剩余={}, 当前存活尸潮僵尸={}, 全局上限={}", 
                     targetId, toSpawn, remaining, currentHordeZombies, config.globalCap());
 
                 // 刷出僵尸 - 只有成功生成才计数
@@ -368,11 +367,11 @@ public class HordeSpawner {
                 if (actuallySpawned > 0) {
                     spawnedCount.put(targetId, spawnedCount.get(targetId) + actuallySpawned);
                     activeHordes.put(targetId, remaining - actuallySpawned);
-                    EnikZombietide.LOGGER.info("尸潮 {} 本批次成功生成 {} 只，剩余 {}", targetId, actuallySpawned, remaining - actuallySpawned);
+                    ModLog.info("尸潮 {} 本批次成功生成 {} 只，剩余 {}", targetId, actuallySpawned, remaining - actuallySpawned);
                 } else {
                     // 生成完全失败：仍需递减 remaining，避免尸潮永远重试
                     activeHordes.put(targetId, remaining - toSpawn);
-                    EnikZombietide.LOGGER.warn("尸潮 {} 本批次生成失败（{} 只），剩余已递减至 {}，跳过本批次", targetId, toSpawn, remaining - toSpawn);
+                    ModLog.warn("尸潮 {} 本批次生成失败（{} 只），剩余已递减至 {}，跳过本批次", targetId, toSpawn, remaining - toSpawn);
                 }
                 // 同步持久化进度（<=0 时自动 remove）
                 var progressData = com.enik.zombietide.config.HordeProgressData.get(level);
@@ -468,7 +467,7 @@ public class HordeSpawner {
                     if (spawnZombie(level, reinforceTarget, config, false)) spawned++;
                 }
 
-                EnikZombietide.LOGGER.info("[尖啸者] 僵尸 {} 尖叫，为玩家 {} 增援生成 {} 只",
+                ModLog.info("[尖啸者] 僵尸 {} 尖叫，为玩家 {} 增援生成 {} 只",
                         mob.getUUID(), player.getScoreboardName(), spawned);
                 continue;
             }
@@ -532,7 +531,7 @@ public class HordeSpawner {
     private static boolean spawnZombie(ServerLevel level, UUID targetId, ZombietideConfig config, boolean isVillager) {
         net.minecraft.world.entity.Entity target = findTarget(level, targetId);
         if (target == null || !target.isAlive()) {
-            EnikZombietide.LOGGER.warn("尸潮刷怪失败：目标 {} 不存在或已死亡，无法生成僵尸", targetId);
+            ModLog.warn("尸潮刷怪失败：目标 {} 不存在或已死亡，无法生成僵尸", targetId);
             return false;
         }
 
@@ -562,7 +561,7 @@ public class HordeSpawner {
         BlockPos headPos = feetPos.above();       // 僵尸头部位置（脚部再上 1 格）
 
         if (!level.getBlockState(feetPos).isAir() || !level.getBlockState(headPos).canBeReplaced()) {
-            EnikZombietide.LOGGER.warn("尸潮刷怪失败：target={} 位置={} 生成空间不足（脚部={} 头部={}），放弃本次生成", 
+            ModLog.warn("尸潮刷怪失败：target={} 位置={} 生成空间不足（脚部={} 头部={}），放弃本次生成", 
                 targetId, spawnPos, level.getBlockState(feetPos), level.getBlockState(headPos));
             return false;
         }
@@ -592,7 +591,7 @@ public class HordeSpawner {
 
         boolean added = level.addFreshEntity(mob);
         if (!added) {
-            EnikZombietide.LOGGER.warn("尸潮刷怪失败：target={} 位置={} addFreshEntity 返回 false，僵尸未加入世界", targetId, spawnPos);
+            ModLog.warn("尸潮刷怪失败：target={} 位置={} addFreshEntity 返回 false，僵尸未加入世界", targetId, spawnPos);
             return false;
         }
         hordeZombieUuids.add(mob.getUUID());
@@ -602,7 +601,7 @@ public class HordeSpawner {
         maybePlaySpawnCall(level, mob, config);
 
         // 刷怪提醒：记录日志（不再每只僵尸发聊天消息，避免大波次刷屏；波次详情已在 startHorde() 中一次性发送）
-        EnikZombietide.LOGGER.debug("尸潮僵尸生成：目标={} 位置={} 维度={} 半径={}", targetId, spawnPos, level.dimension().location(), radius);
+        ModLog.debug("尸潮僵尸生成：目标={} 位置={} 维度={} 半径={}", targetId, spawnPos, level.dimension().location(), radius);
         
         return true;
     }
@@ -637,7 +636,8 @@ public class HordeSpawner {
                     net.minecraft.sounds.SoundSource.HOSTILE, 1.0F, 1.0F);
             sent++;
         }
-        EnikZombietide.LOGGER.info("[出生大叫] 僵尸@{} 半径={} 已发给 {} 名玩家", mob.blockPosition(), (int) radius, sent);
+        // 【v0.2.144】降为 debug：冷却 3 秒、一波几十只，info 会持续刷屏
+        ModLog.debug("[出生大叫] 僵尸@{} 半径={} 已发给 {} 名玩家", mob.blockPosition(), (int) radius, sent);
     }
 
     /** 出生大叫触发概率 */
@@ -729,7 +729,7 @@ public class HordeSpawner {
                     new com.enik.zombietide.attachments.VillagerHordeData(
                             vData.modDay(), vData.lastTriggerDay(), vData.waveCount(), false
                     ));
-            EnikZombietide.LOGGER.debug("村民 {} 尸潮结束，存活僵尸 {}，waveActive 已重置为 false", targetId, count);
+            ModLog.debug("村民 {} 尸潮结束，存活僵尸 {}，waveActive 已重置为 false", targetId, count);
             // 【BUG3 修复】waveActive 重置后立即同步村民模组天数给附近玩家，HUD 实时反映状态变化
             for (var entity : level.getEntities().getAll()) {
                 if (entity == null) continue;  // getAll() 在实体并发 discard 时可能返回 null
@@ -771,7 +771,7 @@ public class HordeSpawner {
                 schedule.put(entry.getKey(), new com.enik.zombietide.config.VillagerScheduleData.ScheduleEntry(
                         sched.modDay(), sched.lastTriggerDay(), sched.waveCount(), false
                 ));
-                EnikZombietide.LOGGER.debug("村民 {} 黎明重置调度表 waveActive=false", entry.getKey());
+                ModLog.debug("村民 {} 黎明重置调度表 waveActive=false", entry.getKey());
             }
         }
 
@@ -806,7 +806,7 @@ public class HordeSpawner {
             for (UUID targetId : new java.util.ArrayList<>(activeHordes.keySet())) {
                 int left = activeHordes.getOrDefault(targetId, 0);
                 if (left > 0) {
-                    EnikZombietide.LOGGER.info("尸潮 {} 四散开始，作废剩余 {} 只未生成批次（不再刷出）", targetId, left);
+                    ModLog.info("尸潮 {} 四散开始，作废剩余 {} 只未生成批次（不再刷出）", targetId, left);
                 }
                 clearInternalState(level, targetId);
                 progressData.remove(targetId);
@@ -872,7 +872,7 @@ public class HordeSpawner {
             // 这里不再设置导航：盲传 moveTo(x, y, z, speed) 在 createPath 失败时会把 path 置 null，
             // 而 4 倍外推的目标点往往超出寻路范围 → 僵尸「走一段停一下」。
 
-            EnikZombietide.LOGGER.debug("尸潮实体 {} 进入四散状态，目标={} {} 秒后移除", entity.getUUID(), targetId, config.despawnSeconds());
+            ModLog.debug("尸潮实体 {} 进入四散状态，目标={} {} 秒后移除", entity.getUUID(), targetId, config.despawnSeconds());
         }
 
         // 四散开始：将目标标记为待血债结算（在 23460 起火时刻按实时存活数结算）
@@ -884,7 +884,7 @@ public class HordeSpawner {
 
         // 向目标玩家（或村民周围玩家）发送一条汇总四散提醒，避免每只僵尸一条消息刷屏
         if (newlyScattered > 0) {
-            EnikZombietide.LOGGER.info("尸潮僵尸开始四散：日出前 {} 秒，本轮新转入 {} 只",
+            ModLog.info("尸潮僵尸开始四散：日出前 {} 秒，本轮新转入 {} 只",
                     config.despawnSeconds(), newlyScattered);
             notifyScatterTargetsWithCount(level, config, scatterTargets, scatterCountByTarget);
 
@@ -911,7 +911,7 @@ public class HordeSpawner {
                             new com.enik.zombietide.attachments.PlayerHordeData(
                                     data.modDay(), data.lastTriggerDay(), data.waveCount(), false
                             ));
-                    EnikZombietide.LOGGER.debug("玩家 {} waveActive 已重置为 false（四散完成）", targetId);
+                    ModLog.debug("玩家 {} waveActive 已重置为 false（四散完成）", targetId);
                 }
             } else if (target instanceof net.minecraft.world.entity.npc.Villager villager) {
                 var vData = com.enik.zombietide.attachments.ModAttachments.getVillagerHordeData(villager);
@@ -920,7 +920,7 @@ public class HordeSpawner {
                             new com.enik.zombietide.attachments.VillagerHordeData(
                                     vData.modDay(), vData.lastTriggerDay(), vData.waveCount(), false
                             ));
-                    EnikZombietide.LOGGER.debug("村民 {} waveActive 已重置为 false（四散完成）", targetId);
+                    ModLog.debug("村民 {} waveActive 已重置为 false（四散完成）", targetId);
                 }
             }
         }
@@ -950,7 +950,7 @@ public class HordeSpawner {
                                 ));
                     }
                 }
-                EnikZombietide.LOGGER.debug("村民 {} 四散阶段重置 waveActive=false（调度表+附件）", villagerUuid);
+                ModLog.debug("村民 {} 四散阶段重置 waveActive=false（调度表+附件）", villagerUuid);
             }
         }
     }
@@ -1025,7 +1025,7 @@ public class HordeSpawner {
 
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(targetId);
             if (player == null) {
-                EnikZombietide.LOGGER.info("玩家 {} 离线，起火时刻血债已写入世界数据：幸存 {}，当前血债 {}（模式：{}）",
+                ModLog.info("玩家 {} 离线，起火时刻血债已写入世界数据：幸存 {}，当前血债 {}（模式：{}）",
                         targetId, survivorCount, newDebt, debtMode);
                 continue;
             }
@@ -1034,7 +1034,7 @@ public class HordeSpawner {
             player.setData(com.enik.zombietide.attachments.ModAttachments.PLAYER_HORDE.get(),
                     new com.enik.zombietide.attachments.PlayerHordeData(
                             data.modDay(), data.lastTriggerDay(), data.waveCount(), false));
-            EnikZombietide.LOGGER.info("玩家 {} 起火时刻血债结算：幸存 {}，当前血债 {}（模式：{}）",
+            ModLog.info("玩家 {} 起火时刻血债结算：幸存 {}，当前血债 {}（模式：{}）",
                     player.getScoreboardName(), survivorCount, newDebt, debtMode);
 
             // 血债结算聊天提示（发给全服非生存/非冒险模式玩家）
@@ -1075,7 +1075,7 @@ public class HordeSpawner {
                         clearedTargets.add(tag.getUUID(HORDE_TARGET_UUID_KEY));
                     }
                     entity.discard();
-                    EnikZombietide.LOGGER.debug("四散僵尸 {} 23460 起火时刻同步清除", zombieUuid);
+                    ModLog.debug("四散僵尸 {} 23460 起火时刻同步清除", zombieUuid);
                 } else {
                     // 【#179】区块未加载：服务端拿不到实体对象，既不能 discard 也不能写 NBT。
                     // 交给 pending 集合托管，待区块加载时立即清除；这里仍按原行为移出 hordeZombieUuids，
@@ -1162,7 +1162,7 @@ public class HordeSpawner {
                     currentWaveSeq(level, targetId));
             if (newDebt != null) {
                 settledDebt.put(targetId, newDebt);
-                EnikZombietide.LOGGER.info("时间跳变提前结算：目标 {} 幸存 {} 只 → 血债 {}（模式：{}）",
+                ModLog.info("时间跳变提前结算：目标 {} 幸存 {} 只 → 血债 {}（模式：{}）",
                         targetId, survivors, newDebt, config.debtMode());
             }
         }
@@ -1221,14 +1221,32 @@ public class HordeSpawner {
             villagerHordeRadii.remove(targetId);
             progressData.remove(targetId);
 
-            if (target instanceof ServerPlayer p) {
-                Integer settled = settledDebt.get(targetId);
-                int survivors = survivorsByTarget.getOrDefault(targetId, 0);
-                String msg = settled != null
-                        ? "[尸潮] 时间跳变，本波提前结算：幸存 " + survivors + " 只计入血债，当前血债 " + settled
-                        : "[尸潮] 时间跳变，本波尸潮已结束";
-                p.sendSystemMessage(net.minecraft.network.chat.Component.literal(msg)
-                        .withStyle(net.minecraft.ChatFormatting.GRAY));
+            // 【v0.2.144】跳变结算通知：改为全服非生存/非冒险玩家，并补上触发者名称与可点击 UUID
+            Integer settled = settledDebt.get(targetId);
+            int survivors = survivorsByTarget.getOrDefault(targetId, 0);
+            net.minecraft.network.chat.Component targetPart;
+            if (target instanceof ServerPlayer sp) {
+                targetPart = net.minecraft.network.chat.Component.literal("目标 ")
+                        .append(net.minecraft.network.chat.Component.literal(sp.getScoreboardName())
+                                .withStyle(net.minecraft.ChatFormatting.YELLOW))
+                        .append(net.minecraft.network.chat.Component.literal(" (UUID=")
+                                .withStyle(net.minecraft.ChatFormatting.GRAY))
+                        .append(com.enik.zombietide.server.ZombietideCommands.clickableUUID(targetId))
+                        .append(net.minecraft.network.chat.Component.literal(")")
+                                .withStyle(net.minecraft.ChatFormatting.GRAY));
+            } else {
+                targetPart = net.minecraft.network.chat.Component.literal("目标 " + targetId)
+                        .withStyle(net.minecraft.ChatFormatting.GRAY);
+            }
+            net.minecraft.network.chat.Component jumpMsg = net.minecraft.network.chat.Component
+                    .literal("[尸潮] 时间跳变，本波提前结算：")
+                    .append(targetPart)
+                    .append(net.minecraft.network.chat.Component.literal(settled != null
+                            ? " 幸存 " + survivors + " 只计入血债，当前血债 " + settled
+                            : " 本波尸潮已结束"));
+            for (ServerPlayer p : level.getPlayers(pl -> pl.gameMode.getGameModeForPlayer() != GameType.SURVIVAL
+                    && pl.gameMode.getGameModeForPlayer() != GameType.ADVENTURE)) {
+                p.sendSystemMessage(jumpMsg);
             }
         }
 
@@ -1258,7 +1276,7 @@ public class HordeSpawner {
             }
         }
 
-        EnikZombietide.LOGGER.info("强制清除 {} 只尸潮僵尸（时间跳变至白天），{} 个目标已重置，{} 个目标完成提前结算",
+        ModLog.info("强制清除 {} 只尸潮僵尸（时间跳变至白天），{} 个目标已重置，{} 个目标完成提前结算",
                 cleared, targets.size(), settledDebt.size());
     }
 
@@ -1645,7 +1663,7 @@ public class HordeSpawner {
         double configured = Math.max(0.0, radius);
         double outer = Math.min(configured, simLimit);
         if (outer < configured) {
-            EnikZombietide.LOGGER.debug("刷怪半径被模拟距离收缩：配置={} 格，实际上限={} 格", configured, outer);
+            ModLog.debug("刷怪半径被模拟距离收缩：配置={} 格，实际上限={} 格", configured, outer);
         }
         // 【v0.1.60 修复 #110】旧写法 `outer = inner` 把外圈**撑到**最小距离（可能 > 半径、
         // 甚至 > 模拟距离），采样的点全在界外，被 hasChunkAt 丢弃后只能走「刷在目标脚下」兜底。
@@ -1863,7 +1881,7 @@ public class HordeSpawner {
                                 data.modDay(), data.lastTriggerDay(), data.waveCount(), false));
                 clearInternalState(level, player.getUUID());
                 reconciledPlayers.add(player.getUUID());
-                EnikZombietide.LOGGER.info("对账：玩家 {} 的尸潮为跨天残留（触发日 DAY {} < 当前 DAY {}），已结束",
+                ModLog.info("对账：玩家 {} 的尸潮为跨天残留（触发日 DAY {} < 当前 DAY {}），已结束",
                         player.getScoreboardName(), data.lastTriggerDay(), currentDay);
             } else {
                 stillActive.add(player.getUUID());
@@ -1888,7 +1906,7 @@ public class HordeSpawner {
                                     sched.modDay(), sched.lastTriggerDay(), sched.waveCount(), false));
                 }
                 clearInternalState(level, villagerUuid);
-                EnikZombietide.LOGGER.info("对账：村民 {} 的尸潮为跨天残留（触发日 DAY {} < 当前 DAY {}），已结束",
+                ModLog.info("对账：村民 {} 的尸潮为跨天残留（触发日 DAY {} < 当前 DAY {}），已结束",
                         villagerUuid, sched.lastTriggerDay(), currentDay);
             } else {
                 stillActive.add(villagerUuid);
@@ -1931,7 +1949,7 @@ public class HordeSpawner {
             ZombietideConfig cfg = config != null ? config : com.enik.zombietide.config.ConfigManager
                     .getConfigData(level).getConfig();
             HordeTimer.syncPlayerHudState(level, cfg, player -> reconciledPlayers.contains(player.getUUID()));
-            EnikZombietide.LOGGER.debug("[对账] 重新下发 {} 名玩家的 HUD 状态", reconciledPlayers.size());
+            ModLog.debug("[对账] 重新下发 {} 名玩家的 HUD 状态", reconciledPlayers.size());
         }
 
         // 注：不在此清理 hordeZombieUuids —— level.getEntity 对未加载区块的僵尸也返回 null，
@@ -1948,7 +1966,7 @@ public class HordeSpawner {
                 player.setData(com.enik.zombietide.attachments.ModAttachments.PLAYER_HORDE.get(),
                         new com.enik.zombietide.attachments.PlayerHordeData(
                                 data.modDay(), data.lastTriggerDay(), data.waveCount(), false));
-                EnikZombietide.LOGGER.debug("玩家 {} waveActive 已重置为 false（尸潮完成）", targetId);
+                ModLog.debug("玩家 {} waveActive 已重置为 false（尸潮完成）", targetId);
             }
         } else if (target instanceof net.minecraft.world.entity.npc.Villager villager) {
             var vData = com.enik.zombietide.attachments.ModAttachments.getVillagerHordeData(villager);
@@ -1956,7 +1974,7 @@ public class HordeSpawner {
                 villager.setData(com.enik.zombietide.attachments.ModAttachments.VILLAGER_HORDE.get(),
                         new com.enik.zombietide.attachments.VillagerHordeData(
                                 vData.modDay(), vData.lastTriggerDay(), vData.waveCount(), false));
-                EnikZombietide.LOGGER.debug("村民 {} waveActive 已重置为 false（尸潮完成）", targetId);
+                ModLog.debug("村民 {} waveActive 已重置为 false（尸潮完成）", targetId);
             }
             // 同步权威调度表：否则区块重载后 onEntityJoinLevel 会把 true 抄回附件
             VillagerScheduleData schedule = level.getDataStorage().computeIfAbsent(
@@ -2125,7 +2143,7 @@ public class HordeSpawner {
             ModMessages.broadcastAllVillagerModDays();
         }
 
-        EnikZombietide.LOGGER.info("已清空所有活跃尸潮并重置所有目标 waveActive/lastTriggerDay（可重新触发）");
+        ModLog.info("已清空所有活跃尸潮并重置所有目标 waveActive/lastTriggerDay（可重新触发）");
     }
 
     /** 【当前无调用点，保留备查】兼容旧调用（无 level 参数）。带参版本在 level==null 时跳过清理块，故这里单独重置 BGM 调度 */

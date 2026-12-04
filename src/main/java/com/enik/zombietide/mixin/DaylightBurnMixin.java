@@ -1,5 +1,7 @@
 package com.enik.zombietide.mixin;
 
+import com.enik.zombietide.ModLog;
+
 import com.enik.zombietide.EnikZombietide;
 import com.enik.zombietide.config.ConfigManager;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
@@ -40,7 +42,7 @@ public abstract class DaylightBurnMixin {
             boolean enabled = ConfigManager.getConfigData(level).getConfig().daylightBurn();
             if (!zombietide$logged) {
                 zombietide$logged = true;
-                EnikZombietide.LOGGER.info("[Zombietide] DaylightBurnMixin 已生效（{}），daylightBurn={}",
+                ModLog.info("[Zombietide] DaylightBurnMixin 已生效（{}），daylightBurn={}",
                         self.getClass().getSimpleName(), enabled);
             }
             if (!enabled) return false;

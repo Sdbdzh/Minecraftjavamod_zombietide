@@ -1,5 +1,7 @@
 package com.enik.zombietide.client;
 
+import com.enik.zombietide.ModLog;
+
 import com.enik.zombietide.config.ClientHudConfig;
 import com.enik.zombietide.config.ZombietideConfig;
 import com.enik.zombietide.network.ModMessages;
@@ -155,7 +157,7 @@ public class ZombietideHud {
     /** 接收服务端同步的 mod info 常驻显示开关 */
     public static void onInfoOverlayReceived(boolean enabled) {
         infoOverlayEnabled = enabled;
-        com.enik.zombietide.EnikZombietide.LOGGER.info("[Zombietide] InfoOverlay received: enabled={}", enabled);
+        com.enik.zombietide.ModLog.info("[Zombietide] InfoOverlay received: enabled={}", enabled);
     }
 
     /**
@@ -312,7 +314,8 @@ public class ZombietideHud {
         int rowCount = 0;
 
         // 只有开启“显示附近村民尸潮信息”时才渲染村民行
-        if (hud.showVillagerHorde()) {
+        // 【v0.2.144】村民列表改为世界级开关（全员统一，需 OP），读服务端下发的 config
+        if (config.villagerListEnabled()) {
             // 收集附近村民的模组天数（服务端已同步，客户端按距离过滤，再按距离排序显示）
             double playerX = minecraft.player.getX();
             double playerY = minecraft.player.getY();
@@ -412,7 +415,7 @@ public class ZombietideHud {
         if (infoOverlayEnabled) {
             drawModInfoOverlay(guiGraphics, minecraft, config, displayModDay);
         } else {
-            com.enik.zombietide.EnikZombietide.LOGGER.debug("[Zombietide] HUD render: infoOverlayEnabled=false, skipping overlay");
+            com.enik.zombietide.ModLog.debug("[Zombietide] HUD render: infoOverlayEnabled=false, skipping overlay");
         }
     }
 

@@ -1,5 +1,7 @@
 package com.enik.zombietide.horde;
 
+import com.enik.zombietide.ModLog;
+
 import com.enik.zombietide.EnikZombietide;
 import com.enik.zombietide.config.ZombietideConfig;
 import com.enik.zombietide.sound.ModSounds;
@@ -60,7 +62,7 @@ public class HordeWarning {
             ModSounds.playToPlayer(player, ModSounds.MORNING_WARNING, SoundSource.HOSTILE, 0.8F, 1.0F);
         }
 
-        EnikZombietide.LOGGER.info("清晨尸潮提醒已发送给玩家 {} (Day {})", player.getScoreboardName(), modDay);
+        ModLog.info("清晨尸潮提醒已发送给玩家 {} (Day {})", player.getScoreboardName(), modDay);
     }
 
     /**
@@ -113,7 +115,7 @@ public class HordeWarning {
         int index = RANDOM.nextInt(AMBUSH_LINE_COUNT) + 1;
         player.sendSystemMessage(Component.translatable("zombietide.ambush." + index));
 
-        EnikZombietide.LOGGER.info("玩家尸潮触发警报已发送给玩家 {}", player.getScoreboardName());
+        ModLog.info("玩家尸潮触发警报已发送给玩家 {}", player.getScoreboardName());
     }
 
     /**
@@ -144,7 +146,7 @@ public class HordeWarning {
             // 标题 + 旁白逐玩家发送；音效已在村民位置统一广播，此处不再重复
             triggerPlayerHorde(level, player, config, false);
         }
-        EnikZombietide.LOGGER.info("村民尸潮触发警报已发送给 {} 周围 {} 格内的玩家",
+        ModLog.info("村民尸潮触发警报已发送给 {} 周围 {} 格内的玩家",
                 villager.getStringUUID(), (int) range);
     }
 }

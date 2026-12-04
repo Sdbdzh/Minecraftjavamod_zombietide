@@ -1,5 +1,7 @@
 package com.enik.zombietide.config;
 
+import com.enik.zombietide.ModLog;
+
 import com.enik.zombietide.EnikZombietide;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
@@ -165,10 +167,10 @@ public class VillagerScheduleData extends SavedData {
             setDirty();
         }
         if (seeded > 0) {
-            EnikZombietide.LOGGER.info("村民调度表：{} 条老条目缺少 lastSeenDay，已播种为 DAY {}", seeded, currentDay);
+            ModLog.info("村民调度表：{} 条老条目缺少 lastSeenDay，已播种为 DAY {}", seeded, currentDay);
         }
         if (!toRemove.isEmpty()) {
-            EnikZombietide.LOGGER.info("村民调度表：清理 {} 条陈旧空调度（{} 天未见且从未触发）", toRemove.size(), maxMissingDays);
+            ModLog.info("村民调度表：清理 {} 条陈旧空调度（{} 天未见且从未触发）", toRemove.size(), maxMissingDays);
         }
         return toRemove.size();
     }

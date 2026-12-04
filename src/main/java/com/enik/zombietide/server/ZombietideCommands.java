@@ -1,5 +1,7 @@
 package com.enik.zombietide.server;
 
+import com.enik.zombietide.ModLog;
+
 import com.enik.zombietide.attachments.ModAttachments;
 import com.enik.zombietide.attachments.PlayerHordeData;
 import com.enik.zombietide.attachments.VillagerHordeData;
@@ -310,7 +312,8 @@ public class ZombietideCommands {
     // ========== 工具方法 ==========
 
     /** 创建可点击填入聊天框的 UUID 组件（点击在聊天输入框自动填入，悬停显示“点击填入”） */
-    private static Component clickableUUID(UUID uuid) {
+    /** 可点击填入的 UUID 文本（其他类也需要，故 public） */
+    public static Component clickableUUID(UUID uuid) {
         // 必须用 withStyle(UnaryOperator) 叠加样式；若再调 withStyle(Style.EMPTY...) 会整体替换样式，
         // 把颜色清掉（点击事件虽在，但看起来像普通文本，容易被误认为“不可点击”）。
         return Component.literal(uuid.toString())
@@ -360,7 +363,7 @@ public class ZombietideCommands {
         }
         source.sendSuccess(() -> Component.literal("§a模组信息面板已" + (enable ? "§l开启" : "§l关闭")
                 + "§r§7（再次执行 /zombietide overlay 切换；客户端重启后需重新执行）"), false);
-        com.enik.zombietide.EnikZombietide.LOGGER.info("玩家 {} 通过命令{}模组信息面板（右上角）", player.getScoreboardName(), enable ? "开启" : "关闭");
+        com.enik.zombietide.ModLog.info("玩家 {} 通过命令{}模组信息面板（右上角）", player.getScoreboardName(), enable ? "开启" : "关闭");
         return 1;
     }
 

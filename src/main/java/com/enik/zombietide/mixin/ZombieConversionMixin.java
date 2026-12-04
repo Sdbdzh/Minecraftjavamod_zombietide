@@ -1,5 +1,7 @@
 package com.enik.zombietide.mixin;
 
+import com.enik.zombietide.ModLog;
+
 import com.enik.zombietide.EnikZombietide;
 import com.enik.zombietide.config.ConfigManager;
 import com.enik.zombietide.horde.HordeSpawner;
@@ -62,10 +64,10 @@ public abstract class ZombieConversionMixin {
         // （一波几十只僵尸落水会各打一条，全 info 会很吵）
         if (!zombietide$loggedOnce) {
             zombietide$loggedOnce = true;
-            EnikZombietide.LOGGER.info("[尸潮] 僵尸转化保留机制已启用（首次：{} → {}）",
+            ModLog.info("[尸潮] 僵尸转化保留机制已启用（首次：{} → {}）",
                     converted.getUUID(), type.getDescriptionId());
         } else {
-            EnikZombietide.LOGGER.debug("[尸潮] 僵尸 {} 转化为 {}，已精确保留尸潮标记与 AI",
+            ModLog.debug("[尸潮] 僵尸 {} 转化为 {}，已精确保留尸潮标记与 AI",
                     converted.getUUID(), type.getDescriptionId());
         }
     }

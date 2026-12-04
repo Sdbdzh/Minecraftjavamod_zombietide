@@ -1,5 +1,7 @@
 package com.enik.zombietide.server;
 
+import com.enik.zombietide.ModLog;
+
 import com.enik.zombietide.EnikZombietide;
 import com.enik.zombietide.attachments.ModAttachments;
 import com.enik.zombietide.attachments.PlayerHordeData;
@@ -57,7 +59,7 @@ public class ZombietideServerEvents {
         // 残留的 lastScatterTick 会比 nowTick 还大 → nowTick - lastScatterTick 为负 → 永不四散。
         HordeTimer.resetState();
         HordeSpawner.resetState();
-        EnikZombietide.LOGGER.info("Zombietide server started");
+        ModLog.info("Zombietide server started");
     }
 
     /** 玩家登出：清掉该玩家在音频调度器里的残留条目（v0.2.72）。 */
@@ -98,41 +100,42 @@ public class ZombietideServerEvents {
         ModMessages.sendPermission(player);
         
         // 【调试】打印完整配置信息到日志
-        EnikZombietide.LOGGER.info("=== Zombietide 玩家加入配置同步 ===");
-        EnikZombietide.LOGGER.info("玩家: {} (UUID: {})", player.getScoreboardName(), player.getStringUUID());
-        EnikZombietide.LOGGER.info("--- 玩家尸潮 ---");
-        EnikZombietide.LOGGER.info("  启用: {}, 间隔: {}天, 随机间隔: {}, 间隔范围: {}-{}", 
+        // 【v0.2.144】完整配置快照降为 debug（每次登录 20+ 行会刷屏）；主日志只留一行摘要
+        ModLog.info("玩家 {} 已同步尸潮配置（完整快照见 debug 日志）", player.getScoreboardName());
+        ModLog.debug("玩家: {} (UUID: {})", player.getScoreboardName(), player.getStringUUID());
+        ModLog.debug("--- 玩家尸潮 ---");
+        ModLog.debug("  启用: {}, 间隔: {}天, 随机间隔: {}, 间隔范围: {}-{}", 
             config.playerHordeEnabled(), config.playerIntervalDays(), config.playerIntervalRandom(), 
             config.playerIntervalMin(), config.playerIntervalMax());
-        EnikZombietide.LOGGER.info("  数量: {}, 随机数量: {}, 数量范围: {}-{}", 
+        ModLog.debug("  数量: {}, 随机数量: {}, 数量范围: {}-{}", 
             config.playerCount(), config.playerCountRandom(), config.playerCountMin(), config.playerCountMax());
-        EnikZombietide.LOGGER.info("  生成半径: {}", config.playerRadius());
-        EnikZombietide.LOGGER.info("--- 村民尸潮 ---");
-        EnikZombietide.LOGGER.info("  启用: {}, 间隔: {}天, 随机间隔: {}, 间隔范围: {}-{}", 
+        ModLog.debug("  生成半径: {}", config.playerRadius());
+        ModLog.debug("--- 村民尸潮 ---");
+        ModLog.debug("  启用: {}, 间隔: {}天, 随机间隔: {}, 间隔范围: {}-{}", 
             config.villagerHordeEnabled(), config.villagerIntervalDays(), config.villagerIntervalRandom(), 
             config.villagerIntervalMin(), config.villagerIntervalMax());
-        EnikZombietide.LOGGER.info("  数量: {}, 随机数量: {}, 数量范围: {}-{}", 
+        ModLog.debug("  数量: {}, 随机数量: {}, 数量范围: {}-{}", 
             config.villagerCount(), config.villagerCountRandom(), config.villagerCountMin(), config.villagerCountMax());
-        EnikZombietide.LOGGER.info("  生成半径: {}, 警告范围: {}, 禁睡范围: {}", 
+        ModLog.debug("  生成半径: {}, 警告范围: {}, 禁睡范围: {}", 
             config.villagerRadius(), config.villagerWarningRange(), config.villagerSleepBlockRange());
-        EnikZombietide.LOGGER.info("--- 分批生成 ---");
-        EnikZombietide.LOGGER.info("  批次Tick: {}, 玩家批次大小: {}, 村民批次大小: {}", 
+        ModLog.debug("--- 分批生成 ---");
+        ModLog.debug("  批次Tick: {}, 玩家批次大小: {}, 村民批次大小: {}", 
             config.batchTick(), config.batchSize(), config.villagerBatchSize());
-        EnikZombietide.LOGGER.info("--- 世界规则 ---");
-        EnikZombietide.LOGGER.info("  全局上限: {}, 阳光燃烧: {}, 尸潮禁睡: {}, 屏蔽自然生成: {}", 
+        ModLog.debug("--- 世界规则 ---");
+        ModLog.debug("  全局上限: {}, 阳光燃烧: {}, 尸潮禁睡: {}, 屏蔽自然生成: {}", 
             config.globalCap(), config.daylightBurn(), config.blockSleep(), config.blockNaturalSpawn());
-        EnikZombietide.LOGGER.info("  血债模式: {}, 血债上限: {}, 僵尸消失秒数: {}", 
+        ModLog.debug("  血债模式: {}, 血债上限: {}, 僵尸消失秒数: {}", 
             config.debtMode(), config.debtCap(), config.despawnSeconds());
-        EnikZombietide.LOGGER.info("--- 警告设置 ---");
-        EnikZombietide.LOGGER.info("  启用: {}, 标题: {}, 音效: {}", 
+        ModLog.debug("--- 警告设置 ---");
+        ModLog.debug("  启用: {}, 标题: {}, 音效: {}", 
             config.warningEnabled(), config.warningTitle(), config.warningSound());
-        EnikZombietide.LOGGER.info("--- HUD设置 ---");
-        EnikZombietide.LOGGER.info("  启用: {}, 显示村民: {}, 位置: {}, 坐标: ({},{}), 村民坐标: ({},{})", 
+        ModLog.debug("--- HUD设置 ---");
+        ModLog.debug("  启用: {}, 显示村民: {}, 位置: {}, 坐标: ({},{}), 村民坐标: ({},{})", 
             config.hudEnabled(), config.showVillagerHorde(), config.hudPosition(), 
             config.hudX(), config.hudY(), config.villagerHordeX(), config.villagerHordeY());
-        EnikZombietide.LOGGER.info("  缩放: 玩家{}x 村民{}x, 粗体: 玩家{} 村民{}", 
+        ModLog.debug("  缩放: 玩家{}x 村民{}x, 粗体: 玩家{} 村民{}", 
             config.hudScale(), config.villagerHordeScale(), config.hudBold(), config.villagerHordeBold());
-        EnikZombietide.LOGGER.info("  村民显示距离: {}, 最大显示数: {}", 
+        ModLog.debug("  村民显示距离: {}, 最大显示数: {}", 
             config.villagerHordeDisplayRange(), config.villagerHordeMaxEntries());
         
         // 【面板开关对齐】客户端 infoOverlayEnabled 是静态字段：单机退主菜单再进存档时它仍是 true，
@@ -187,7 +190,7 @@ public class ZombietideServerEvents {
             if (level.getServer() != null) {
                 com.enik.zombietide.config.PlayerDebtData.get(level.getServer().overworld()).register(player.getUUID());
             }
-            EnikZombietide.LOGGER.info("玩家 {} 进入世界（登录/换维度），modDay 对齐为当前游戏日={}", player.getScoreboardName(), currentWorldDay);
+            ModLog.info("玩家 {} 进入世界（登录/换维度），modDay 对齐为当前游戏日={}", player.getScoreboardName(), currentWorldDay);
         } else if (event.getEntity() instanceof net.minecraft.world.entity.Mob mob
                 && (mob instanceof net.minecraft.world.entity.monster.Zombie
                     || mob instanceof net.minecraft.world.entity.monster.Stray)) {

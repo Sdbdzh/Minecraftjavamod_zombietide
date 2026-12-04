@@ -1,5 +1,7 @@
 package com.enik.zombietide.config;
 
+import com.enik.zombietide.ModLog;
+
 import com.enik.zombietide.EnikZombietide;
 import net.neoforged.fml.loading.FMLPaths;
 
@@ -97,7 +99,7 @@ public final class ClientHudConfig {
         try (InputStream in = Files.newInputStream(FILE)) {
             p.load(in);
         } catch (IOException e) {
-            EnikZombietide.LOGGER.warn("[Zombietide] 读取本机 HUD 配置失败，使用默认值: {}", e.toString());
+            ModLog.warn("[Zombietide] 读取本机 HUD 配置失败，使用默认值: {}", e.toString());
             return d;
         }
         dayGradientRed = bool(p, "dayGradientRed", true);
@@ -144,7 +146,7 @@ public final class ClientHudConfig {
                 p.store(out, "Zombietide client HUD settings (global, not per-world)");
             }
         } catch (IOException e) {
-            EnikZombietide.LOGGER.warn("[Zombietide] 保存本机 HUD 配置失败: {}", e.toString());
+            ModLog.warn("[Zombietide] 保存本机 HUD 配置失败: {}", e.toString());
         }
     }
 
