@@ -125,6 +125,12 @@ public class HordeSpawner {
     // 用途：23460 清除时即使实体未加载，也能补全 clearedTargets，保证 clearPending /
     // 相关收尾动作一个不漏。
     private static final Map<UUID, UUID> scatterZombieTarget = new ConcurrentHashMap<>();
+    /**
+     * 【v0.2.146】本波次序号缓存：targetId -> waveSeq。
+     * <p>刷怪时写进僵尸 NBT（{@code zombietide_wave_id}），结算时用于区分「本波新增」与「上波残留」。
+     * 由 startHorde 写入、clearInternalState 清理。
+     */
+    private static final Map<UUID, Integer> currentWaveSeqCache = new ConcurrentHashMap<>();
 
     // 本次 JVM 进程内已触发/恢复过的尸潮目标。进程重启即清空，因此可用于判断
     // 恢复日志的原因：首次见到 = 进度来自存档（服务器重启），已见过 = 目标重新上线/加载。
@@ -184,6 +190,8 @@ public class HordeSpawner {
             ModLog.warn("尸潮 {} 仍在生成中（剩余 {} 只），本次 startHorde 将覆盖并丢弃该进度", targetId, previous);
         }
         seenHordesThisSession.add(targetId);
+        // 【v0.2.146】缓存本波序号：spawnZombie 会把它写进每只僵尸的 NBT
+        currentWaveSeqCache.put(targetId, currentWaveSeq(level, targetId));
         activeHordes.put(targetId, total);
         spawnedCount.put(targetId, 0);
         totalCount.put(targetId, total);
@@ -285,6 +293,9 @@ public class HordeSpawner {
                 spawnedCount.put(targetId, 0);
                 totalCount.put(targetId, entry.remaining());
                 batchTimer.put(targetId, Math.max(1, config.batchTick()));
+                // 【v0.2.146】恢复路径不经过 startHorde，必须在这里补填波次缓存，
+                // 否则续刷的僵尸 wave_id 写成 0，与真实 waveSeq 不匹配 → last_only 统计为 0。
+                currentWaveSeqCache.putIfAbsent(targetId, currentWaveSeq(level, targetId));
                 if (entry.villager()) {
                     villagerHordeRadii.put(targetId, (double) config.villagerRadius());
                 }
@@ -571,8 +582,10 @@ public class HordeSpawner {
         // 标记该僵尸属于这场尸潮（用于黎明清理与血债结算）
         CompoundTag tag = mob.getPersistentData();
         tag.putUUID(HORDE_TARGET_UUID_KEY, targetId);
-        // 波次 ID：用 totalCount 作为简单的波次标识
-        tag.putInt(HORDE_WAVE_ID_KEY, totalCount.getOrDefault(targetId, 0));
+        // 【v0.2.146】波次 ID 改为真正的波次序号（每波自增、唯一）。
+        // 旧实现写的是 totalCount（本波总数量），不同波可能撞车（都是 20 只），
+        // 导致 last_only 无法区分「本波新增」与「上波残留」。
+        tag.putInt(HORDE_WAVE_ID_KEY, currentWaveSeqCache.getOrDefault(targetId, 0));
         // 状态：0 = 活跃尸潮中
         tag.putInt(HORDE_STATE_KEY, 0);
         // 【v0.2.90】记录出生点：四散时直接走回这里（不用 Marker 诱饵，性能更好）
@@ -992,11 +1005,20 @@ public class HordeSpawner {
         String debtMode = config.debtMode();
         int newDebt;
         if ("last_only".equals(debtMode)) {
-            newDebt = Math.min(config.debtCap(), survivors);
+            // 【v0.2.146】只记「本波新增」的残留：按 waveSeq 过滤，排除上波血债加成过来的僵尸。
+            // waveSeq <= 0 表示拿不到波次号（玩家已离线 / 老存档无标记）→ 回退到全部残留，
+            // 避免把血债误算成 0。
+            int fresh = waveSeq > 0
+                    ? countHordeZombiesByTargetAndWave(level, targetId, waveSeq)
+                    : survivors;
+            newDebt = Math.min(config.debtCap(), fresh);
         } else if ("none".equals(debtMode)) {
             newDebt = 0;
         } else {
-            newDebt = Math.min(config.debtCap(), debtData.getDebt(targetId) + survivors);
+            // 【v0.2.146】cumulative = 场上残留总量。
+            // 旧写法 getDebt + survivors 里的 getDebt 在触发时已被清零（血债已兑现成僵尸），
+            // 恒为 0，等于 survivors；去掉这个恒零项，避免误导。
+            newDebt = Math.min(config.debtCap(), survivors);
         }
         if (survivors == 0) newDebt = 0; // 全灭清零
         debtData.setDebt(targetId, newDebt);
@@ -1107,6 +1129,29 @@ public class HordeSpawner {
     }
 
     /** 统计指定目标的存活尸潮僵尸数量（含四散状态，用于起火时刻血债结算） */
+    /**
+     * 【v0.2.146】只统计「指定目标 + 指定波次」的存活尸潮僵尸数。
+     * <p>用于 {@code last_only} 模式：只记本波新增的残留，不含上波血债加成过来的僵尸。
+     */
+    private static int countHordeZombiesByTargetAndWave(ServerLevel level, UUID targetId, int waveSeq) {
+        int count = 0;
+        for (UUID zombieUuid : hordeZombieUuids) {
+            var entity = level.getEntity(zombieUuid);
+            if (!(entity instanceof Zombie ||
+                  entity instanceof ZombieVillager ||
+                  entity instanceof Husk ||
+                  entity instanceof Drowned ||
+                  entity instanceof Stray)) continue;
+            if (!entity.isAlive()) continue;
+            CompoundTag tag = entity.getPersistentData();
+            if (!tag.hasUUID(HORDE_TARGET_UUID_KEY)) continue;
+            if (!tag.getUUID(HORDE_TARGET_UUID_KEY).equals(targetId)) continue;
+            if (tag.getInt(HORDE_WAVE_ID_KEY) != waveSeq) continue;
+            count++;
+        }
+        return count;
+    }
+
     private static int countHordeZombiesByTarget(ServerLevel level, UUID targetId) {
         int count = 0;
         for (UUID zombieUuid : hordeZombieUuids) {
@@ -1865,6 +1910,7 @@ public class HordeSpawner {
 
     /** 清理某个目标的刷怪/四散内部状态（不触碰附件与调度表） */
     private static void clearInternalState(ServerLevel level, UUID targetId) {
+        currentWaveSeqCache.remove(targetId);
         activeHordes.remove(targetId);
         spawnedCount.remove(targetId);
         totalCount.remove(targetId);
