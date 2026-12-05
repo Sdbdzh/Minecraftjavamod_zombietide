@@ -388,6 +388,16 @@ public class HordeSpawner {
         com.enik.zombietide.config.HordeZombieIndexData.get(overworld).remove(uuid);
     }
 
+    /**
+     * 【v0.2.166 修复查A】区块加载时发现是「应被清除的残留」（pendingDespawn / 过窗口 state=1）：
+     * 取消加入前同步移除持久化索引。残留条目会被结算当成「未加载存活」虚高血债。
+     */
+    public static void removeZombieIndex(UUID zombieUuid, ServerLevel level) {
+        var server = level.getServer();
+        ServerLevel overworld = server != null ? server.overworld() : level;
+        com.enik.zombietide.config.HordeZombieIndexData.get(overworld).remove(zombieUuid);
+    }
+
     /** 转化后的新僵尸重新纳入追踪（旧 UUID 移除） */
     public static void retrackConvertedZombie(ServerLevel level, UUID newUuid, UUID oldUuid) {
         hordeZombieUuids.remove(oldUuid);
@@ -395,10 +405,10 @@ public class HordeSpawner {
         // 【v0.2.165 修 #322】索引迁移：旧 UUID 的 targetId 转给新实体，否则转化后新僵尸
         // 在区块卸载时查不到目标（且旧条目会成为幽灵「存活」）。
         var zombieIndex = com.enik.zombietide.config.HordeZombieIndexData.get(level);
-        UUID convertedTarget = zombieIndex.getTarget(oldUuid);
+        var convertedEntry = zombieIndex.get(oldUuid);
         zombieIndex.remove(oldUuid);
-        if (convertedTarget != null) {
-            zombieIndex.put(newUuid, convertedTarget);
+        if (convertedEntry != null) {
+            zombieIndex.put(newUuid, convertedEntry.targetId(), convertedEntry.waveSeq());
         }
         // 【v0.2.143 修 #267】转化时 mixin 会把 state 等 NBT 原样复制给新实体。
         // 若转化发生在四散窗口内（旧实体 state==1），必须把新 UUID 也登记进
@@ -482,7 +492,8 @@ public class HordeSpawner {
         hordeZombieUuids.add(mob.getUUID());
         // 【v0.2.165 修 #322】写入持久化索引：区块卸载后实体读不到 NBT，
         // scatterZombies / 23460 结算靠它拿 targetId（详见 HordeZombieIndexData）。
-        com.enik.zombietide.config.HordeZombieIndexData.get(level).put(mob.getUUID(), targetId);
+        com.enik.zombietide.config.HordeZombieIndexData.get(level).put(mob.getUUID(), targetId,
+                currentWaveSeqCache.getOrDefault(targetId, 0));
 
         // 【v0.2.82】出生大叫：50% 概率从僵尸生成位置广播，所有玩家都能听到、可判断方位。
         // 带 3 秒全局冷却：一波几百只时不会刷屏成"整晚都在叫"。
@@ -726,19 +737,20 @@ public class HordeSpawner {
             //   ① 不进 scatterTargets → 不 markPending → 23460 完全不结算；
             //   ② 不进 pendingDespawnZombies → 区块加载时也不会被清除；
             //   ③ 以 state=0 活到白天继续追人（daylightBurn=false 时永久存活）。
-            // 现在从持久化索引取 targetId，把三条链路都补上；实体真正加载后由
-            // onEntityJoinLevel 的 pendingDespawn 逻辑立即 discard。
+            // 现在从持久化索引取 targetId，补 markPending 与 23460 清除链路。
+            // 注意：这里**不进** pendingDespawnZombies——与已加载僵尸一致，四散期间的
+            // 未加载僵尸应活到 23460 并计入血债；只有 23460 清除时仍拿不到实体
+            // （区块仍未加载）才交给 pending 集合，在区块加载时清除。
             if (entity == null) {
-                UUID indexedTarget = com.enik.zombietide.config.HordeZombieIndexData.get(level)
-                        .getTarget(zombieUuid);
-                if (indexedTarget == null) continue;   // 老存档无索引 / 已被移除：退回旧行为
-                scatterTargets.add(indexedTarget);
-                scatterZombieTarget.put(zombieUuid, indexedTarget);
-                pendingDespawnZombies.add(zombieUuid);
+                var indexedEntry = com.enik.zombietide.config.HordeZombieIndexData.get(level)
+                        .get(zombieUuid);
+                if (indexedEntry == null) continue;   // 老存档无索引 / 已被移除：退回旧行为
+                scatterTargets.add(indexedEntry.targetId());
+                scatterZombieTarget.put(zombieUuid, indexedEntry.targetId());
                 int exactUnloaded = (int) (23460 - dayPhase);
                 if (exactUnloaded < 1) exactUnloaded = 1;
                 scatteringZombies.put(zombieUuid, exactUnloaded);
-                ModLog.debug("尸潮实体 {} 区块未加载，按索引登记待清除（目标={}）", zombieUuid, indexedTarget);
+                ModLog.debug("尸潮实体 {} 区块未加载，按索引登记待清除（目标={}）", zombieUuid, indexedEntry.targetId());
                 continue;
             }
             // 尸潮实体包括：Zombie、ZombieVillager、Husk、Drowned、Stray（均带有 horde 标记）
@@ -916,7 +928,7 @@ public class HordeSpawner {
      */
     private static Integer settleDebtForTarget(ServerLevel level, ZombietideConfig config,
                                                com.enik.zombietide.config.PlayerDebtData debtData,
-                                               UUID targetId, int survivors, int waveSeq) {
+                                               UUID targetId, int survivors, int waveSeq, int unloadedFresh) {
         if (!debtData.isKnown(targetId)) return null;
         // v0.1.56：不再做「同一波已结算」跳过——结算点只剩 23460（与跳天强制清除）两处，
         // 且跳天路径会 clearPending，23460 的 drainPending 拿不到它，本身不会重复。
@@ -928,8 +940,10 @@ public class HordeSpawner {
         if ("last_only".equals(debtMode)) {
             // 只记「本波新增」的残留：按 waveSeq 过滤，排除上波血债加成过来的僵尸。
             // 波次号来自 PlayerDebtData（离线可读）；从未触发（<=0）时本波本就没有僵尸。
+            // 【v0.2.166】unloadedFresh = 索引里「未加载且属本波」的数量（见 countUnloadedIndexedFor），
+            // 否则 last_only 模式下未加载区块的僵尸会被漏算、血债直接归零（#322 漏修）。
             int fresh = waveSeq > 0
-                    ? countHordeZombiesByTargetAndWave(level, targetId, waveSeq)
+                    ? countHordeZombiesByTargetAndWave(level, targetId, waveSeq) + unloadedFresh
                     : 0;
             newDebt = fresh;
         } else if ("none".equals(debtMode)) {
@@ -959,16 +973,22 @@ public class HordeSpawner {
             // 【v0.2.165 修 #322】补计「索引里还有、但区块未加载」的僵尸：
             // 死亡/转化会从索引移除，所以留在索引里的未加载僵尸等价于仍存活
             // （僵尸只有区块加载时才会被玩家杀死）。已加载的由 countHordeZombiesByTarget 统计，不重复。
-            int unloaded = countUnloadedIndexedFor(level, targetId);
+            int waveSeq = waveSeqOf(level, targetId);
+            // 【v0.2.165 修 #322】补计「索引里还有、但区块未加载」的僵尸：
+            // 死亡/转化会从索引移除，所以留在索引里的未加载僵尸等价于仍存活
+            // （僵尸只有区块加载时才会被玩家杀死）。已加载的由 countHordeZombiesByTarget 统计，不重复。
+            // 【v0.2.166】unloadedFresh = 其中属于本波（waveSeq 匹配）的数量，供 last_only 使用。
+            int unloaded = countUnloadedIndexedFor(level, targetId, 0);
+            int unloadedFresh = waveSeq > 0 ? countUnloadedIndexedFor(level, targetId, waveSeq) : 0;
             int survivorCount = countHordeZombiesByTarget(level, targetId) + unloaded;
             if (unloaded > 0) {
                 ModLog.debug("血债结算：目标 {} 有 {} 只僵尸所在区块未加载，按存活计入", targetId, unloaded);
             }
-            int waveSeq = waveSeqOf(level, targetId);
             String debtMode = config.debtMode();
             // 统一走 settleDebtForTarget：
             // cumulative / none 不按波去重；last_only 用 waveSeq 只统计本波新增（v0.2.152 起）
-            Integer settled = settleDebtForTarget(level, config, debtData, targetId, survivorCount, waveSeq);
+            Integer settled = settleDebtForTarget(level, config, debtData, targetId, survivorCount,
+                    waveSeq, unloadedFresh);
             if (settled == null) continue;
             int newDebt = settled;
 
@@ -1085,11 +1105,14 @@ public class HordeSpawner {
      * 【v0.2.165 修 #322】统计「索引中存在但实体当前未加载」的僵尸数。
      * <p>死亡 / 转化 / 清除都会从索引移除，所以留在索引里的未加载条目等价于仍存活。
      * <p>已加载的实体不计入（由 {@link #countHordeZombiesByTarget} 统计），避免重复计数。
+     *
+     * @param waveSeq 0 = 不过滤（cumulative 用总数）；&gt;0 = 只统计该波次的（last_only 用）
      */
-    private static int countUnloadedIndexedFor(ServerLevel level, UUID targetId) {
+    private static int countUnloadedIndexedFor(ServerLevel level, UUID targetId, int waveSeq) {
         int n = 0;
         for (var e : com.enik.zombietide.config.HordeZombieIndexData.get(level).snapshot().entrySet()) {
-            if (!targetId.equals(e.getValue())) continue;
+            if (!targetId.equals(e.getValue().targetId())) continue;
+            if (waveSeq > 0 && e.getValue().waveSeq() != waveSeq) continue;
             if (level.getEntity(e.getKey()) == null) n++;
         }
         return n;
@@ -1158,12 +1181,19 @@ public class HordeSpawner {
 
         // 【v0.2.165 修 #322】补计「索引里有、实体未加载」的僵尸：它们仍存活，必须计入血债；
         // 但无法 discard，只能交给 pendingDespawnZombies，待区块加载时由 onEntityJoinLevel 清除。
+        // 【v0.2.166】同时按波次记 unloadedFreshByTarget，供 last_only 结算使用。
         java.util.List<UUID> unloadedToDespawn = new java.util.ArrayList<>();
+        java.util.Map<UUID, Integer> unloadedFreshByTarget = new java.util.HashMap<>();
         var zombieIndexClear = com.enik.zombietide.config.HordeZombieIndexData.get(level);
         for (var idx : zombieIndexClear.snapshot().entrySet()) {
             if (level.getEntity(idx.getKey()) != null) continue;   // 已加载的已在上面统计
-            survivorsByTarget.merge(idx.getValue(), 1, Integer::sum);
+            UUID idxTarget = idx.getValue().targetId();
+            survivorsByTarget.merge(idxTarget, 1, Integer::sum);
             unloadedToDespawn.add(idx.getKey());
+            int idxWave = waveSeqOf(level, idxTarget);
+            if (idxWave > 0 && idx.getValue().waveSeq() == idxWave) {
+                unloadedFreshByTarget.merge(idxTarget, 1, Integer::sum);
+            }
         }
 
         // 提前结算：跳天等于把 23460 的起火结算「提前」，按当前存活数算血债。
@@ -1173,7 +1203,7 @@ public class HordeSpawner {
             UUID targetId = e.getKey();
             int survivors = e.getValue();
             Integer newDebt = settleDebtForTarget(level, config, debtData, targetId, survivors,
-                    waveSeqOf(level, targetId));
+                    waveSeqOf(level, targetId), unloadedFreshByTarget.getOrDefault(targetId, 0));
             if (newDebt != null) {
                 settledDebt.put(targetId, newDebt);
                 ModLog.info("时间跳变提前结算：目标 {} 幸存 {} 只 → 血债 {}（模式：{}）",

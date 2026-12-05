@@ -226,6 +226,9 @@ public class ZombietideServerEvents {
                 // 现在区块加载了就立即清掉，不再 retrack 进四散集合等下一个 23460。
                 if (HordeSpawner.consumePendingDespawn(zombieUuid)) {
                     event.setCanceled(true);
+                    // 【v0.2.166 修复查A】discard 前清索引：实体被取消加入且不再存在，
+                    // 残留索引会被结算当成「未加载存活」虚高血债。
+                    HordeSpawner.removeZombieIndex(zombieUuid, level);
                     mob.discard();
                     return;
                 }
@@ -234,6 +237,8 @@ public class ZombietideServerEvents {
                 // 已过窗口却仍是 state==1，说明是上一轮 23460 漏清的残留。
                 if (state == 1 && !HordeSpawner.isInScatterWindow(level)) {
                     event.setCanceled(true);
+                    // 【v0.2.166 修复查A】同上：过窗口的 state=1 残留被取消加入，索引也要清
+                    HordeSpawner.removeZombieIndex(zombieUuid, level);
                     mob.discard();
                     return;
                 }

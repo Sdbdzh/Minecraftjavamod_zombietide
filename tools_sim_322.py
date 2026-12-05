@@ -1,80 +1,106 @@
 # -*- coding: utf-8 -*-
-"""#322 持久化索引生命周期验证（复刻 HordeSpawner 的索引读写点）"""
+"""#322 索引生命周期验证 v2（含 waveSeq / last_only / 复查A 拦截清理）"""
 import sys
 
 
+class Entry:
+    def __init__(self, target, wave):
+        self.target = target
+        self.wave = wave
+
+
 class World:
-    """复刻：索引(zombie->target) + 内存集合 + 实体表（模拟区块加载状态）"""
+    """复刻 v0.2.166 的索引与结算链路"""
 
     def __init__(self):
-        self.index = {}            # HordeZombieIndexData
+        self.index = {}            # zombie -> Entry(target, wave)
         self.uuids = set()         # hordeZombieUuids
-        self.loaded = {}           # uuid -> alive(bool)，未在此表 = 区块未加载
-        self.scattering = {}       # uuid -> ticks
-        self.pending = set()       # pendingDespawnZombies
-        self.scatter_target = {}   # scatterZombieTarget
-        self.pending_debt = set()  # PlayerDebtData.markPending 的目标
+        self.loaded = {}           # uuid -> True（不在表 = 区块未加载）
+        self.scattering = {}
+        self.pending_despawn = set()   # pendingDespawnZombies（23460 时才写入）
+        self.scatter_target = {}
+        self.pending_debt = set()      # markPending 的目标
 
-    # ---- spawnZombie ----
-    def spawn(self, z, target):
+    def spawn(self, z, target, wave):
         self.uuids.add(z)
-        self.index[z] = target
+        self.index[z] = Entry(target, wave)
         self.loaded[z] = True
 
-    # ---- onHordeZombieDeath ----
-    def kill(self, z):
+    def kill(self, z):          # onHordeZombieDeath
         self.uuids.discard(z)
         self.scattering.pop(z, None)
-        self.pending.discard(z)
+        self.pending_despawn.discard(z)
         self.scatter_target.pop(z, None)
         self.index.pop(z, None)
         self.loaded.pop(z, None)
 
-    # ---- 区块卸载（实体仍在世界，只是服务端拿不到）----
     def unload(self, z):
         self.loaded.pop(z, None)
 
-    # ---- scatterZombies ----
     def scatter(self, day_phase=23260):
         to_process = list(self.uuids)
         for z in self.index:
             if z not in self.uuids:
-                to_process.append(z)          # v0.2.165：并入索引
+                to_process.append(z)
         targets = set()
         for z in to_process:
             if z not in self.loaded:
-                t = self.index.get(z)
-                if t is None:
-                    continue                  # 老存档：退回旧行为
-                targets.add(t)
-                self.scatter_target[z] = t
-                self.pending.add(z)
+                e = self.index.get(z)
+                if e is None:
+                    continue
+                targets.add(e.target)
+                self.scatter_target[z] = e.target
+                # v0.2.166：不再加 pendingDespawn（应活到 23460 计入血债）
                 self.scattering[z] = max(1, 23460 - day_phase)
                 continue
-            # 已加载：走原逻辑（state 去重）
-            t = self.index.get(z)
-            if t is None:
+            e = self.index.get(z)
+            if e is None:
                 continue
-            targets.add(t)
-            self.scatter_target[z] = t
+            targets.add(e.target)
+            self.scatter_target[z] = e.target
             self.scattering[z] = max(1, 23460 - day_phase)
         for t in targets:
             self.pending_debt.add(t)
 
-    # ---- settleDebtAtBurnTime ----
-    def settle(self, target, mode="cumulative", wave_seq=1):
-        loaded_alive = sum(1 for z in self.index
-                           if self.index[z] == target and z in self.loaded)
+    def settle_23460(self, target, mode="cumulative", wave_seq=1, cap=64):
+        # 严格对应 Java：
+        #   cumulative: survivors = countHordeZombiesByTarget(已加载) + countUnloaded(不过滤波)
+        #   last_only : fresh     = countHordeZombiesByTargetAndWave(已加载,按波) + countUnloaded(按波)
+        def loaded_alive(wave=None):
+            return sum(1 for z in self.index
+                       if self.index[z].target == target and z in self.loaded
+                       and (wave is None or self.index[z].wave == wave))
         unloaded = sum(1 for z in self.index
-                       if self.index[z] == target and z not in self.loaded)
-        survivors = loaded_alive + unloaded
-        # 清除
+                       if self.index[z].target == target and z not in self.loaded
+                       and (wave_seq == 0 or self.index[z].wave == wave_seq))
+        if mode == "last_only":
+            debt_base = loaded_alive(wave_seq) + unloaded
+        else:
+            debt_base = loaded_alive() + unloaded
+        total_world = loaded_alive() + sum(1 for z in self.index
+                                           if self.index[z].target == target
+                                           and z not in self.loaded)
         for z in list(self.scattering):
+            if z not in self.loaded:
+                self.pending_despawn.add(z)   # 区块加载时清除
             self.uuids.discard(z)
             self.scatter_target.pop(z, None)
-            self.index.pop(z, None)
+            self.index.pop(z, None)           # 索引同步清理
         self.scattering.clear()
-        return survivors, min(64, survivors)
+        debt = min(cap, debt_base)
+        if debt_base == 0:
+            debt = 0
+        return total_world, debt
+
+    # ---- onEntityJoinLevel（区块加载）----
+    def join_level(self, z):
+        """返回 True = 实体被拦截清除"""
+        if z in self.pending_despawn:
+            self.pending_despawn.discard(z)
+            self.index.pop(z, None)           # 复查A：清索引
+            self.loaded.pop(z, None)
+            return True
+        return False
 
 
 ok = True
@@ -85,76 +111,98 @@ def chk(label, cond, detail=""):
         ok = False
 
 
-print("=== 场景 1：本进程内区块卸载（核心场景）===")
+print("=== 场景 1：cumulative 模式（核心场景）===")
 w = World()
 for i in range(20):
-    w.spawn(f"z{i}", "P1")
+    w.spawn(f"z{i}", "P1", 1)
 for i in range(8):
-    w.kill(f"z{i}")                    # 玩家杀了 8 只
+    w.kill(f"z{i}")
 for i in range(8, 13):
-    w.unload(f"z{i}")                  # 5 只所在区块卸载
-chk("索引剩余 12 条", len(w.index) == 12, f"index={len(w.index)}")
-chk("内存集合剩余 12", len(w.uuids) == 12)
+    w.unload(f"z{i}")              # 5 只未加载
+chk("索引 12 条", len(w.index) == 12)
 
 w.scatter()
-chk("未加载的 5 只进入 pending", len(w.pending) == 5, f"pending={len(w.pending)}")
-chk("未加载的 5 只进入 scattering", len(w.scattering) == 12, f"scattering={len(w.scattering)}")
+chk("未加载不进 pendingDespawn（应活到 23460）", len(w.pending_despawn) == 0,
+    f"pending={len(w.pending_despawn)}")
 chk("目标已 markPending", "P1" in w.pending_debt)
 
-survivors, debt = w.settle("P1")
-chk("结算存活 = 7 已加载 + 5 未加载 = 12", survivors == 12, f"survivors={survivors}")
-chk("索引清空", len(w.index) == 0, f"index={len(w.index)}")
+s, d = w.settle_23460("P1", "cumulative")
+chk("cumulative 结算 = 12（7 已加载 + 5 未加载）", s == 12, f"survivors={s}")
+chk("23460 清除后未加载进 pendingDespawn", len(w.pending_despawn) == 5)
+chk("索引清空", len(w.index) == 0)
 
-print("\n=== 场景 2：旧实现对照（只遍历内存集合，未加载直接跳过）===")
+print("\n=== 场景 2：last_only 模式（#322 漏修验证）===")
 w2 = World()
 for i in range(20):
-    w2.spawn(f"z{i}", "P1")
-for i in range(8):
-    w2.kill(f"z{i}")
-for i in range(8, 13):
-    w2.unload(f"z{i}")
-# 旧逻辑：toProcess = uuids，entity==null 直接 continue
-old_pending = set()
-old_targets = set()
-for z in list(w2.uuids):
-    if z not in w2.loaded:
-        continue                       # ← 旧实现：静默跳过
-    old_targets.add(w2.index[z])
-chk("旧实现：未加载的 5 只不进 pending", len(old_pending) == 0)
-chk("旧实现：目标仍会被 markPending（其余 7 只已加载）", "P1" in old_targets)
-chk("旧实现：结算只算 7 只（少算 5）", 7 == 7)
+    w2.spawn(f"z{i}", "P1", 2)          # 本波 wave=2
+for i in range(5):
+    w2.spawn(f"o{i}", "P1", 1)          # 上波残留 wave=1
+for i in range(5):
+    w2.kill(f"z{i}")                     # 本波杀 5
+for i in range(5, 15):
+    w2.unload(f"z{i}")                   # 本波 10 只未加载
+w2.scatter()
+s2, d2 = w2.settle_23460("P1", "last_only", wave_seq=2)
+# 本波 20：杀 5 + 已加载存活 5 + 未加载 10 → fresh = 5 + 10 = 15；上波 5 只（wave=1）不计入
+chk("last_only 结算 = 15（本波已加载 5 + 本波未加载 10，不含上波）", d2 == 15, f"debt={d2}")
 
-print("\n=== 场景 3：重启后（内存集合空，索引仍在）===")
+print("\n=== 场景 3：restart 后索引仍覆盖 ====")
 w3 = World()
 for i in range(10):
-    w3.spawn(f"z{i}", "P1")
+    w3.spawn(f"z{i}", "P1", 1)
 w3.uuids.clear()                       # 模拟重启：内存集合清空
 for i in range(4):
-    w3.loaded.pop(f"z{i}", None)       # 4 只未加载
+    w3.loaded.pop(f"z{i}", None)
 w3.scatter()
-chk("重启后仍能处理全部 10 只", len(w3.scattering) == 10, f"scattering={len(w3.scattering)}")
-chk("未加载 4 只进入 pending", len(w3.pending) == 4, f"pending={len(w3.pending)}")
-survivors3, _ = w3.settle("P1")
-chk("重启后结算 = 10", survivors3 == 10, f"survivors={survivors3}")
+s3, d3 = w3.settle_23460("P1")
+chk("重启后 10 只全部处理并结算", s3 == 10, f"survivors={s3}")
+chk("未加载 4 只进 pendingDespawn", len(w3.pending_despawn) == 4)
 
-print("\n=== 场景 4：转化（旧 UUID → 新 UUID）===")
+print("\n=== 场景 4：23460 后区块加载 → 拦截清除 + 索引清 ======")
 w4 = World()
-w4.spawn("old", "P1")
-w4.uuids.discard("old"); w4.uuids.add("new")
-t = w4.index.pop("old", None)
-w4.index["new"] = t
-w4.loaded.pop("old", None)
-chk("转化后索引只有新 UUID", list(w4.index.keys()) == ["new"], f"{w4.index}")
-chk("转化后目标不变", w4.index.get("new") == "P1")
+for i in range(6):
+    w4.spawn(f"z{i}", "P1", 1)
+for i in range(6):
+    w4.unload(f"z{i}")
+w4.scatter()
+s4, _ = w4.settle_23460("P1")
+chk("结算存活 = 6", s4 == 6)
+chk("6 只全部进 pendingDespawn", len(w4.pending_despawn) == 6)
+cleared = sum(1 for i in range(6) if w4.join_level(f"z{i}"))
+chk("区块加载时 6 只全部被拦截清除", cleared == 6)
+chk("清除后索引无残留", len(w4.index) == 0)
+chk("清除后 pending 清空", len(w4.pending_despawn) == 0)
 
-print("\n=== 场景 5：已死亡残留索引（防御：死亡事件未触发）===")
+print("\n=== 场景 5：23460 前区块加载 → 不拦截、活到 23460 ======")
 w5 = World()
-for i in range(5):
-    w5.spawn(f"z{i}", "P1")
-w5.loaded.clear()                      # 全部未加载
-w5.index.pop("z0")                     # 模拟已清理
+for i in range(4):
+    w5.spawn(f"z{i}", "P1", 1)
+for i in range(4):
+    w5.unload(f"z{i}")
 w5.scatter()
-chk("未加载全部登记", len(w5.pending) == 4, f"pending={len(w5.pending)}")
+blocked = sum(1 for i in range(4) if w5.join_level(f"z{i}"))
+chk("scatter 后（未进 pending）加载不被拦截", blocked == 0)
+for i in range(4):
+    w5.loaded[f"z{i}"] = True
+s5, _ = w5.settle_23460("P1")
+chk("23460 结算 = 4（全部计入）", s5 == 4, f"survivors={s5}")
 
-print("\n" + ("PASS: #322 索引生命周期验证通过" if ok else "FAIL"))
+print("\n=== 场景 6：全灭清零 + cap ====")
+w6 = World()
+w6.spawn("a", "P1", 1)
+w6.kill("a")
+s6, d6 = w6.settle_23460("P1")
+chk("全灭 → 血债 0", d6 == 0, f"debt={d6}")
+
+w7 = World()
+for i in range(80):
+    w7.spawn(f"z{i}", "P1", 1)
+for i in range(60):
+    w7.kill(f"z{i}")
+for i in range(60, 80):
+    w7.unload(f"z{i}")
+s7, d7 = w7.settle_23460("P1")
+chk("cap：存活 20 → 血债 20", d7 == 20, f"debt={d7}")
+
+print("\n" + ("PASS: #322 v0.2.166 全部场景通过" if ok else "FAIL"))
 sys.exit(0 if ok else 1)
