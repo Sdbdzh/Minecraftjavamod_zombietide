@@ -109,11 +109,27 @@ public final class ModSounds {
      * 实体被 discard 后客户端音源随之消失，无需额外停止包。
      * <p><b>注意（v0.2.79）</b>：客户端用实体 ID 查本地实体，查不到会静默丢弃——
      * 仅当实体确定已同步到客户端时才可用。尸潮叫声已改用 {@link #playAtPosition}。
+     * <p><b>v0.2.162 起</b> drone 也走这里（绑定玩家自身，见 {@link #playDroneForPlayer}）——
+     * 玩家实体必定已同步，不存在丢弃问题。
      */
     public static void playOnEntity(ServerPlayer player, Holder<SoundEvent> sound,
                                     Entity entity, SoundSource source, float volume, float pitch) {
         player.connection.send(new ClientboundSoundEntityPacket(
                 sound, source, entity, volume, pitch, player.getRandom().nextLong()));
+    }
+
+    /**
+     * 【v0.2.162 修 #305】播放尸潮底鸣（drone）——**绑定玩家自身实体**，跟随移动。
+     * <p>旧实现用 {@link ClientboundSoundPacket} 把音源钉在「发包瞬间玩家所在坐标」，
+     * 而 {@code horde_drone} 在 sounds.json 里没有 {@code attenuation_distance} →
+     * 客户端按默认 16 格做距离衰减，玩家一走开底鸣就消失（且重播只在到点时发生，
+     * 期间不会更新坐标）。
+     * <p>drone 是「常驻背景音」，语义上不该有方位与衰减，因此改走
+     * {@link ClientboundSoundEntityPacket} 绑定玩家自己：音源每帧跟随玩家，距离恒为 0，
+     * 走多远都保持设定音量；玩家退出/换维度时实例自动消失，无需额外停止包。
+     */
+    public static void playDroneForPlayer(ServerPlayer player, float volume) {
+        playOnEntity(player, HORDE_DRONE, player, BGM_SOURCE, volume, 1.0F);
     }
 
     /** 单独停止 drone（与 BGM 分开，避免一条音轨的停止包误伤另一条）。 */

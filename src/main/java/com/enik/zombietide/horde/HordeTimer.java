@@ -286,9 +286,14 @@ public class HordeTimer {
                 // modDay 直接等于主世界游戏日
                 int newModDay = currentWorldDay;
 
+                // 【v0.2.162 修 #311】反向跳变（/time set 0 等）后 modDay 变小，但 lastTriggerDay
+                // 仍停在「未来」→ 随机间隔判定 `modDay - lastTriggerDay >= need` 恒为负，
+                // 要等 modDay 重新涨回旧值才会再触发（可能几十天）；进度起点也落在未来，DAY X 显示错乱。
+                // 夹成 -1（视为从未触发）：走 overdue 分支从「昨天」重新起算，下一个黄昏就能补一波。
+                int lastTrigger = data.lastTriggerDay() > newModDay ? -1 : data.lastTriggerDay();
                 player.setData(ModAttachments.PLAYER_HORDE.get(),
                         new PlayerHordeData(
-                                newModDay, data.lastTriggerDay(),
+                                newModDay, lastTrigger,
                                 data.waveCount(), data.waveActive()
                         ));
 
@@ -311,8 +316,10 @@ public class HordeTimer {
             // modDay 直接等于主世界游戏日
             int newModDay = currentWorldDay;
 
+            // 【v0.2.162 修 #311】与玩家侧同理：反向跳变后把「未来」的 lastTriggerDay 夹成 -1。
+            int vLastTrigger = oldEntry.lastTriggerDay() > newModDay ? -1 : oldEntry.lastTriggerDay();
             VillagerScheduleData.ScheduleEntry newEntry = new VillagerScheduleData.ScheduleEntry(
-                    newModDay, oldEntry.lastTriggerDay(), oldEntry.waveCount(),
+                    newModDay, vLastTrigger, oldEntry.waveCount(),
                     oldEntry.waveActive()
             );
             schedule.put(villagerUuid, newEntry);
@@ -324,7 +331,7 @@ public class HordeTimer {
                 schedule.touch(villagerUuid, newModDay);
                 villager.setData(ModAttachments.VILLAGER_HORDE.get(),
                         new VillagerHordeData(
-                                newModDay, oldEntry.lastTriggerDay(), oldEntry.waveCount(),
+                                newModDay, vLastTrigger, oldEntry.waveCount(),
                                 oldEntry.waveActive()
                         ));
             }

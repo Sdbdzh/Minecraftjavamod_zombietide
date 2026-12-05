@@ -1059,6 +1059,11 @@ public class HordeSpawner {
                     || entity instanceof net.minecraft.world.entity.monster.Stray)) continue;
             CompoundTag tag = entity.getPersistentData();
             if (!tag.hasUUID(HORDE_TARGET_UUID_KEY)) continue;
+            // 【v0.2.162 修 #309】只统计**活着**的：死亡动画中的僵尸（health<=0 但尚未移除，
+            // 约 20 tick）会被 getEntities 扫到，若计入幸存者，跳变结算的血债会比 23460 结算虚高
+            // （后者在 countHordeZombiesByTarget* 里已过滤 isAlive）。死亡中的实体也不 discard，
+            // 让动画自然播完。
+            if (!entity.isAlive()) continue;
             survivorsByTarget.merge(tag.getUUID(HORDE_TARGET_UUID_KEY), 1, Integer::sum);
             toDiscard.add(entity);
         }
@@ -1092,6 +1097,17 @@ public class HordeSpawner {
         java.util.Set<UUID> targets = new java.util.HashSet<>(survivorsByTarget.keySet());
         // 还要处理「已触发但尚未生成完」的目标（剩余批次直接作废）
         targets.addAll(activeHordes.keySet());
+        // 【v0.2.162 修 #310】补扫在线玩家的 waveActive：
+        // 「本波已刷完（activeHordes 空）+ 僵尸全灭（世界里没有带标记的实体）」的波次
+        // 不会出现在上面两个来源里，targets 为空 → 玩家的 waveActive 卡在 true，
+        // 一直显示「进行中」，并让 HordeOmenScheduler 跳过次日黄昏的预兆（雾色/drone 铺垫全缺失），
+        // 直到下一次黎明兜底才恢复。村民侧末尾有调度表兜底，玩家侧没有，故在此补扫。
+        for (ServerPlayer p : level.getPlayers(x -> true)) {
+            if (p.level().dimension() != Level.OVERWORLD) continue;
+            if (com.enik.zombietide.attachments.ModAttachments.getPlayerHordeData(p).waveActive()) {
+                targets.add(p.getUUID());
+            }
+        }
         int cleared = toDiscard.size();
 
         for (UUID targetId : targets) {
@@ -1431,6 +1447,7 @@ public class HordeSpawner {
         int count = 0;
         for (net.minecraft.world.entity.Entity entity : level.getEntities().getAll()) {
             if (entity == null) continue;  // getAll() 在实体并发 discard 时可能返回 null
+            if (!entity.isAlive()) continue;   // 【v0.2.162 修 #309】死亡动画中的不算存活
             if (entity instanceof net.minecraft.world.entity.monster.Zombie
                     || entity instanceof net.minecraft.world.entity.monster.Stray) {
                 if (entity.getPersistentData().hasUUID("zombietide_horde_target")) {
@@ -1452,6 +1469,7 @@ public class HordeSpawner {
             if (entity == null) continue;
             if (!(entity instanceof net.minecraft.world.entity.monster.Zombie
                     || entity instanceof net.minecraft.world.entity.monster.Stray)) continue;
+            if (!entity.isAlive()) continue;   // 【v0.2.162 修 #309】与全局版同口径
             CompoundTag tag = entity.getPersistentData();
             if (!tag.hasUUID(HORDE_TARGET_UUID_KEY)) continue;
             if (targetId.equals(tag.getUUID(HORDE_TARGET_UUID_KEY))) count++;

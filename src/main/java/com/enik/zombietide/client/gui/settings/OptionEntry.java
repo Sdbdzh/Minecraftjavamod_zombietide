@@ -17,7 +17,7 @@ import java.util.function.ToIntFunction;
  * @param min          整数下限（TOGGLE / CYCLE 忽略）
  * @param max          整数上限（TOGGLE / CYCLE 忽略）
  * @param defaultValue 默认值（P3 逐项重置 / 重置本页用；布尔为 0/1）
- * @param clientOnly   true = 只写本机配置（不发服务端）
+ * @param saveTarget  【v0.2.162 修 #312】保存目标：决定提交时写哪儿、提示哪一句
  * @param reader      读当前值
  * @param writer      写回编辑状态
  * @param cycleLabel  CYCLE 专用：按钮当前文字
@@ -30,12 +30,32 @@ public record OptionEntry(
         int min,
         int max,
         int defaultValue,
-        boolean clientOnly,
+        SaveTarget saveTarget,
         ToIntFunction<SettingsHost> reader,
         BiConsumer<SettingsHost, Integer> writer,
         Function<SettingsHost, String> cycleLabel,
         Consumer<SettingsHost> cycleAction
 ) {
+
+    /**
+     * 【v0.2.162 修 #312】保存目标。
+     * <p>旧实现只有一个 {@code clientOnly} 布尔，于是**所有本机项**都走
+     * {@code commitClientHud()}——氛围开关因此会写一遍无关的 HUD 配置文件、
+     * 并弹「HUD 设置已保存」的错误提示（而它其实早已由 {@code writeAtmo} 自己落盘）。
+     */
+    public enum SaveTarget {
+        /** 世界级：写服务端 SavedData 并广播给所有客户端 */
+        WORLD,
+        /** 本机 HUD：写 {@code config/enik_zombietide-hud.properties} */
+        CLIENT_HUD,
+        /** 本机氛围：{@code writer} 内部已落盘（{@code ClientAtmosphereConfig.set}），提交只需提示 */
+        CLIENT_ATMO
+    }
+
+    /** 是否为本机项（不经过服务端）。保留给既有调用点。 */
+    public boolean clientOnly() {
+        return saveTarget != SaveTarget.WORLD;
+    }
 
     public String descKey() {
         return nameKey.replace(".name", ".desc");

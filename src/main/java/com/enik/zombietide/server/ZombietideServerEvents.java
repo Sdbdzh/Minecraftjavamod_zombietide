@@ -45,9 +45,16 @@ import java.util.UUID;
 @EventBusSubscriber(modid = EnikZombietide.MODID, bus = EventBusSubscriber.Bus.GAME)
 public class ZombietideServerEvents {
 
-    /** 【v0.1.62 修复 #177】服务端启动时：重置三处静态状态
-     *  ({@link HordeBgmScheduler#reset(net.minecraft.server.MinecraftServer)} / {@link HordeTimer#resetState()} /
-     *  {@link HordeSpawner#resetState()})，并记录日志。单机换存档不重启 JVM，必须在这里清干净。
+    /**
+     * 【v0.1.62 修复 #177】服务端启动时重置**全部五处**静态状态，并记录日志：
+     * <ol>
+     *   <li>{@link HordeBgmScheduler#reset(net.minecraft.server.MinecraftServer)} —— 音频调度与残留音乐</li>
+     *   <li>{@link HordeThreatDetector#reset()} —— 威胁去抖（v0.2.86）</li>
+     *   <li>{@link HordeTimer#resetState()} —— 扫描计时器（负差值防护，v0.1.60）</li>
+     *   <li>{@link HordeSpawner#resetState()} —— 刷怪缓存（含波次表与大叫冷却，v0.2.161）</li>
+     *   <li>{@link HordeOmenScheduler#reset()} —— 预兆档位表（v0.2.148 修 #274）</li>
+     * </ol>
+     * 单机换存档不重启 JVM，必须在这里清干净。**新增静态状态时的复位点请同步补到这里与本列表。**
      */
     @SubscribeEvent
     public static void onServerStarted(ServerStartedEvent event) {

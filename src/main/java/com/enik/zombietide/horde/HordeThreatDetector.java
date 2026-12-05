@@ -91,7 +91,7 @@ public final class HordeThreatDetector {
             if (!flipped) continue;
             if (next) {
                 if (config.hordeBgmSound()) {
-                    ModSounds.playToPlayer(player, ModSounds.HORDE_DRONE, SoundSource.AMBIENT, 0.35F, 1.0F);
+                    ModSounds.playDroneForPlayer(player, 0.35F);   // 【v0.2.162 修 #305】绑定玩家，跟随移动
                     // 登记给调度器，避免它立刻再起播一次
                     HordeBgmScheduler.markDroneStarted(id, overworld.getGameTime());
                 }

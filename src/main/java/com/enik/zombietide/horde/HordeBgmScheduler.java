@@ -87,10 +87,10 @@ public final class HordeBgmScheduler {
             if (config.hordeBgmSound()) {
                 Long droneNext = DRONE_REPLAY_TICK.get(id);
                 if (droneNext == null) {
-                    ModSounds.playToPlayer(player, ModSounds.HORDE_DRONE, SoundSource.AMBIENT, DRONE_VOLUME, 1.0F);
+                    ModSounds.playDroneForPlayer(player, DRONE_VOLUME);   // 【v0.2.162 修 #305】绑定玩家，跟随移动
                     DRONE_REPLAY_TICK.put(id, now + DRONE_DURATION_TICKS - DRONE_REPLAY_LEAD_TICKS);
                 } else if (now >= droneNext) {
-                    ModSounds.playToPlayer(player, ModSounds.HORDE_DRONE, SoundSource.AMBIENT, DRONE_VOLUME, 1.0F);
+                    ModSounds.playDroneForPlayer(player, DRONE_VOLUME);   // 【v0.2.162 修 #305】绑定玩家，跟随移动
                     DRONE_REPLAY_TICK.put(id, now + DRONE_DURATION_TICKS - DRONE_REPLAY_LEAD_TICKS);
                 }
             } else if (DRONE_REPLAY_TICK.remove(id) != null) {

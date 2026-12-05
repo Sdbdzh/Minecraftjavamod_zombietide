@@ -72,6 +72,10 @@ public class ZombietideClientEvents {
      */
     @SubscribeEvent
     public static void onKeyInput(InputEvent.Key event) {
+        // 【v0.2.162 修 #313】必须只看 GLFW_PRESS：InputEvent.Key 在 PRESS/RELEASE/REPEAT
+        // 三种 action 下都会触发，而 KeyMapping.matches 只比键码+扫描码、不区分 action。
+        // 旧实现长按设置键会持续收到 GLFW_REPEAT → 按 Esc/完成关闭界面后立刻又被打开。
+        if (event.getAction() != org.lwjgl.glfw.GLFW.GLFW_PRESS) return;
         if (OPEN_SETTINGS_KEY != null && OPEN_SETTINGS_KEY.matches(event.getKey(), event.getScanCode())) {
             Minecraft minecraft = Minecraft.getInstance();
             // 只有在游戏内且没有打开任何界面时才打开设置

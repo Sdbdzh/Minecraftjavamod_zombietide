@@ -1,5 +1,6 @@
 package com.enik.zombietide.client.gui.settings;
 
+import com.enik.zombietide.client.gui.settings.OptionEntry.SaveTarget;
 import com.enik.zombietide.config.ClientAtmosphereConfig;
 import com.enik.zombietide.config.ZombietideConfig;
 import com.enik.zombietide.config.ZombietideConfig.HudConfig;
@@ -396,7 +397,7 @@ public final class SettingsRegistry {
                                      Predicate<ZombietideConfig> get,
                                      BiFunction<ZombietideConfig, Boolean, ZombietideConfig> set) {
         return new OptionEntry(nameKey, scope, ControlType.TOGGLE, 0, 0,
-                get.test(DEF_CFG) ? 1 : 0, false,
+                get.test(DEF_CFG) ? 1 : 0, SaveTarget.WORLD,
                 h -> get.test(h.config()) ? 1 : 0,
                 (h, v) -> h.setConfig(set.apply(h.config(), v != 0)),
                 null, null);
@@ -406,7 +407,7 @@ public final class SettingsRegistry {
                                     ToIntFunction<ZombietideConfig> get,
                                     BiFunction<ZombietideConfig, Integer, ZombietideConfig> set) {
         return new OptionEntry(nameKey, scope, ControlType.INT, min, max,
-                get.applyAsInt(DEF_CFG), false,
+                get.applyAsInt(DEF_CFG), SaveTarget.WORLD,
                 h -> get.applyAsInt(h.config()),
                 (h, v) -> h.setConfig(set.apply(h.config(), v)),
                 null, null);
@@ -418,7 +419,7 @@ public final class SettingsRegistry {
                                      Predicate<HudConfig> get,
                                      BiFunction<HudConfig, Boolean, HudConfig> set) {
         return new OptionEntry(nameKey, null, ControlType.TOGGLE, 0, 0,
-                get.test(DEF_HUD) ? 1 : 0, true,
+                get.test(DEF_HUD) ? 1 : 0, SaveTarget.CLIENT_HUD,
                 h -> get.test(h.hud()) ? 1 : 0,
                 (h, v) -> h.setHud(set.apply(h.hud(), v != 0)),
                 null, null);
@@ -428,7 +429,7 @@ public final class SettingsRegistry {
                                     ToIntFunction<HudConfig> get,
                                     BiFunction<HudConfig, Integer, HudConfig> set) {
         return new OptionEntry(nameKey, null, ControlType.INT, min, max,
-                get.applyAsInt(DEF_HUD), true,
+                get.applyAsInt(DEF_HUD), SaveTarget.CLIENT_HUD,
                 h -> get.applyAsInt(h.hud()),
                 (h, v) -> h.setHud(set.apply(h.hud(), v)),
                 null, null);
@@ -437,7 +438,7 @@ public final class SettingsRegistry {
     /** DAY X 渐进红：字段在屏幕/ClientHudConfig 上，不在 HudConfig record 里 */
     private static OptionEntry dayGradientRedEntry() {
         return new OptionEntry("zombietide.settings.hud.item14.name", null, ControlType.TOGGLE, 0, 0,
-                1, true,   // ClientHudConfig 默认开启
+                1, SaveTarget.CLIENT_HUD,   // ClientHudConfig 默认开启
                 h -> h.dayGradientRed() ? 1 : 0,
                 (h, v) -> h.setDayGradientRed(v != 0),
                 null, null);
@@ -446,7 +447,7 @@ public final class SettingsRegistry {
     /** 【v0.2.138】DAY X 次行：血债显示开关 */
     private static OptionEntry showDebtEntry() {
         return new OptionEntry("zombietide.settings.hud.item15.name", null, ControlType.TOGGLE, 0, 0,
-                1, true,
+                1, SaveTarget.CLIENT_HUD,
                 h -> h.showDebt() ? 1 : 0,
                 (h, v) -> h.setShowDebt(v != 0),
                 null, null);
@@ -455,7 +456,7 @@ public final class SettingsRegistry {
     /** 【v0.2.138】DAY X 次行：存活僵尸数显示开关 */
     private static OptionEntry showAliveCountEntry() {
         return new OptionEntry("zombietide.settings.hud.item16.name", null, ControlType.TOGGLE, 0, 0,
-                1, true,
+                1, SaveTarget.CLIENT_HUD,
                 h -> h.showAliveCount() ? 1 : 0,
                 (h, v) -> h.setShowAliveCount(v != 0),
                 null, null);
@@ -468,7 +469,9 @@ public final class SettingsRegistry {
     private static OptionEntry aBool(String nameKey, AtmoToggle which) {
         // 除镜头下沉默认关闭外，其余氛围开关默认开启（与 ClientAtmosphereConfig 初始值一致）
         int def = which == AtmoToggle.CAMERA_SHAKE ? 0 : 1;
-        return new OptionEntry(nameKey, null, ControlType.TOGGLE, 0, 0, def, true,
+        // 【v0.2.162 修 #312】氛围项自己落盘（writeAtmo 调 ClientAtmosphereConfig.set），
+        // 提交时只需提示，不能走 commitClientHud（会重写 HUD 配置并弹「HUD 设置已保存」）。
+        return new OptionEntry(nameKey, null, ControlType.TOGGLE, 0, 0, def, SaveTarget.CLIENT_ATMO,
                 h -> readAtmo(which) ? 1 : 0,
                 (h, v) -> writeAtmo(which, v != 0),
                 null, null);
@@ -498,7 +501,7 @@ public final class SettingsRegistry {
 
     private static OptionEntry debtModeEntry() {
         return new OptionEntry("zombietide.settings.world.item4.name", OptionScope.PLAYER,
-                ControlType.CYCLE, 0, 0, 0, false,
+                ControlType.CYCLE, 0, 0, 0, SaveTarget.WORLD,
                 h -> 0,
                 // writer 只用于「重置」：血债模式默认 cumulative（值由 cycleAction 推进）
                 (h, v) -> h.setConfig(h.config().withDebtMode("cumulative")),

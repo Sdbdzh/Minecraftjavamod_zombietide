@@ -307,14 +307,18 @@ public class ZombietideHud {
         int villagerY = hud.villagerHordeY();
         float villagerScale = hud.villagerHordeScale();
         boolean villagerBold = hud.villagerHordeBold();
-        int rowOffset = 12;
+        // 【v0.2.162 修 #306】行距必须随缩放变化：屏幕像素 = 行高 × scale + 2。
+        // 旧实现固定 12px，而文字高度是 font.lineHeight × scale —— scale > 1 时
+        // (2.0 时文字约 18px) 相邻两行直接重叠，scale 越大叠得越狠。
+        int rowOffset = (int) Math.ceil(Math.max(1, minecraft.font.lineHeight) * villagerScale) + 2;
         int maxRows = hud.villagerHordeMaxEntries();
         if (maxRows < 1) maxRows = 1;
         // 【v0.1.66】按 GUI 缩放后的屏幕高度限制行数：之前只受 maxEntries 控制，
         // 把条目数或 villagerY 配大后，最后几行会被画到屏幕下方之外。
-        // 行距 rowOffset 是 GUI 坐标、不随 pose.scale 变化；字体高度则随 villagerScale 放大。
+        // rowOffset 已是「屏幕像素」（含 scale），可直接与 GUI 高度比较；
+        // 绘制时再用 /scale 换回 pose 局部坐标，乘回去正好落在这个像素位置上。
         int guiHeight = minecraft.getWindow().getGuiScaledHeight();
-        int textHeightPx = (int) Math.ceil(Math.max(1, minecraft.font.lineHeight) * villagerScale);
+        int textHeightPx = rowOffset;
         int usableHeight = guiHeight - villagerY - textHeightPx;
         int maxRowsByScreen = usableHeight <= 0 ? 0 : usableHeight / rowOffset;
         int displayRows = Math.min(maxRows, maxRowsByScreen);

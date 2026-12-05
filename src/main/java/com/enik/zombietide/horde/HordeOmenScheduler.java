@@ -95,8 +95,9 @@ public final class HordeOmenScheduler {
             if (hordeDayToday && inDuskWindow) {
                 Integer played = DRONE_PLAYED_STEP.get(id);
                 if (played == null) {
-                    ModSounds.playToPlayer(player, ModSounds.HORDE_DRONE,
-                            SoundSource.AMBIENT, OMEN_DRONE_VOLUME, 1.0F);
+                    // 【v0.2.162 修 #305】预兆铺垫同样是 drone，必须绑定玩家跟随移动
+                    // （坐标版会钉在起播点，玩家一动就按 16 格衰减消失）。
+                    ModSounds.playDroneForPlayer(player, OMEN_DRONE_VOLUME);
                     DRONE_PLAYED_STEP.put(id, effectiveStep);
                 }
             } else if (wasInDuskOmen) {

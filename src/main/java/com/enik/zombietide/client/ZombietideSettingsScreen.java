@@ -1084,10 +1084,12 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
 
     /** 按选项属于本机配置还是存档级配置选择提交路径 */
     private void commitOption(OptionEntry entry) {
-        if (entry.clientOnly()) {
-            commitClientHud();
-        } else {
-            pushConfig();
+        // 【v0.2.162 修 #312】按保存目标分流，不再用「clientOnly 就写 HUD」一刀切：
+        // 氛围开关自己已经落盘，这里只提示，否则会重写 HUD 配置并弹错提示。
+        switch (entry.saveTarget()) {
+            case WORLD -> pushConfig();
+            case CLIENT_HUD -> commitClientHud();
+            case CLIENT_ATMO -> toast(tr("zombietide.settings.toast.atmo_saved"));
         }
     }
 
@@ -1101,19 +1103,21 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
     /** 【P3】重置当前分类全部选项为默认值，只提交一次 */
     private void resetCurrentPage() {
         boolean touchedWorld = false;
-        boolean touchedClient = false;
+        boolean touchedHud = false;
+        boolean touchedAtmo = false;
         for (SettingRow row : SettingsRegistry.visibleRowsFor(this.currentTab, canWorldConfig(), this)) {
             if (row instanceof SettingRow.OptionRow optRow) {
                 OptionEntry e = optRow.entry();
                 e.writer().accept(this, e.defaultValue());
-                if (e.clientOnly()) {
-                    touchedClient = true;
-                } else {
-                    touchedWorld = true;
+                switch (e.saveTarget()) {   // 【v0.2.162 修 #312】三路分别记账
+                    case WORLD -> touchedWorld = true;
+                    case CLIENT_HUD -> touchedHud = true;
+                    case CLIENT_ATMO -> touchedAtmo = true;
                 }
             }
         }
-        if (touchedClient) commitClientHud();
+        if (touchedHud) commitClientHud();
+        if (touchedAtmo) toast(tr("zombietide.settings.toast.atmo_saved"));
         if (touchedWorld) pushConfig();
         this.rebuildWidgets();
     }
