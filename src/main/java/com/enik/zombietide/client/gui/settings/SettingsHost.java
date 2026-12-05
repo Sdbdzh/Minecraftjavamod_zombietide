@@ -4,7 +4,7 @@ import com.enik.zombietide.config.ZombietideConfig;
 
 /**
  * 设置页与选项定义之间的窄接口：只暴露「读当前值 / 写回编辑状态」所需的最小状态。
- * <p>这样 {@link SettingsRegistry} 里的 70 条选项声明不需要依赖具体屏幕类，
+ * <p>这样 {@link SettingsRegistry} 里的 67 条选项声明不需要依赖具体屏幕类，
  * P2 重写布局时只需让新屏幕实现同一接口即可复用全部选项定义。
  */
 public interface SettingsHost {

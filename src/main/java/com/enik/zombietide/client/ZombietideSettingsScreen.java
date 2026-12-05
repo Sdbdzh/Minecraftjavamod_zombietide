@@ -786,12 +786,11 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
             this.draggingScrollBar = false;
             return true;
         }
-        if (isOverContent(mouseY)) {
-            boolean handled = super.mouseReleased(mouseX, mouseY + this.scrollOffset, button);
-            flushPendingRebuild();   // 【v0.2.156】滑块路径通常无挂起请求，天然不触发
-            return handled;
-        }
-        return false;
+        // 【v0.2.161 修 #302】鼠标移出内容区再松手也要转发：否则滑块 dragging 卡住、值不提交。
+        // super.mouseReleased 只看控件自身的 dragging 状态，不判 isMouseOver，安全。
+        boolean handled = super.mouseReleased(mouseX, mouseY + this.scrollOffset, button);
+        flushPendingRebuild();   // 【v0.2.156】滑块路径通常无挂起请求，天然不触发
+        return handled || isOverContent(mouseY);
     }
 
     @Override

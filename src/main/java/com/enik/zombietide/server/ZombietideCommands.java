@@ -35,7 +35,8 @@ import java.util.Collection;
  * <p>
  * - /zombietide status [<targets>]：查看模组天数、血债、波次、触发日
  * - /zombietide trigger <targets>：**手动触发（测试/管理用）**：玩家→玩家尸潮，村民→村民尸潮；
- *   绕过启用开关与黄昏窗口，玩家保留血债（不消耗、不清零），并占用当日触发日（当日黄昏不再自动触发）
+ *   绕过启用开关与黄昏窗口，执行一波**与自然触发完全一致**的尸潮（血债兑现进本波数量并清零、按当前模式结算），
+ *   并占用当日触发日（当日黄昏不再自动触发）；四散窗口内直接拒绝
  * - /zombietide reset <players>：**只重置玩家血债**（仅玩家；modDay/波次/触发日/进行中均保留）；清除尸潮请用 debug clear
  * - /zombietide debug info：显示完整调试信息
  * - /zombietide debug clear：**清除**所有活跃尸潮与尸潮僵尸（唯一的清除命令）
@@ -188,7 +189,7 @@ public class ZombietideCommands {
 
     // ========== trigger ==========
 
-    /** 手动触发（测试/管理用）：玩家→玩家尸潮，村民→村民尸潮。玩家分支【保留血债】（不消耗、不清零）。 */
+    /** 手动触发（v0.2.152 重定义）：玩家→玩家尸潮，村民→村民尸潮。玩家分支把血债**兑现进本波并清零**（与自然触发一致）。 */
     private static int trigger(CommandSourceStack source, Collection<? extends Entity> targets) throws CommandSyntaxException {
         ServerLevel level = overworld(source);
         ZombietideConfig config = ConfigManager.getConfigData(level).getConfig();

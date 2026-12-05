@@ -212,7 +212,9 @@ public final class SettingsRegistry {
                     ZombietideConfig::villagerRadius, ZombietideConfig::withVillagerRadius)),
             opt(wInt("zombietide.settings.spawn.item6.name", OptionScope.WORLD, 1, 512,
                     ZombietideConfig::minSpawnDist, ZombietideConfig::withMinSpawnDist)),
-            opt(wInt("zombietide.settings.spawn.item7.name", OptionScope.WORLD, 1, 1000,
+            // 【v0.2.161 修 #296】上限对齐运行期硬钳（MAX_SPAWN_ATTEMPTS=500）
+            opt(wInt("zombietide.settings.spawn.item7.name", OptionScope.WORLD, 1,
+                    com.enik.zombietide.horde.HordeSpawner.MAX_SPAWN_ATTEMPTS,
                     ZombietideConfig::spawnAttempts, ZombietideConfig::withSpawnAttempts)),
 
             section("zombietide.settings.common.text9"),

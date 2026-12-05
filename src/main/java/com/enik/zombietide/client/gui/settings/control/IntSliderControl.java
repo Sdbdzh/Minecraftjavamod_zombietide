@@ -10,7 +10,7 @@ import java.util.function.IntConsumer;
 
 /**
  * 【P3】整数滑块：拖动调值、点击轨道跳转、按住 Shift 精调。
- * <p>替换原版 {@code EditBox} —— 70 个选项里 36 个是数字，手输要全选重打，滑块直观得多。
+ * <p>替换原版 {@code EditBox} —— 67 个选项里 34 个是数字，手输要全选重打，滑块直观得多。
  * <p>数值文字画在滑块右侧；与默认值不同时由屏幕侧用橙色标出。
  * <p><b>提交策略</b>：拖动过程中只回调 {@code onValueChanged}（改内存状态，不发包）；
  * 松开鼠标或点击跳转后才回调 {@code onCommit}（触发 pushConfig/commitClientHud），
@@ -32,6 +32,12 @@ public class IntSliderControl extends AbstractWidget {
     private boolean fineDrag;
     private int dragStartX;
     private int dragStartValue;
+    /**
+     * 【v0.2.161 修 #302】已提交过的值。
+     * <p>旧实现：单击轨道时 mouseClicked 提交一次、mouseReleased 又提交一次；
+     * 现在松手时只在与「已提交值」不同时提交，单击只发一次包。
+     */
+    private int committedValue;
 
     public IntSliderControl(int x, int y, int width, int height,
                             int min, int max, int value,
@@ -80,13 +86,14 @@ public class IntSliderControl extends AbstractWidget {
 
     private void apply(int v, boolean commit) {
         int nv = clamp(v);
-        if (nv == value) {
-            if (commit) onCommit.run();
-            return;
+        if (nv != value) {
+            value = nv;
+            onValueChanged.accept(nv);
         }
-        value = nv;
-        onValueChanged.accept(nv);
-        if (commit) onCommit.run();
+        if (commit && nv != committedValue) {
+            committedValue = nv;
+            onCommit.run();
+        }
     }
 
     @Override
@@ -140,6 +147,7 @@ public class IntSliderControl extends AbstractWidget {
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
         if (!this.dragging) return false;
         this.dragging = false;
+        // 【v0.2.161 修 #302】apply 内部会与 committedValue 比较，值未变则不重复提交
         apply(this.value, true);
         return true;
     }
@@ -147,6 +155,7 @@ public class IntSliderControl extends AbstractWidget {
     /** 供屏幕在右击重置后同步显示值（不回调，避免递归提交） */
     public void syncFromModel(int v) {
         this.value = clamp(v);
+        this.committedValue = this.value;   // 【v0.2.161】外部同步后不视为未提交
         this.dragging = false;
     }
 

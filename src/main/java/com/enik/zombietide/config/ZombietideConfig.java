@@ -217,7 +217,7 @@ public record ZombietideConfig(
             boolean blockNaturalSpawn,
             boolean morningWarningSound,   // 清晨提醒音效
             boolean scatterSound,          // 四散音效
-            boolean hordeBgmSound,         // 尸潮背景音乐（仅玩家尸潮触发者）
+            boolean hordeBgmSound,         // 尸潮背景音乐（威胁态驱动：64 格内有活跃尸潮僵尸即可听，不限触发者/尸潮类型）
             boolean spawnCallSound         // 【v0.2.142】僵尸出生叫声（独立开关）
     ) {
         public static final Codec<WarningConfig> CODEC = RecordCodecBuilder.create(instance -> instance.group(

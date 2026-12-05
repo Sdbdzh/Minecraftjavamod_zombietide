@@ -73,6 +73,7 @@ public final class HordeOmenScheduler {
             // 波次进行中：预兆无意义（drone 已由 BGM 调度器接管），清状态并归零
             PlayerHordeData data = ModAttachments.getPlayerHordeData(player);
             boolean eligible = config.warningEnabled()
+                    && !player.isSpectator()   // 【v0.2.161 修 #303】与类注释一致：旁观玩家不参与预兆
                     && !data.waveActive()
                     && player.level().dimension() == Level.OVERWORLD
                     && player.serverLevel().getDifficulty() != Difficulty.PEACEFUL;

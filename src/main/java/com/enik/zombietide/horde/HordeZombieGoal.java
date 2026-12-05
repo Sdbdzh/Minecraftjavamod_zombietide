@@ -39,6 +39,16 @@ import java.util.Set;
 public class HordeZombieGoal extends Goal {
 
     private static final int REFRESH_INTERVAL_TICKS = 20; // 每 20 tick（1 秒）检查并刷新一次仇恨
+    /**
+     * 【v0.2.161 修 #301】被攻击后的反击持续时长：100 tick（5 秒）。
+     * <p>旧实现没有计时：只要攻击者还活着且 lastHurtByMob 未变，每轮刷新都直接 return，
+     * 等于「被打一次就永久放弃尸潮主目标去追攻击者」，与「尸潮穷追不舍」的核心玩法冲突。
+     * 现在反击 5 秒后清除 lastHurtByMob，交还给主目标索敌。
+     */
+    private static final int COUNTER_ATTACK_TICKS = 100;
+
+    /** 本轮反击的起始 tick（-1 = 未处于反击状态） */
+    private long counterAttackStart = -1L;
     private static final String HORDE_STATE_KEY = "zombietide_state"; // 0=active, 1=scattering, 2=despawned（预留，当前无任何写入点，分支不可达）
     private static final java.util.Random RANDOM = new java.util.Random();
 
@@ -148,13 +158,22 @@ public class HordeZombieGoal extends Goal {
         }
         refreshTimer = 0;
 
-        // 1) 正在反击攻击者 → 不覆盖。
-        // 用户要求：被攻击时优先反击，而不是一直强索敌。
-        // HurtByTargetGoal 被 setTarget(attacker)，这里保留它至少 20 tick。
+        // 1) 正在反击攻击者 → 优先反击，但**有上限**（【v0.2.161 修 #301】）。
+        // 旧实现无计时：攻击者活着就永久 return，被打一次后再也不回尸潮主目标。
         LivingEntity current = mob.getTarget();
         LivingEntity attacker = mob.getLastHurtByMob();
         if (current != null && current == attacker && current.isAlive()) {
-            return;
+            if (this.counterAttackStart < 0L) {
+                this.counterAttackStart = mob.tickCount;
+            }
+            if (mob.tickCount - this.counterAttackStart < COUNTER_ATTACK_TICKS) {
+                return;   // 反击窗口内：保留攻击者
+            }
+            // 超时：清掉「被谁打」的记忆，让下一轮正常索敌接管
+            mob.setLastHurtByMob(null);
+            this.counterAttackStart = -1L;
+        } else {
+            this.counterAttackStart = -1L;
         }
 
         // 2) 自己的触发者

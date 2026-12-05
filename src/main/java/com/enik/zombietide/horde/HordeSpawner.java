@@ -60,6 +60,8 @@ public class HordeSpawner {
     private static final String HORDE_STATE_KEY = "zombietide_state"; // 0=active, 1=scattering, 2=despawned（预留，当前无任何写入点，分支不可达）
     /** 【v0.2.90】僵尸出生点（BlockPos.asLong），四散时直接走回这里，取代 Marker 诱饵 */
     public static final String HORDE_SPAWN_POS_KEY = "zombietide_spawn_pos";
+    /** 【v0.2.161 修 #296】采样次数硬上限，设置页滑块也用它，避免「显示值 ≠ 生效值」 */
+    public static final int MAX_SPAWN_ATTEMPTS = 500;
     // 正在进行的尸潮：target UUID -> 剩余需刷怪数量
     private static final Map<UUID, Integer> activeHordes = new HashMap<>();
     // 已刷出数量
@@ -123,6 +125,10 @@ public class HordeSpawner {
         // 【v0.2.149 修 #286】v0.2.146 新增的波次缓存也要清：
         // 单机换存档不重启 JVM 时残留条目会让恢复路径 putIfAbsent 沿用旧波次号。
         currentWaveSeqCache.clear();
+        // 【v0.2.161 修 #304】出生大叫的全局冷却也要复位：
+        // 单机换存档不重启 JVM 时，旧存档的 LAST_SPAWN_CALL_TICK 可能是几十万，
+        // 新存档 gameTime 从 0 起 → now - 旧值 长期为负 → 大叫静默数小时。
+        LAST_SPAWN_CALL_TICK = -1000L;
     }
 
     /**
@@ -1571,7 +1577,8 @@ public class HordeSpawner {
      */
     private static BlockPos findSpawnPos(ServerLevel level, net.minecraft.world.entity.Entity target,
                                          double radius, ZombietideConfig config) {
-        int attempts = config.spawnAttempts() > 0 ? Math.min(500, config.spawnAttempts()) : 60;
+        // 【v0.2.161 修 #296】与设置页滑块上限一致（500），不再硬编码
+        int attempts = config.spawnAttempts() > 0 ? Math.min(MAX_SPAWN_ATTEMPTS, config.spawnAttempts()) : 60;
 
         // 距离环带：内圈 = minSpawnDist，外圈 = min(生成半径, 模拟距离上限)
         // 超出模拟距离的区块即便已加载，实体也不会 tick（僵尸站着不动），再往外则完全是未加载区块。
