@@ -29,7 +29,8 @@ import java.util.Set;
  *   <li>主目标存在：每 20 tick 强制锁定为仇恨（优先打你）；寻路失败交给 ZombieAttackGoal 处理</li>
  *   <li>主目标死亡 / 在未加载区块 / 跨维度：改打<b>附近（128 格内）其它尸潮的触发者</b>；
  *       一个都没有时交给原版索敌（玩家 / 村民 / 铁傀儡）</li>
- *   <li>被攻击：优先反击至少 20 tick（不覆盖 HurtByTargetGoal 设的目标）</li>
+ *   <li>被攻击：优先反击约 5 秒（{@code COUNTER_ATTACK_TICKS = 100}）——窗口内保留攻击者，
+ *       超时清 {@code lastHurtByMob} 并把目标交还尸潮主目标（v0.2.161 修 #301）</li>
  *   <li>进入四散状态（state==1）：清空攻击目标并禁用 MOVE 控制位（阻止原版漫游 Goal 抢导航）；
  *       v0.2.90 起直接走回**自己的出生点**（生成时写入 NBT），7 个候选点让同波僵尸扇开——
  *       不再依赖 Marker 诱饵；路径走完的当 tick 立刻重发，行进中每 20 tick 补发。
@@ -79,14 +80,13 @@ public class HordeZombieGoal extends Goal {
         // 【v0.1.59 修复 #95】state==0 时**不再要求**「自己的触发者必须存在」。
         // 之前这里 `if (target == null) return false;` 导致触发者死亡/未加载时整个 Goal 不运行，
         // tick() 里那段「改打其它波次触发者」的分支永远执行不到（死代码）。
-        // 现在只排除「触发者存在但不可攻击（创造/旁观）」，其余情况一律运行，
-        // 由 tick() 的多级选目标决定打谁；一级都不命中时僵尸正常游荡。
-        LivingEntity target = findTarget();
-        if (target instanceof ServerPlayer player
-                && (player.isCreative() || player.isSpectator())) {
-            return false;
-        }
-
+        //
+        // 【v0.2.167 修 #338】也不再因「触发者创造/旁观」提前 return false：
+        // GoalSelector 每 tick 用 canContinueToUse()（默认 = canUse()）复核，返回 false 会直接 stop()
+        // 并 setTarget(null)，于是 tick() 里的「改打其它尸潮目标 / 就近兜底」全部执行不到——
+        // 与三份文档（设计文档 §5.5、玩法说明、生命周期）描述的「创造/旁观 → 继续 ③」相反。
+        // 现在一律运行，由 tick() 把无效目标置 null 后走 ③④；原版 AI 本身就不会锁定创造/旁观玩家，
+        // 不存在「僵尸围殴无敌玩家」的问题。
         return true;
     }
 
@@ -111,7 +111,9 @@ public class HordeZombieGoal extends Goal {
      * Goal 执行期间每 tick 调用（requiresUpdateEveryTick()=true 保证逐 tick 调用）。
      * <ul>
      *   <li>state==1（scattering）：清空目标、禁用 MOVE 控制位，按 NBT 出生点导航（出生点 ±3 格共 7 个候选点）；
-     *       不索敌、不回避玩家/村民/铁傀儡、不看亮度，路径走完即停在原地直到 23460 清除</li>
+     *       不索敌、不回避玩家/村民/铁傀儡、不看亮度；<b>路径走完的当 tick 立刻重发</b>
+ *       （{@code navigation.isDone()} 即重建路径），行进中每 {@code REPATH_INTERVAL_TICKS} 补发，
+ *       直到 23460 起火时刻统一清除</li>
      *   <li>state==0（active）：主目标存在时每 20 tick 强制锁定；死亡/未加载时改打附近其它尸潮触发者，都没有则交给原版索敌</li>
      * </ul>
      */

@@ -2195,9 +2195,11 @@ public class HordeSpawner {
         villagerHordeRadii.clear();
         warnedNightBefore.clear();
         currentWaveSeqCache.clear();   // 【v0.2.149 修 #286】debug clear 路径同样要清波次缓存
-        // 【v0.2.165 修 #322】调试清场连持久化索引一起清（僵尸已全部 discard）
-        com.enik.zombietide.config.HordeZombieIndexData.get(level).clearAll();
         if (level != null) {
+            // 【v0.2.165 修 #322】【v0.2.167 修 #336】调试清场连持久化索引一起清（僵尸已全部 discard）。
+            // 必须写在 null 守卫内：无参重载 clearActiveHordes() 传 null，写在守卫外会 100% NPE，
+            // 且后面的 HordeBgmScheduler.reset 永远执行不到。
+            com.enik.zombietide.config.HordeZombieIndexData.get(level).clearAll();
             com.enik.zombietide.config.PlayerDebtData.get(level).clearAll();
             com.enik.zombietide.config.HordeProgressData.get(level).clearAll();
             // debug clear 是「全清」语义：连 BGM 调度也一起重置，避免清完后残留播放计划

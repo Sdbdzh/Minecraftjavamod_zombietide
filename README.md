@@ -75,7 +75,7 @@ src/main/java/com/enik/zombietide/
 ├── client/                  # HUD、设置界面、客户端事件
 ├── config/                  # 配置 record、SavedData、客户端 HUD 配置
 ├── horde/                   # 计时、刷怪、警告、BGM 调度、僵尸 AI
-├── mixin/                   # 白天燃烧开关
+├── mixin/                   # 白天燃烧开关 + 僵尸转化保留尸潮身份
 ├── network/                 # 配置 / 状态同步
 ├── server/                  # 命令、服务端事件
 └── sound/                   # 自定义音效注册

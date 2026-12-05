@@ -55,8 +55,6 @@ public class HordeTimer {
     /** HUD 玩家状态定期同步计数器（每 20 tick = 1 秒刷新一次 waveActive / 血债） */
     private static int hudSyncTick = 0;
 
-    /** 四散锚点移动计时器（每 5 tick 推进一次，避免每 tick 扫全实体表） */
-
     /**
      * 重置所有静态计时器（服务器启动时调用）。
      * <p>单机「退出存档 → 进另一个存档」不会重启 JVM，而新世界的 {@code getGameTime()}
