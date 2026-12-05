@@ -367,10 +367,39 @@ public class HordeSpawner {
                 HORDE_SPAWN_POS_KEY};
     }
 
+    /**
+     * 【v0.2.165 修 #322】尸潮僵尸死亡：从内存集合与持久化索引中移除。
+     * <p>索引必须及时清——`settleDebtAtBurnTime` 会把「索引里有、实体未加载」当作仍存活，
+     * 若死亡的僵尸残留在索引里，血债会被虚高。
+     * <p>由 {@code ZombietideServerEvents.onLivingDeath} 调用（仅服务端）。
+     */
+    public static void onHordeZombieDeath(net.minecraft.world.entity.LivingEntity entity) {
+        if (entity == null) return;
+        if (!(entity.level() instanceof ServerLevel level)) return;
+        CompoundTag tag = entity.getPersistentData();
+        if (!tag.hasUUID(HORDE_TARGET_UUID_KEY)) return;
+        UUID uuid = entity.getUUID();
+        hordeZombieUuids.remove(uuid);
+        scatteringZombies.remove(uuid);
+        pendingDespawnZombies.remove(uuid);
+        scatterZombieTarget.remove(uuid);
+        var server = level.getServer();
+        ServerLevel overworld = server != null ? server.overworld() : level;
+        com.enik.zombietide.config.HordeZombieIndexData.get(overworld).remove(uuid);
+    }
+
     /** 转化后的新僵尸重新纳入追踪（旧 UUID 移除） */
     public static void retrackConvertedZombie(ServerLevel level, UUID newUuid, UUID oldUuid) {
         hordeZombieUuids.remove(oldUuid);
         hordeZombieUuids.add(newUuid);
+        // 【v0.2.165 修 #322】索引迁移：旧 UUID 的 targetId 转给新实体，否则转化后新僵尸
+        // 在区块卸载时查不到目标（且旧条目会成为幽灵「存活」）。
+        var zombieIndex = com.enik.zombietide.config.HordeZombieIndexData.get(level);
+        UUID convertedTarget = zombieIndex.getTarget(oldUuid);
+        zombieIndex.remove(oldUuid);
+        if (convertedTarget != null) {
+            zombieIndex.put(newUuid, convertedTarget);
+        }
         // 【v0.2.143 修 #267】转化时 mixin 会把 state 等 NBT 原样复制给新实体。
         // 若转化发生在四散窗口内（旧实体 state==1），必须把新 UUID 也登记进
         // scatteringZombies / pendingDespawnZombies / scatterZombieTarget——
@@ -451,6 +480,9 @@ public class HordeSpawner {
             return false;
         }
         hordeZombieUuids.add(mob.getUUID());
+        // 【v0.2.165 修 #322】写入持久化索引：区块卸载后实体读不到 NBT，
+        // scatterZombies / 23460 结算靠它拿 targetId（详见 HordeZombieIndexData）。
+        com.enik.zombietide.config.HordeZombieIndexData.get(level).put(mob.getUUID(), targetId);
 
         // 【v0.2.82】出生大叫：50% 概率从僵尸生成位置广播，所有玩家都能听到、可判断方位。
         // 带 3 秒全局冷却：一波几百只时不会刷屏成"整晚都在叫"。
@@ -672,6 +704,15 @@ public class HordeSpawner {
 
         // 仅遍历尸潮僵尸 UUID 集合，避免每 tick 全实体扫描（O(P×V) → O(尸潮僵尸数)）
         java.util.List<UUID> toProcess = new java.util.ArrayList<>(hordeZombieUuids);
+        // 【v0.2.165 修 #322】并入持久化索引里「内存集合没有」的条目：
+        // 服务器重启后未加载区块的僵尸不会被 onEntityJoinLevel 重注册，
+        // 只遍历 hordeZombieUuids 会让整波在 scatter 阶段被彻底漏掉。
+        var zombieIndexScan = com.enik.zombietide.config.HordeZombieIndexData.get(level);
+        for (UUID indexedZombie : zombieIndexScan.snapshot().keySet()) {
+            if (!hordeZombieUuids.contains(indexedZombie)) {
+                toProcess.add(indexedZombie);
+            }
+        }
         java.util.Set<UUID> scatterTargets = new java.util.HashSet<>();
         // 记录每个目标进入四散的僵尸数量，用于汇总提醒（避免每只僵尸一条消息刷屏）
         java.util.Map<UUID, Integer> scatterCountByTarget = new java.util.HashMap<>();
@@ -681,6 +722,25 @@ public class HordeSpawner {
         // v0.2.90 起四散改走 NBT 出生点，不再需要 Marker 缓存（旧 markerCache 已删除）
         for (UUID zombieUuid : toProcess) {
             var entity = level.getEntity(zombieUuid);
+            // 【v0.2.165 修 #322】区块未加载：旧实现直接 continue，导致该僵尸
+            //   ① 不进 scatterTargets → 不 markPending → 23460 完全不结算；
+            //   ② 不进 pendingDespawnZombies → 区块加载时也不会被清除；
+            //   ③ 以 state=0 活到白天继续追人（daylightBurn=false 时永久存活）。
+            // 现在从持久化索引取 targetId，把三条链路都补上；实体真正加载后由
+            // onEntityJoinLevel 的 pendingDespawn 逻辑立即 discard。
+            if (entity == null) {
+                UUID indexedTarget = com.enik.zombietide.config.HordeZombieIndexData.get(level)
+                        .getTarget(zombieUuid);
+                if (indexedTarget == null) continue;   // 老存档无索引 / 已被移除：退回旧行为
+                scatterTargets.add(indexedTarget);
+                scatterZombieTarget.put(zombieUuid, indexedTarget);
+                pendingDespawnZombies.add(zombieUuid);
+                int exactUnloaded = (int) (23460 - dayPhase);
+                if (exactUnloaded < 1) exactUnloaded = 1;
+                scatteringZombies.put(zombieUuid, exactUnloaded);
+                ModLog.debug("尸潮实体 {} 区块未加载，按索引登记待清除（目标={}）", zombieUuid, indexedTarget);
+                continue;
+            }
             // 尸潮实体包括：Zombie、ZombieVillager、Husk、Drowned、Stray（均带有 horde 标记）
             if (!(entity instanceof net.minecraft.world.entity.monster.Zombie ||
                   entity instanceof net.minecraft.world.entity.monster.ZombieVillager ||
@@ -896,7 +956,14 @@ public class HordeSpawner {
             // 血债只记玩家：离线玩家实体为 null，无法再用 instanceof 判断，改以「是否注册过」为准
             if (!debtData.isKnown(targetId)) continue;
 
-            int survivorCount = countHordeZombiesByTarget(level, targetId);
+            // 【v0.2.165 修 #322】补计「索引里还有、但区块未加载」的僵尸：
+            // 死亡/转化会从索引移除，所以留在索引里的未加载僵尸等价于仍存活
+            // （僵尸只有区块加载时才会被玩家杀死）。已加载的由 countHordeZombiesByTarget 统计，不重复。
+            int unloaded = countUnloadedIndexedFor(level, targetId);
+            int survivorCount = countHordeZombiesByTarget(level, targetId) + unloaded;
+            if (unloaded > 0) {
+                ModLog.debug("血债结算：目标 {} 有 {} 只僵尸所在区块未加载，按存活计入", targetId, unloaded);
+            }
             int waveSeq = waveSeqOf(level, targetId);
             String debtMode = config.debtMode();
             // 统一走 settleDebtForTarget：
@@ -977,6 +1044,8 @@ public class HordeSpawner {
                 }
                 hordeZombieUuids.remove(zombieUuid);
                 scatterZombieTarget.remove(zombieUuid);
+                // 【v0.2.165 修 #322】索引同步清理，避免「未加载=存活」把已清除的算进去
+                com.enik.zombietide.config.HordeZombieIndexData.get(level).remove(zombieUuid);
             }
             scatteringZombies.clear();
 
@@ -1010,6 +1079,20 @@ public class HordeSpawner {
             count++;
         }
         return count;
+    }
+
+    /**
+     * 【v0.2.165 修 #322】统计「索引中存在但实体当前未加载」的僵尸数。
+     * <p>死亡 / 转化 / 清除都会从索引移除，所以留在索引里的未加载条目等价于仍存活。
+     * <p>已加载的实体不计入（由 {@link #countHordeZombiesByTarget} 统计），避免重复计数。
+     */
+    private static int countUnloadedIndexedFor(ServerLevel level, UUID targetId) {
+        int n = 0;
+        for (var e : com.enik.zombietide.config.HordeZombieIndexData.get(level).snapshot().entrySet()) {
+            if (!targetId.equals(e.getValue())) continue;
+            if (level.getEntity(e.getKey()) == null) n++;
+        }
+        return n;
     }
 
     private static int countHordeZombiesByTarget(ServerLevel level, UUID targetId) {
@@ -1073,6 +1156,16 @@ public class HordeSpawner {
             toDiscard.add(entity);
         }
 
+        // 【v0.2.165 修 #322】补计「索引里有、实体未加载」的僵尸：它们仍存活，必须计入血债；
+        // 但无法 discard，只能交给 pendingDespawnZombies，待区块加载时由 onEntityJoinLevel 清除。
+        java.util.List<UUID> unloadedToDespawn = new java.util.ArrayList<>();
+        var zombieIndexClear = com.enik.zombietide.config.HordeZombieIndexData.get(level);
+        for (var idx : zombieIndexClear.snapshot().entrySet()) {
+            if (level.getEntity(idx.getKey()) != null) continue;   // 已加载的已在上面统计
+            survivorsByTarget.merge(idx.getValue(), 1, Integer::sum);
+            unloadedToDespawn.add(idx.getKey());
+        }
+
         // 提前结算：跳天等于把 23460 的起火结算「提前」，按当前存活数算血债。
         // 未生成的剩余批次不计入——它们从未出现在世界里。
         java.util.Map<UUID, Integer> settledDebt = new java.util.HashMap<>();
@@ -1098,6 +1191,10 @@ public class HordeSpawner {
         // 否则残留的索引会让下一次 23460 补出不该有的 clearedTargets。
         pendingDespawnZombies.clear();
         scatterZombieTarget.clear();
+        // 【v0.2.165 修 #322】未加载区块的僵尸无法 discard：重新登记到 pending，区块加载时清除
+        pendingDespawnZombies.addAll(unloadedToDespawn);
+        // 强清后索引必须一起清：其余僵尸都已被 discard，留着只会虚高血债
+        com.enik.zombietide.config.HordeZombieIndexData.get(level).clearAll();
 
         java.util.Set<UUID> targets = new java.util.HashSet<>(survivorsByTarget.keySet());
         // 还要处理「已触发但尚未生成完」的目标（剩余批次直接作废）
@@ -1885,6 +1982,8 @@ public class HordeSpawner {
                 // 【v0.1.63 #179】孤儿被丢弃时同步清掉新增的 pending / 旁路索引。
                 pendingDespawnZombies.remove(entity.getUUID());
                 scatterZombieTarget.remove(entity.getUUID());
+                // 【v0.2.165 修 #322】孤儿丢弃同样要清索引，否则会被当成「未加载仍存活」
+                com.enik.zombietide.config.HordeZombieIndexData.get(level).remove(entity.getUUID());
                 entity.discard();
             }
         }
@@ -2066,6 +2165,8 @@ public class HordeSpawner {
         villagerHordeRadii.clear();
         warnedNightBefore.clear();
         currentWaveSeqCache.clear();   // 【v0.2.149 修 #286】debug clear 路径同样要清波次缓存
+        // 【v0.2.165 修 #322】调试清场连持久化索引一起清（僵尸已全部 discard）
+        com.enik.zombietide.config.HordeZombieIndexData.get(level).clearAll();
         if (level != null) {
             com.enik.zombietide.config.PlayerDebtData.get(level).clearAll();
             com.enik.zombietide.config.HordeProgressData.get(level).clearAll();

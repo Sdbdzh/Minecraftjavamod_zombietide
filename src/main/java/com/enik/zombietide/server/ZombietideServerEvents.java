@@ -72,6 +72,17 @@ public class ZombietideServerEvents {
         ModLog.info("Zombietide server started");
     }
 
+    /**
+     * 【v0.2.165 修 #322】尸潮僵尸死亡：从持久化索引移除。
+     * <p>索引承担「未加载区块的僵尸按存活计」的推断，死亡必须及时清理，否则血债虚高。
+     * 只处理服务端（LivingDeathEvent 双端都会触发）。
+     */
+    @SubscribeEvent
+    public static void onLivingDeath(net.neoforged.neoforge.event.entity.living.LivingDeathEvent event) {
+        if (event.getEntity().level().isClientSide()) return;
+        HordeSpawner.onHordeZombieDeath(event.getEntity());
+    }
+
     /** 玩家登出：清掉该玩家在音频调度器里的残留条目（v0.2.72）。 */
     @SubscribeEvent
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
