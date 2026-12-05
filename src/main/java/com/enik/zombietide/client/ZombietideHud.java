@@ -173,6 +173,17 @@ public class ZombietideHud {
      * 左上角会继续显示上一局的 `DAY X`（`hudEnabled` 默认 true，没有别的东西拦住它）。
      */
     public static void clearAllSynced() {
+        clearAllSynced(true);
+    }
+
+    /**
+     * @param clearSessionState 是否连同**会话级**状态一起清（{@code clientConfig} / {@code infoOverlayEnabled}）。
+     *   <p>【v0.2.164 修 #321】断线/退出存档传 {@code true}；**重生/跨维度传 {@code false}**——
+     *   服务端只在登录时广播配置，Clone 不重发，清掉后 {@code getClientConfig()} 会退化成
+     *   {@code FALLBACK_CONFIG}（全默认），此时改任意世界级选项都会把整份默认配置推给服务端、
+     *   覆盖存档里的其它自定义值；面板开关也会与服务端 {@code OVERLAY_STATE} 失配（要按两次才恢复）。
+     */
+    public static void clearAllSynced(boolean clearSessionState) {
         syncedModDays.clear();
         syncedHordeDay.clear();
         syncedWaveActive.clear();
@@ -193,8 +204,11 @@ public class ZombietideHud {
         thisBatchVillagers.clear();
         // 【v0.1.62 修复 #145】断线时也要清掉这两个静态字段，否则进入
         // 未安装本模组的服务器时，配置缓存与右上角面板开关仍残留上一局的值。
-        clientConfig = null;
-        infoOverlayEnabled = false;
+        // 【v0.2.164 修 #321】但重生/跨维度不能清（见 clearSessionState 说明）。
+        if (clearSessionState) {
+            clientConfig = null;
+            infoOverlayEnabled = false;
+        }
     }
 
     /** 本批次收到过数据的村民（广播结束时据此清理死掉/超出范围的条目） */

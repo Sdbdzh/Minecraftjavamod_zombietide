@@ -54,10 +54,6 @@ public class IntSliderControl extends AbstractWidget {
         return value;
     }
 
-    public void setValueSilently(int v) {
-        this.value = clamp(v);
-    }
-
     private int clamp(int v) {
         return Math.max(min, Math.min(max, v));
     }
@@ -150,13 +146,6 @@ public class IntSliderControl extends AbstractWidget {
         // 【v0.2.161 修 #302】apply 内部会与 committedValue 比较，值未变则不重复提交
         apply(this.value, true);
         return true;
-    }
-
-    /** 供屏幕在右击重置后同步显示值（不回调，避免递归提交） */
-    public void syncFromModel(int v) {
-        this.value = clamp(v);
-        this.committedValue = this.value;   // 【v0.2.161】外部同步后不视为未提交
-        this.dragging = false;
     }
 
     @Override

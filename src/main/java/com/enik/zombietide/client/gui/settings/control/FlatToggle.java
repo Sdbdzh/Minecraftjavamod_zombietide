@@ -78,11 +78,6 @@ public class FlatToggle extends AbstractWidget {
         return true;
     }
 
-    /** 外部同步状态（如重置后重建，或值被其它路径改写） */
-    public void setValueSilently(boolean v) {
-        this.value = v;
-    }
-
     @Override
     protected void updateWidgetNarration(NarrationElementOutput output) {
         output.add(net.minecraft.client.gui.narration.NarratedElementType.TITLE,

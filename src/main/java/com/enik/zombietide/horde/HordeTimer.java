@@ -165,7 +165,9 @@ public class HordeTimer {
 
         // ========== ③ 黄昏窗口尸潮触发（每 tick 检查，lastTriggerDay 去重保证幂等） ==========
         long curPhase = hi % 24000;
-        if (curPhase >= 13000 && curPhase <= 14000) {
+        // 【v0.2.164 修 #323】窗口为半开区间 [13000, 14000)：14000 及之后归四散窗口，
+        // 否则该 tick 会先触发、随即被四散作废（一只都刷不出来的幽灵波）。
+        if (curPhase >= 13000 && curPhase < 14000) {
             checkPlayerHordes(overworld, config);
             checkVillagerHordes(overworld, config);
         }
@@ -355,21 +357,25 @@ public class HordeTimer {
     }
 
     /**
-     * 判断指定目标在 modDay 是否为尸潮日，<b>并限定黄昏触发窗口 13000~14000</b>。
-     * 正常触发与 HUD 红字用这个版本：窗口一过就返回 false，不会再出现「窗口后生成的村民
-     * 被标成尸潮日却永远不会触发」的不一致。
-     * <p>时间跳变补偿 / 清晨提醒请用 5 参的绕过版本。
+     * 判断指定目标在 modDay 是否为尸潮日，<b>并限定黄昏触发窗口 [13000, 14000)</b>。
+     * <p>【v0.2.164 修 #324】**只用于「窗口版」判定**：黄昏触发（{@code checkXxxHordes} 的
+     * 二次校验）与雾色用的窗口版 {@code hordeDay}（{@code syncPlayerHudState} 的
+     * {@code hordeDay} 字段 / {@code syncedHordeDay}）。
+     * <p>HUD 的「整天红」（{@code hordeDayToday}）、跳变补偿、清晨提醒都用 **5 参绕过版**——
+     * v0.2.94 为二态模式的「尸潮日整天红」新增了全天判定，旧注释「HUD 红字用 6 参」已不成立。
      */
     public static boolean isHordeDay(UUID targetId, int modDay, int lastTriggerDay,
                                      ZombietideConfig config, boolean isVillager, long dayTime) {
         long phase = Math.floorMod(dayTime, 24000L);
-        if (phase < 13000L || phase > 14000L) return false;
+        if (phase < 13000L || phase >= 14000L) return false;
         return isHordeDayIgnoringWindow(targetId, modDay, lastTriggerDay, config, isVillager);
     }
 
     /**
      * 【绕过窗口版】只按日历日/间隔判断，不看当前时刻。
-     * 仅供时间跳变补偿（窗口已被跳过）与清晨提醒使用；HUD 与正常触发一律用 6 参版。
+     * <p>【v0.2.164 修 #324】实际用途：**HUD 的 {@code hordeDayToday}（二态模式整天红）**、
+     * 村民 payload 的 {@code hordeDayToday}、时间跳变补偿、清晨提醒。
+     * <p>需要「此刻是否处于黄昏窗口」时才用 6 参版（触发二次校验 / 雾色窗口版）。
      */
     public static boolean isHordeDay(UUID targetId, int modDay, int lastTriggerDay,
                                      ZombietideConfig config, boolean isVillager) {
@@ -472,12 +478,23 @@ public class HordeTimer {
         return (float) p;
     }
 
+    /**
+     * 【v0.2.164 修 #323】四散开始时刻（当日 dayPhase）。
+     * <p>{@code 23460 - despawnSeconds*20}；{@code despawnSeconds} 已由访问器钳到 1..472，
+     * 因此该值恒 {@code >= 14020}，与触发窗口 {@code [13000, 14000)} 严格错开。
+     */
+    private static long scatterStartPhase(ZombietideConfig config) {
+        return 23460L - config.despawnSeconds() * 20L;
+    }
+
     /** 检查玩家尸潮触发（仅主世界、非和平、黄昏窗口） */
     private static void checkPlayerHordes(ServerLevel overworld, ZombietideConfig config) {
         if (!config.playerHordeEnabled()) return;
 
         long dayTime = overworld.getDayTime() % 24000;
-        if (dayTime < 13000 || dayTime > 14000) {
+        // 【v0.2.164 修 #323】半开区间 + 四散窗口守卫：剩余时间不足以刷出一批时不开波，
+        // 避免「触发标题已发、一只僵尸都没有、waveActive 卡到黎明」的幽灵波。
+        if (dayTime < 13000 || dayTime >= 14000 || dayTime >= scatterStartPhase(config)) {
             loggedPlayerDuskCheckThisWindow = false;
             return;
         }
@@ -541,7 +558,8 @@ public class HordeTimer {
         if (!config.villagerHordeEnabled()) return;
 
         long dayTime = overworld.getDayTime() % 24000;
-        if (dayTime < 13000 || dayTime > 14000) {
+        // 【v0.2.164 修 #323】同玩家侧：半开区间 + 四散窗口守卫
+        if (dayTime < 13000 || dayTime >= 14000 || dayTime >= scatterStartPhase(config)) {
             loggedVillagerDuskCheckThisWindow = false;
             return;
         }

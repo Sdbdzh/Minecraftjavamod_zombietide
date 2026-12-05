@@ -813,10 +813,12 @@ public class HordeSpawner {
     }
 
     /**
-     * 取目标当前的波次序号（v0.1.55 血债按波去重用的键）。
-     * <p>v0.1.56 起结算点唯一（只有 23460 起火结算），不再需要按波去重。
-     * 当前有 2 处调用（settleDebtAtBurnTime、forceClearAllHordes），返回值作为未使用参数
-     * 传给 {@code settleDebtForTarget}；保留该键以备将来若加回第二个结算点。
+     * 取目标当前的波次序号。
+     * <p>【v0.2.164 修 #325】它**不是**未使用参数：{@code last_only} 血债模式正是靠它
+     * 调用 {@code countHordeZombiesByTargetAndWave} 只统计本波新增僵尸；
+     * 传 0 或传错波次会让该模式的结算恒为 0。{@code cumulative} / {@code none} 不使用。
+     * <p>调用点：{@code settleDebtAtBurnTime}、{@code forceClearAllHordes}
+     * （均经 {@link #waveSeqOf} 优先读 {@code PlayerDebtData}，读不到才回退到这里）。
      * <p>玩家读 attachment，村民读调度表（权威源）；离线/未加载返回 0。
      */
     private static int currentWaveSeq(ServerLevel level, UUID targetId) {
@@ -897,7 +899,8 @@ public class HordeSpawner {
             int survivorCount = countHordeZombiesByTarget(level, targetId);
             int waveSeq = waveSeqOf(level, targetId);
             String debtMode = config.debtMode();
-            // 统一走 settleDebtForTarget（v0.1.56 起不做按波去重，结算点唯一）
+            // 统一走 settleDebtForTarget：
+            // cumulative / none 不按波去重；last_only 用 waveSeq 只统计本波新增（v0.2.152 起）
             Integer settled = settleDebtForTarget(level, config, debtData, targetId, survivorCount, waveSeq);
             if (settled == null) continue;
             int newDebt = settled;

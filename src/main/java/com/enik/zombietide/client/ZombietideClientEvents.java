@@ -43,17 +43,23 @@ public class ZombietideClientEvents {
      */
     @SubscribeEvent
     public static void onLoggingIn(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingIn event) {
-        clearWorldSyncedState();
+        clearWorldSyncedState(false);
     }
 
-    /** 【v0.2.139】重生/跨维度切换（Clone 事件）同样清空，避免残留状态 */
+    /**
+     * 【v0.2.139】重生/跨维度切换（Clone 事件）清空**尸潮同步 Map**，避免残留状态。
+     * <p>【v0.2.164 修 #321】但**保留会话级状态**（服务端配置缓存 / 信息面板开关）：
+     * 换维度不改变世界级配置，而服务端只在登录时广播配置（Clone 不重发）。
+     * 旧实现一并清掉 → 设置页退化成默认配置，改任一项都会覆盖存档配置。
+     */
     @SubscribeEvent
     public static void onClone(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.Clone event) {
-        clearWorldSyncedState();
+        clearWorldSyncedState(true);
     }
 
-    private static void clearWorldSyncedState() {
-        ZombietideHud.clearAllSynced();
+    /** @param keepSessionState true = 重生/跨维度：保留配置缓存与面板开关（见 onClone 说明） */
+    private static void clearWorldSyncedState(boolean keepSessionState) {
+        ZombietideHud.clearAllSynced(!keepSessionState);
         ZombietideAtmosphere.reset();
         com.enik.zombietide.network.ClientPermission.reset();
     }
@@ -64,7 +70,7 @@ public class ZombietideClientEvents {
      */
     @SubscribeEvent
     public static void onLoggingOut(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
-        clearWorldSyncedState();
+        clearWorldSyncedState(false);
     }
 
     /** 按键输入：按下设置键时，仅在游戏内打开模组设置界面（game bus）；防止重复打开多个设置界面

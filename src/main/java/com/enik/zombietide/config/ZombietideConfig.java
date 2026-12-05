@@ -349,8 +349,10 @@ public record ZombietideConfig(
      *       导致<b>尸潮永远刷不出僵尸</b>（核心玩法静默失效）。</li>
      * </ul>
      *
-     * <p>上限取 <b>473</b>：黄昏触发窗口是 {@code 13000..14000}，要求四散开始晚于它
-     * （{@code 23460 - 473*20 = 14000}），否则尸潮刚触发就进入四散，同样刷不出来。
+     * <p>上限取 <b>472</b>：黄昏触发窗口是半开区间 {@code [13000, 14000)}，要求四散开始**严格晚于**它
+     * （{@code 23460 - 472*20 = 14020 > 14000}），否则尸潮刚触发就进入四散，同样刷不出来。
+     * <p>【v0.2.164 修 #323】旧上限 473 会让四散起点恰好等于窗口上界 14000（{@code >=} 判定），
+     * 该 tick 自然触发会开出一只都刷不出的幽灵波。
      * 下限取 1（0 或负值会让四散永不触发）。
      *
      * <p>用访问器钳制而非 Codec：旧存档若已写入非法值，改 Codec 会让存档直接加载失败；
@@ -363,7 +365,7 @@ public record ZombietideConfig(
     }
 
     /** 四散提前秒数的安全上限，见 {@link #despawnSeconds()} */
-    public static final int MAX_DESPAWN_SECONDS = 473;
+    public static final int MAX_DESPAWN_SECONDS = 472;
     public int villagerWarningRange() { return world.villagerWarningRange(); }
     public int villagerSleepBlockRange() { return world.villagerSleepBlockRange(); }
     /** 【v0.2.144】村民列表总开关（世界级，全员统一） */
