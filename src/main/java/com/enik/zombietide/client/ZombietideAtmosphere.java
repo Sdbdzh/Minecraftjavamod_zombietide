@@ -16,15 +16,22 @@ import java.util.UUID;
 /**
  * 客户端氛围渲染（v0.2.70）：雾色、视距压缩、触发瞬间镜头下沉。
  * <p>
- * 状态来源全部是服务端已同步的权威值（{@link ZombietideHud#isHordeDayFor} /
- * {@link ZombietideHud#isWaveActiveFor}），客户端不自行推算。
+ * 状态来源全部是服务端已同步的权威值，客户端不自行推算：
+ * <ul>
+ *   <li>{@link ZombietideHud#isHordeDayFor} —— **窗口版**（仅 {@code dayPhase 13000~14000} 或波次中为 true）</li>
+ *   <li>{@code threatStrength}（{@code ThreatPayload}）—— 附近活跃尸潮僵尸数换算的威胁强度，取代波次态判定</li>
+ *   <li>{@code omenStrength}（{@code OmenPayload}）—— 黄昏前 1 小时的预兆渐变</li>
+ * </ul>
+ * **本类不使用** {@code ZombietideHud#isWaveActiveFor}：v0.2.121 起波次态改由威胁强度驱动（带淡入淡出）。
  * <p>
  * 设计取向（压抑恐怖）：
  * <ul>
- *   <li><b>尸潮日白天</b>：雾色轻微偏冷，天空"不对劲"但说不出哪里不对</li>
- *   <li><b>波次中</b>：雾色更冷更暗 + 视距压到 96 格——看不见远处，大脑自己补最坏的东西</li>
- *    *   <li><b>镜头下沉</b>：触发瞬间 1 秒内轻微下沉再回位，默认关</li>
+ *   <li><b>尸潮日黄昏窗口（13000~14000）</b>：雾色轻微偏冷，天空"不对劲"但说不出哪里不对</li>
+ *   <li><b>波次中（威胁强度 &gt; 0）</b>：雾色更冷更暗 + 视距压到 96 格——看不见远处，大脑自己补最坏的东西</li>
+ *   <li><b>镜头下沉</b>：触发瞬间 1 秒内轻微下沉再回位，默认关</li>
  * </ul>
+ * 注：尸潮日**白天（0~13000）不做常驻偏冷**——只有 12000~13000 的 omen 预兆渐变。
+ * （类注释旧版写「尸潮日白天」，与实际判定不符，v0.2.163 修 #318。）
  * 所有效果都可通过 {@link ClientAtmosphereConfig} 关闭；总开关关闭后一律不生效。
  * <p><b>注意</b>：本类只能通过 {@code @EventBusSubscriber(value = Dist.CLIENT)} 注册，
  * 绝不能在主类里引用（专用服务器会因加载客户端类而崩溃）。
@@ -186,6 +193,10 @@ public final class ZombietideAtmosphere {
     /** 触发瞬间的镜头轻微下沉，1 秒内正弦回位。 */
     @SubscribeEvent
     public static void onComputeCameraAngles(ViewportEvent.ComputeCameraAngles event) {
+        // 【v0.2.163 修 #319】补维度守卫与玩家判空：与雾色/视距/闪烁同口径。
+        // 触发瞬间立刻穿过传送门进下界/末地时，雾与闪烁会立即停，镜头却还在抖 → 音画不一致。
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || !inOverworld(mc)) return;
         if (!ClientAtmosphereConfig.cameraShakeEnabled()) return;
         int since = clientTicks - waveStartTick;
         if (since < 0 || since > TRIGGER_SHAKE_TICKS) return;

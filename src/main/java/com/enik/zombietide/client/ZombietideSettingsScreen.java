@@ -98,6 +98,14 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
     private List<SettingRow> builtRows = List.of();
     /** 【v0.2.158】上次重建时的世界配置权限（权限升降必须单独判定：整页 OP 分类的行集合本身不变） */
     private boolean builtCanWorld = false;
+    /**
+     * 【v0.2.163 修 #315】上次已同步过的**服务端广播实例**。
+     * <p>用于判断「服务端是否推了新配置」，**不能拿编辑副本 {@code this.config} 做比较**——
+     * 存档级写入器（{@code wInt} 等）每次编辑都会生成新的 record 实例，
+     * 于是 {@code latest != this.config} 之后每帧都为真，render 会把拖动中的值
+     * 每帧覆盖回上一次广播值 → 松手提交的也是旧值（世界级数字滑块拖动全部失效）。
+     */
+    private com.enik.zombietide.config.ZombietideConfig lastSyncedServerConfig;
 
     /** 【P2】紧凑单行：一行 = 标签（左）+ 控件（右），描述改为悬停提示 */
     private static final int ROW_HEIGHT = 26;
@@ -448,10 +456,14 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
         // 【v0.2.158】实时同步外部变化：权限升降 / 服务端广播新配置（如 OP 改了村民列表开关）
         // 都会改变「可见行集合」。侧栏每帧现算所以会变，但右侧控件只在 rebuild 时生成——
         // 必须在这里比对并重建，否则会出现「页签已变、右侧仍是旧权限的内容」。
+        // 【v0.2.163 修 #315】比较基准是「上次同步的广播实例」而不是编辑副本：
+        // record 的 with* 每次都生成新实例，拿 this.config 比较会每帧判为「有新配置」，
+        // 从而把玩家正在拖动/刚改的值覆盖回旧值。
         com.enik.zombietide.config.ZombietideConfig latest =
                 com.enik.zombietide.config.ConfigManager.getClientConfig();
-        if (latest != this.config) {
-            this.config = latest;   // 服务端刚广播过新配置：同步到编辑副本
+        if (latest != this.lastSyncedServerConfig) {
+            this.lastSyncedServerConfig = latest;
+            this.config = latest;   // 服务端确实广播了新配置：同步到编辑副本
         }
         boolean permissionChanged = canWorldConfig() != this.builtCanWorld;
         if (permissionChanged || !currentRows().equals(this.builtRows)) {

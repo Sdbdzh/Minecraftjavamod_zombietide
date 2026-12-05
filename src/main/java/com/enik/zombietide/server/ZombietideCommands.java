@@ -262,6 +262,19 @@ public class ZombietideCommands {
                 if (villagerLevel.dimension() != net.minecraft.world.level.Level.OVERWORLD) continue;
                 if (villagerLevel.getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL) continue;
 
+                // 【v0.2.163 修 #316】村民分支同样要拦四散窗口：否则会在
+                // `phase >= 23460 - despawnSeconds*20` 时静默开出一波「一只都刷不出来」的尸潮
+                // （update() 立即移除 activeHordes，scatterZombies 又把 waveActive 重置），
+                // 命令却报成功、waveCount 被凭空 +1。玩家分支早已拦截（#284）。
+                long vPhase = villagerLevel.getDayTime() % 24000L;
+                long vScatterStart = 23460L - config.despawnSeconds() * 20L;
+                if (vPhase >= vScatterStart) {
+                    source.sendFailure(Component.literal("村民 " + villager.getName().getString()
+                            + " 所在世界距日出不足 " + config.despawnSeconds()
+                            + " 秒（四散窗口内），现在开波僵尸会被立即作废，请等日出后重试"));
+                    continue;
+                }
+
                 VillagerHordeData data = ModAttachments.getVillagerHordeData(villager);
                 int actualHordeSize = config.villagerCount();
                 if (config.villagerCountRandom()) {

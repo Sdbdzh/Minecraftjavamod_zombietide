@@ -845,9 +845,11 @@ public class HordeSpawner {
      * 按存活数结算单个目标的血债（起火结算与时间跳变强制清除共用同一套规则）。
      *
      * @param survivors 当前存活的尸潮僵尸数
-     * @param waveSeq   【当前未使用，保留备查；v0.1.62 补注】原本用于「按波次去重」（v0.1.55），
-     *                  v0.1.56 起结算点唯一（只有 23460），去重不再需要；参数保留以便将来若加回
-     *                  第二个结算点时直接复用。调用方仍传 {@code currentWaveSeq(...)} 的返回值。
+     * @param waveSeq   本波波次序号（由 {@link #waveSeqOf} 提供，来源是 {@code PlayerDebtData.settledWave}）。
+     *                  **{@code last_only} 模式下它是关键输入**——用于
+     *                  {@link #countHordeZombiesByTargetAndWave} 过滤「本波新增」的残留；
+     *                  {@code cumulative} / {@code none} 模式不使用。传错（如 0）会让
+     *                  {@code last_only} 统计不到本波僵尸、血债恒为 0。
      * @return 结算后的血债值；{@code null} 表示跳过（目标未在血债表注册）
      */
     private static Integer settleDebtForTarget(ServerLevel level, ZombietideConfig config,

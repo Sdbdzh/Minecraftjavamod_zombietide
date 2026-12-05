@@ -425,9 +425,9 @@ public class ZombietideHud {
         int displayModDay = modDay != null ? modDay : 0;
         if (infoOverlayEnabled) {
             drawModInfoOverlay(guiGraphics, minecraft, config, displayModDay);
-        } else {
-            com.enik.zombietide.ModLog.debug("[Zombietide] HUD render: infoOverlayEnabled=false, skipping overlay");
         }
+        // 【v0.2.163 修 #320】删除 else 分支的 DEBUG 日志——render 每帧调用（约 60 次/秒），
+        // 开 DEBUG 后会以 60 条/秒刷屏并迅速撑大日志文件，且热路径上白做 varargs 分配。
     }
 
     /** 间隔显示文本：固定显示「N天」，随机显示「min~max天(随机)」 */
