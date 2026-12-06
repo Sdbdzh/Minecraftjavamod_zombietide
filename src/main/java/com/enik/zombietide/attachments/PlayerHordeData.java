@@ -17,7 +17,8 @@ public record PlayerHordeData(
         int waveCount,        // 已触发波次数
         boolean waveActive,   // 当前是否处于尸潮波次中
         int waveSeq           // 波次序号：由触发路径（HordeTimer / /zombietide trigger）自增；
-                              // v0.1.56 起无消费方，仅保留兼容老存档（0 = 未分配）
+                              // 【v0.2.169 修 #345】有消费方：waveSeqOf 读它写僵尸的 zombietide_wave_id；
+                              // 注意附件会被 4 参构造反复重建成 0，持久化真值在 PlayerDebtData.settledWave
 ) {
     public static final Codec<PlayerHordeData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.fieldOf("modDay").forGetter(PlayerHordeData::modDay),

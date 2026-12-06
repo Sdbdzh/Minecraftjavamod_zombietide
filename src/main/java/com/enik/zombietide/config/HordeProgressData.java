@@ -24,10 +24,12 @@ import java.util.UUID;
  * <p>本表只持久化一个数：<b>每个进行中的尸潮还有多少只没刷</b>。重启后
  * {@code HordeSpawner.update} 的恢复逻辑按表重建内存状态继续刷怪。
  *
- * <p><b>自愈约定</b>：波次的各条结束路径（黎明 waveActive 重置、强制清除、跨天对账等）不逐一
- * 从本表 remove——恢复逻辑在下次 update 时校验目标是否仍处于当天波次中
- * （玩家 {@code waveActive && lastTriggerDay == today} / 村民调度表同条件），
- * 校验不过就 remove。因此残留条目最多存活到下一次 update tick。
+ * <p><b>自愈约定</b>：部分结束路径（黎明 waveActive 重置、跨天对账）不逐一从本表 remove——
+ * 恢复逻辑在下次 update 时校验目标是否仍处于当天波次中
+ * （玩家 {@code waveActive && lastTriggerDay == today} / 村民调度表同条件），校验不过就 remove，
+ * 因此残留条目最多存活到下一次 update tick。
+ * <p>【v0.2.169 修 #395】但**强制清除（{@code forceClearAllHordes}）与四散（{@code scatterZombies}）
+ * 是当 tick 就逐个 remove 的**，不属于自愈路径。
  *
  * <p><b>所有调用必须传主世界 Level</b>——SavedData 按 Level 归属。
  */

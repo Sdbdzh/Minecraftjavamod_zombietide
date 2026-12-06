@@ -260,7 +260,7 @@ public final class SettingsRegistry {
             section("zombietide.settings.common.text13"),
             opt(wInt("zombietide.settings.world.item6.name", OptionScope.WORLD, 1, ZombietideConfig.MAX_DESPAWN_SECONDS,
                     ZombietideConfig::despawnSeconds, ZombietideConfig::withDespawnSeconds)),
-            // 上限用 MAX_DESPAWN_SECONDS（473）而非 600：访问器会钳到 473，
+            // 上限用 MAX_DESPAWN_SECONDS（472）而非 600：访问器会钳到 472，
             // 界面若允许 600 会出现「显示 600、实际生效 473」的不一致（修 #273）。
 
             section("zombietide.settings.common.text14"),

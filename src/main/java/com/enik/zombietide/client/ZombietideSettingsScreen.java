@@ -40,7 +40,8 @@ import java.util.Map;
  * <ul>
  *   <li>按作用对象分为 8 个分页：玩家尸潮 / 村民尸潮 / 生成性能 / 世界规则 / 警告提示 / HUD / 氛围 / 日志。</li>
  *   <li>每个分页内部再按功能分区（总开关、触发节奏、规模、范围……），带分隔线与分区标题。</li>
- *   <li>每个设置项统一为「作用域标签 + 名称」「灰色说明」「控件」三行结构，并带悬停详细提示。</li>
+ *   <li>每个设置项为**紧凑单行**（P2 重构后）：一行 = 作用域标签+名称（左）+ 控件（右），
+ *       说明与详细提示合并为悬停 Tooltip（【v0.2.169 修 #350】旧注释的「三行结构 + 灰色说明行」已废除）。</li>
  *   <li>HUD 分页为<b>本机全局</b>配置（{@link ClientHudConfig}），不随存档保存；其余分页写入存档级配置。</li>
  * </ul>
  * 滚动实现要点（修复历史遗留的滑动/渲染/重叠/多绘问题）：
@@ -129,10 +130,6 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
     private static final int CONTROL_PAD = 8;
     private static final int SCROLLBAR_WIDTH = 6;
     private static final int SCROLLBAR_GAP = 4;
-    /** 生成半径输入上限：防止填出离谱值（实际生效值还会被服务器模拟距离再压一次） */
-    /** 已迁移至 {@code SettingsRegistry.MAX_RADIUS}（滑块上限）；保留常量仅作历史参考 */
-    private static final int MAX_RADIUS_INPUT = 512;
-
     // ==================== 背景壁纸 ====================
     /** 壁纸纹理（完整资源路径；SimpleTexture 不做前缀/后缀转换）。图片为 rgb24，无 alpha 通道。 */
     private static final ResourceLocation BG_TEXTURE =
@@ -856,13 +853,6 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
 
     // ==================== 权限过滤（v0.2.137） ====================
 
-    /**
-     * 判断某个分类对当前玩家是否可见。
-     * <p>存档级配置（玩家/村民/生成/世界/警告）只有 OP2+ 或单机房主能改——
-     * 普通玩家连标签栏按钮都看不到，就像不存在一样。
-     * 本机配置（HUD/氛围）纯客户端，人人可见。
-     * <p>权限包未收到时按普通玩家处理（保守，避免误显示）。
-     */
     /** 【v0.2.155】当前玩家是否有世界级配置权限（OP 2+ / 单机房主） */
     private boolean canWorldConfig() {
         return com.enik.zombietide.network.ClientPermission.canModifyWorldConfig();

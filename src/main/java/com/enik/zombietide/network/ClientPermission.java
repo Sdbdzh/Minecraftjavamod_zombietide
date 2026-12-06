@@ -38,6 +38,7 @@ public final class ClientPermission {
         return level;
     }
 
+    /** 【当前无调用点，保留备查】 */
     public static boolean isHost() {
         return host;
     }

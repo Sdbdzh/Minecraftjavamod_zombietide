@@ -93,8 +93,8 @@ DAY 12
 
 | 新增开关 | 默认 | 作用 |
 |---|---|---|
-| `hudShowDebt` | `true` | 是否显示血债 |
-| `hudShowAliveCount` | `true` | 是否显示存活尸潮僵尸数 |
+| `showDebt` | `true` | 是否显示血债（【v0.2.169 修 #353】properties 实际键名无 `hud` 前缀，见 `ClientHudConfig`） |
+| `showAliveCount` | `true` | 是否显示存活尸潮僵尸数 |
 
 - 两个都关 = 回到现在的纯 `DAY X`，老玩家无感
 - 设置页 HUD 分类加两个 checkbox（`item15` / `item16`）

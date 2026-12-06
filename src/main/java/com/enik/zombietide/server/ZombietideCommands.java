@@ -34,10 +34,11 @@ import java.util.Collection;
  * 扁平结构，无 player/villager 子命令，目标选择器自动识别类型。
  * <p>
  * - /zombietide status [<targets>]：查看模组天数、血债、波次、触发日
- * - /zombietide trigger <targets>：**手动触发（测试/管理用）**：玩家→玩家尸潮，村民→村民尸潮；
+ * - /zombietide trigger [targets]：提前触发一波尸潮（**可省略目标**：玩家执行=对自己；
+ *   控制台执行必须显式指定，见注册处 NEED_TARGET）；
  *   绕过启用开关与黄昏窗口，执行一波**与自然触发完全一致**的尸潮（血债兑现进本波数量并清零、按当前模式结算），
  *   并占用当日触发日（当日黄昏不再自动触发）；四散窗口内直接拒绝
- * - /zombietide reset <players>：**只重置玩家血债**（仅玩家；modDay/波次/触发日/进行中均保留）；清除尸潮请用 debug clear
+ * - /zombietide reset [players]：只重置玩家血债（**可省略目标**：玩家执行=对自己；仅玩家）清除尸潮请用 debug clear
  * - /zombietide debug info：显示完整调试信息
  * - /zombietide debug clear：**清除**所有活跃尸潮与尸潮僵尸（唯一的清除命令）
  * - /zombietide debug glow <targets>：给目标实体发光 15 秒（自动过滤非生物实体）

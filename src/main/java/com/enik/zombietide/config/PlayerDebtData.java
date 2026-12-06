@@ -205,6 +205,28 @@ public class PlayerDebtData extends SavedData {
         return out;
     }
 
+    /**
+     * 【v0.2.169 修 #384】清理陈旧条目：血债为 0 且 {@code lastSettledDay} 早于
+     * {@code currentDay - keepDays} 的玩家。
+     * <p>原先没有任何清理机制——{@code register()} 在每次玩家进入世界时都会调用，
+     * 每一个进过服的玩家 UUID 都会在 SavedData 里永久留一条 Entry。
+     * <p><b>血债不为 0 的条目绝不删除</b>（玩家回来还要还）；被删的条目在玩家再次进入世界时
+     * 由 {@code register()} 重新注册，不影响 {@code isKnown} 判定。
+     */
+    public int pruneStaleEntries(long currentDay, int keepDays) {
+        int removed = 0;
+        var it = entries.entrySet().iterator();
+        while (it.hasNext()) {
+            var e = it.next().getValue();
+            if (e.debt() == 0 && e.lastSettledDay() < currentDay - keepDays) {
+                it.remove();
+                removed++;
+            }
+        }
+        if (removed > 0) setDirty();
+        return removed;
+    }
+
     /** 清空全部玩家血债与待结算表（{@code /zombietide debug clear} 使用） */
     public void clearAll() {
         entries.clear();

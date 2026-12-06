@@ -48,7 +48,8 @@ public class HordeWarning {
      * @param level  服务端世界
      * @param player 接收提醒的玩家
      * @param config 当前配置（warningEnabled 控制是否发送）
-     * @param modDay 目标模组天数（用于去重键与提醒文案，不参与本次随机文案索引计算）
+     * @param modDay 目标模组天数（【v0.2.169 修 #378】实际只用于日志输出；
+     *                提醒文案是纯随机索引，去重由调用方的 lastDawnDay / lastTriggerDay 负责）
      */
     public static void warnMorningHorde(ServerLevel level, ServerPlayer player, ZombietideConfig config, int modDay) {
         if (config == null || !config.warningEnabled()) return;

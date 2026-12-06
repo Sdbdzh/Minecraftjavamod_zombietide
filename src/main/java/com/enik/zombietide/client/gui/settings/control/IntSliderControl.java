@@ -54,6 +54,7 @@ public class IntSliderControl extends AbstractWidget {
         this.onCommit = onCommit;
     }
 
+    /** 【当前无调用点，保留备查】当前值（提交走 onCommit 回调） */
     public int value() {
         return value;
     }

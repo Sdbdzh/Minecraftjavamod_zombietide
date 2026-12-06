@@ -113,8 +113,10 @@ public final class ZombietideAtmosphere {
             lastWaveActive = false;
             return;
         }
-        // 镜头下沉的第二条触发源：威胁从无到有。
-        // 与 onHordeFlash 的触发包互补——玩家主动走进尸潮（非触发瞬间）时也能下沉。
+        // 镜头下沉的第二条触发源：威胁强度越过阈值。
+        // 【v0.2.169 修 #401】阈值 threatTarget > 0.5F 对应 nearby/(nearby+32) > 0.5，
+        // 即**附近 33 只以上活跃尸潮僵尸**——不是注释旧写的「威胁从无到有」（1 只约 0.03）。
+        // 与 onHordeFlash 的触发包互补——玩家主动走进大规模尸潮（非触发瞬间）时也能下沉。
         boolean active = threatTarget > 0.5F;
         if (active && !lastWaveActive) {
             waveStartTick = clientTicks;

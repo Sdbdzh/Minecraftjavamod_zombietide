@@ -117,7 +117,8 @@ public final class HordeOmenScheduler {
         DRONE_PLAYED_STEP.remove(playerId);
     }
 
-    /** 玩家登出/换世界时清状态。 */
+    /** 【v0.2.169 修 #383】无差别清空**全体玩家**的预兆档位与 drone 标记（服务器启动/换世界时调用）。
+     *  <p>单个玩家登出请用紧邻的 {@link #onPlayerLogout(UUID)}。 */
     public static void reset() {
         LAST_STRENGTH_STEP.clear();
         DRONE_PLAYED_STEP.clear();

@@ -64,8 +64,6 @@ public class HordeSpawner {
     public static final int MAX_SPAWN_ATTEMPTS = 500;
     // 正在进行的尸潮：target UUID -> 剩余需刷怪数量
     private static final Map<UUID, Integer> activeHordes = new HashMap<>();
-    // 已刷出数量
-    // 本波总数
     // 批次计时器
     private static final Map<UUID, Integer> batchTimer = new HashMap<>();
 
@@ -73,8 +71,8 @@ public class HordeSpawner {
     private static final Map<UUID, Double> villagerHordeRadii = new HashMap<>();
 
     // 【v0.1.62 修复 #168】四散僵尸集合：UUID -> 到 23460 的名义倒计时。
-    // 注意：该倒计时值当前**不被读取**（v0.1.55 起僵尸由 Marker 诱饵导航、23460 由
-    // settleDebtAtBurnTime 统一清除）；这里主要作为"已处于四散态"的标记集合使用。
+    // 注意：该倒计时值当前**不被读取**（v0.2.90 起四散改走 NBT 出生点导航、Marker 诱饵已删除；
+    // 23460 由 settleDebtAtBurnTime 统一清除）；这里主要作为"已处于四散态"的标记集合使用。
     private static final Map<UUID, Integer> scatteringZombies = new ConcurrentHashMap<>();
 
     // 所有活跃的尸潮僵尸 UUID 集合（用于四散时快速遍历，避免全实体扫描）
@@ -179,7 +177,9 @@ public class HordeSpawner {
         // 根据目标所在生物群系预测僵尸变种分布
         String variantInfo = predictVariantDistribution(level, target.blockPosition());
 
-        // 通知目标玩家尸潮已开始（仅一次，包含详细信息：触发者、UUID、数量、半径、类型、变种）。
+        // 触发通知（仅一次，包含详细信息：触发者、UUID、数量、半径、类型、变种）。
+        // 【v0.2.169 修 #380】实际只发给**全服非生存/非冒险玩家**（创造/旁观），见下方 v0.2.144 实现；
+        // 生存/冒险的触发者靠标题与旁白感知，不刷聊天栏。
         net.minecraft.network.chat.Component targetUuidComp = net.minecraft.network.chat.Component.literal(targetId.toString())
                 .withStyle(net.minecraft.network.chat.Style.EMPTY
                         .withColor(net.minecraft.ChatFormatting.AQUA)
@@ -646,6 +646,11 @@ public class HordeSpawner {
         com.enik.zombietide.config.PlayerDebtData debtData =
                 com.enik.zombietide.config.PlayerDebtData.get(level);
         // 村民尸潮：按设计不累加血债，只重置 waveActive 并同步 HUD（血债表里没有村民，isKnown=false）
+        // 【v0.2.169 修 #403】复用上面已收集的 villagers 列表建映射，避免 O(村民数 × 实体数)
+        Map<UUID, net.minecraft.world.entity.npc.Villager> dawnVillagerMap = new HashMap<>();
+        for (var v : villagers) {
+            dawnVillagerMap.put(v.getUUID(), v);
+        }
         for (UUID targetId : allHordeTargets) {
             if (debtData.isKnown(targetId)) continue;
             if (!(findTarget(level, targetId) instanceof net.minecraft.world.entity.npc.Villager villager)) continue;
@@ -867,8 +872,10 @@ public class HordeSpawner {
 
         // 【t37 修复】四散开始时重置目标 waveActive=false，避免 debug info 始终显示“进行中”。
         // 调用时刻不是固定的 23260：由 HordeTimer 按 `23460 - despawnSeconds*20` 触发（默认 10 秒 → 23260）。
+        // 【v0.2.169 修 #403】先建一次村民映射，避免每个 target 都兜底扫全实体表
+        Map<UUID, net.minecraft.world.entity.npc.Villager> scatterVillagerMap = buildLoadedVillagerMap(level);
         for (UUID targetId : scatterTargets) {
-            var target = findTarget(level, targetId);
+            var target = findTargetFast(level, targetId, scatterVillagerMap);
             if (target instanceof ServerPlayer player) {
                 var data = com.enik.zombietide.attachments.ModAttachments.getPlayerHordeData(player);
                 if (data.waveActive()) {
@@ -1006,9 +1013,6 @@ public class HordeSpawner {
             // 血债只记玩家：离线玩家实体为 null，无法再用 instanceof 判断，改以「是否注册过」为准
             if (!debtData.isKnown(targetId)) continue;
 
-            // 【v0.2.165 修 #322】补计「索引里还有、但区块未加载」的僵尸：
-            // 死亡/转化会从索引移除，所以留在索引里的未加载僵尸等价于仍存活
-            // （僵尸只有区块加载时才会被玩家杀死）。已加载的由 countHordeZombiesByTarget 统计，不重复。
             int waveSeq = waveSeqOf(level, targetId);
             // 【v0.2.165 修 #322】补计「索引里还有、但区块未加载」的僵尸：
             // 死亡/转化会从索引移除，所以留在索引里的未加载僵尸等价于仍存活
@@ -1072,7 +1076,7 @@ public class HordeSpawner {
         // 这样所有四散僵尸刚好跑 despawnSeconds 秒，到 23460 同步消失
         if (!scatteringZombies.isEmpty()) {
             java.util.Set<UUID> clearedTargets = new java.util.HashSet<>();
-            // 【v0.1.63 修复 #179】用 keySet 快照遍历：与 :566 的 toProcess 快照写法一致，
+            // 【v0.1.63 修复 #179】用 keySet 快照遍历：与 scatterZombies 里 toProcess 的快照写法一致，
             // 避免遍历中修改 scatteringZombies / hordeZombieUuids 带来的并发迭代问题。
             java.util.List<UUID> toClear = new java.util.ArrayList<>(scatteringZombies.keySet());
             for (UUID zombieUuid : toClear) {
@@ -1113,7 +1117,6 @@ public class HordeSpawner {
         }
     }
 
-    /** 统计指定目标的存活尸潮僵尸数量（含四散状态，用于起火时刻血债结算） */
     /**
      * 【v0.2.146】只统计「指定目标 + 指定波次」的存活尸潮僵尸数。
      * <p>用于 {@code last_only} 模式：只记本波新增的残留，不含上波血债加成过来的僵尸。
@@ -1920,6 +1923,7 @@ public class HordeSpawner {
         return count;
     }
 
+    /** 【当前无调用点，保留备查】对外暴露进行中波次表（调试/备用） */
     public static java.util.Map<UUID, Integer> getActiveHordes() {
         return new java.util.HashMap<>(activeHordes);
     }
@@ -1952,6 +1956,24 @@ public class HordeSpawner {
             if (e.getUUID().equals(id)) return e;
         }
         return null;
+    }
+
+    /**
+     * 【v0.2.169 修 #403】批量场景用的 findTarget：村民目标直接查调用方预建好的映射。
+     * <p>{@link #findTarget} 对村民会「实体索引未命中 → 兜底遍历全实体表」，在 per-目标循环里
+     * 调用就是 O(目标数 × 实体数)。批量场景先建一次 {@link #buildLoadedVillagerMap} 再用本方法。
+     */
+    private static net.minecraft.world.entity.Entity findTargetFast(
+            ServerLevel level, UUID id,
+            Map<UUID, net.minecraft.world.entity.npc.Villager> villagerMap) {
+        if (level.getServer() != null) {
+            ServerPlayer player = level.getServer().getPlayerList().getPlayer(id);
+            if (player != null) {
+                return player.level() == level ? player : null;
+            }
+        }
+        if (villagerMap != null) return villagerMap.get(id);
+        return findTarget(level, id);
     }
 
     /** 构建已加载村民 UUID -> 实体映射（ServerLevel.getEntity 的 UUID 索引对已加载村民不可靠，须遍历实体表） */
@@ -2165,11 +2187,6 @@ public class HordeSpawner {
         return remaining == null ? 0 : Math.max(0, remaining);
     }
 
-    /**
-     * 僵尸实体加载时重注册（服务器重启后 hordeZombieUuids / scatteringZombies 为空，
-     * 已生成的僵尸会既不继续追人也不被四散清理，成为孤儿）。由 onEntityJoinLevel 调用。
-     * @param state 0=追踪中（hordeZombieUuids），1=四散中（scatteringZombies 倒计时）
-     */
     /** 【v0.1.63 修复 #179】消费「23460 未加载、待区块加载后清除」标记；原子且只消费一次。 */
     public static boolean consumePendingDespawn(UUID zombieUuid) {
         return pendingDespawnZombies.remove(zombieUuid);
@@ -2272,8 +2289,13 @@ public class HordeSpawner {
         // 否则玩家清完尸潮仍看到 DAY X 全红（客户端缓存还是清除前的 hordeDay/waveActive）。
         if (level != null) {
             var config = com.enik.zombietide.config.ConfigManager.getConfigData(level).getConfig();
+            // 【v0.2.169 修 #385】先算一次全局统计再逐个同步：
+            // 1 参重载每次都会做 3 次全量实体扫描，循环里调用是 O(玩家数 × 实体数)。
+            int apCount = getActivePlayerHordeCount(level);
+            int avCount = getActiveVillagerHordeCount(level);
+            int aliveCount = countAliveHordeZombies(level);
             for (ServerPlayer player : level.getPlayers(p -> true)) {
-                HordeTimer.syncPlayerHudState(level, config, player);
+                HordeTimer.syncPlayerHudState(level, config, player, apCount, avCount, aliveCount);
             }
             // 村民面板同样立即刷新（清场后 waveActive/hordeDay 都变了）
             ModMessages.broadcastAllVillagerModDays();

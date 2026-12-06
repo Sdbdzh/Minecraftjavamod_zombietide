@@ -58,7 +58,8 @@ public final class HordeBgmScheduler {
 
     /** 由 ZombietideServerEvents.onServerTick 每 tick 调用。
      *  <p>v0.2.86：drone 判定源从 waveActive 改为 {@link HordeThreatDetector#isThreatened(UUID)}
-     *  ——只有正被尸潮僵尸锁定的玩家才听得到，玩家/村民尸潮统一口径。 */
+     *  ——玩家/村民尸潮统一口径。v0.2.121 起威胁态口径是「<b>附近 64 格内存在活跃尸潮僵尸</b>」，
+     *  **不是**「正被锁定」：站在村民尸潮旁边的旁观玩家同样听得到（与本文件类注释一致）。 */
     public static void onServerTick(ServerLevel overworld, ZombietideConfig config) {
         MinecraftServer server = overworld.getServer();
         if (server == null) return;
@@ -69,7 +70,11 @@ public final class HordeBgmScheduler {
 
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             UUID id = player.getUUID();
-            boolean threatened = HordeThreatDetector.isThreatened(id);
+            // 【v0.2.169 修 #342】主世界守卫：与视觉侧 ZombietideAtmosphere.inOverworld 同口径。
+            // 威胁态有 3 秒去抖，玩家切到下界/末地后 ACTIVE 仍为 true 最多 3 秒，
+            // 期间这里会继续在异维度播放 drone / 静默原版音乐（文档一直声称有守卫，实际没有）。
+            boolean threatened = player.level().dimension() == net.minecraft.world.level.Level.OVERWORLD
+                    && HordeThreatDetector.isThreatened(id);
 
             if (!threatened) {
                 if (DRONE_REPLAY_TICK.remove(id) != null) {

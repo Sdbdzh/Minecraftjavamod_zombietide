@@ -68,7 +68,8 @@ public class VillagerScheduleData extends SavedData {
             this(modDay, lastTriggerDay, waveCount, waveActive, -1, 0);
         }
 
-        /** 保留 waveSeq（v0.1.55 新增、当前无消费方）；lastSeenDay 更新时不能把它抹掉 */
+        /** 保留 waveSeq（【v0.2.169 修 #345】有消费方：{@code HordeSpawner.waveSeqOf} 读它写僵尸的
+         *  {@code zombietide_wave_id}）；lastSeenDay 更新时不能把它抹掉 */
         public ScheduleEntry withLastSeenDay(int day) {
             return new ScheduleEntry(modDay, lastTriggerDay, waveCount, waveActive, day, waveSeq);
         }

@@ -200,6 +200,13 @@ public class HordeTimer {
         if (reconcileTick >= 40) {
             reconcileTick = 0;
             HordeSpawner.reconcileStaleWaves(overworld, config);
+            // 【v0.2.169 修 #384】顺带清理血债表里的陈旧条目（长期不在线且血债为 0）：
+            // 否则每个进过服的玩家都会永久留一条 Entry，SavedData 无限增长。
+            int pruned = com.enik.zombietide.config.PlayerDebtData.get(overworld)
+                    .pruneStaleEntries(currentGameDay, 30);
+            if (pruned > 0) {
+                ModLog.info("血债表清理：移除 {} 条长期未活跃且血债为 0 的玩家条目", pruned);
+            }
         }
 
         // ⑨ HUD 玩家状态定期同步：waveActive 与血债会随触发/结算实时变化，
@@ -239,9 +246,14 @@ public class HordeTimer {
     public static void syncPlayerHudState(ServerLevel overworld, ZombietideConfig config,
                                           java.util.function.Predicate<ServerPlayer> filter) {
         if (overworld.getServer() == null) return;
+        // 【v0.2.169 修 #385】先算一次全局统计再逐个同步：1 参重载每次都做 3 次全量实体扫描，
+        // 循环里调用是 O(玩家数 × 实体数)。
+        int apCount = HordeSpawner.getActivePlayerHordeCount(overworld);
+        int avCount = HordeSpawner.getActiveVillagerHordeCount(overworld);
+        int aliveCount = HordeSpawner.countAliveHordeZombies(overworld);
         for (ServerPlayer player : overworld.getServer().getPlayerList().getPlayers()) {
             if (filter.test(player)) {
-                syncPlayerHudState(overworld, config, player);
+                syncPlayerHudState(overworld, config, player, apCount, avCount, aliveCount);
             }
         }
     }
@@ -284,6 +296,10 @@ public class HordeTimer {
 
         // 1. 推进所有在线玩家（跨维度、跨难度、仅在线）
         if (server != null) {
+            // 【v0.2.169 修 #385】先算一次全局统计，循环里用 5 参版同步 HUD
+            int apCount = HordeSpawner.getActivePlayerHordeCount(overworld);
+            int avCount = HordeSpawner.getActiveVillagerHordeCount(overworld);
+            int aliveCount = HordeSpawner.countAliveHordeZombies(overworld);
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                 var data = ModAttachments.getPlayerHordeData(player);
                 // modDay 直接等于主世界游戏日
@@ -301,7 +317,8 @@ public class HordeTimer {
                         ));
 
                 // 同步给客户端（字段与 debug info 一致）
-                syncPlayerHudState(overworld, config, player);
+                // 【v0.2.169 修 #385】循环内用 5 参版：1 参版每次都做 3 次全量实体扫描
+                syncPlayerHudState(overworld, config, player, apCount, avCount, aliveCount);
             }
         }
 

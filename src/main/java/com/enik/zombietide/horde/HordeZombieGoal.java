@@ -27,8 +27,9 @@ import java.util.Set;
  * 核心行为（设计文档 §5.5）：
  * <ul>
  *   <li>主目标存在：每 20 tick 强制锁定为仇恨（优先打你）；寻路失败交给 ZombieAttackGoal 处理</li>
- *   <li>主目标死亡 / 在未加载区块 / 跨维度：改打<b>附近（128 格内）其它尸潮的触发者</b>；
- *       一个都没有时交给原版索敌（玩家 / 村民 / 铁傀儡）</li>
+ *   <li>主目标死亡 / 在未加载区块 / 跨维度 / 创造旁观：改打<b>附近（128 格内）其它尸潮的触发者</b>；
+ *       一个都没有时<b>主动就近兜底</b>攻击 128 格内的玩家 / 村民 / 铁傀儡（v0.1.66 起，
+ *       不再是「交给原版索敌」——原版在没目标时会让僵尸站着发呆）</li>
  *   <li>被攻击：优先反击约 5 秒（{@code COUNTER_ATTACK_TICKS = 100}）——窗口内保留攻击者，
  *       超时清 {@code lastHurtByMob} 并把目标交还尸潮主目标（v0.2.161 修 #301）</li>
  *   <li>进入四散状态（state==1）：清空攻击目标并禁用 MOVE 控制位（阻止原版漫游 Goal 抢导航）；
@@ -64,7 +65,9 @@ public class HordeZombieGoal extends Goal {
 
     /** 每 tick 调用，判断 Goal 是否可以开始/继续执行：
      *  <p>state==0（active）：<b>不要求主目标存活</b>（v0.1.59 修复 #95）——触发者死亡/未加载时
-     *  Goal 仍要运行，由 tick() 的多级选目标决定打谁；只排除「目标存在但创造/旁观」与 state==2。
+     *  Goal 仍要运行，由 tick() 的多级选目标决定打谁。
+     *  【v0.2.169 修 #388】v0.2.167 修 #338 后**也不再排除创造/旁观**（否则 canContinueToUse
+     *  会让整个 Goal 停摆，tick() 的 ③④ 兜底执行不到）；现在只排除 state==2。
      *  state==1（scattering）：一直返回 true，持续运行 tick() 执行逃跑逻辑，直到僵尸在 23460 被 discard。
      *  <p>state==2（despawned）是预留值：当前无任何写入点，下面的分支不可达，保留备查。
      */
@@ -121,7 +124,8 @@ public class HordeZombieGoal extends Goal {
      *       不索敌、不回避玩家/村民/铁傀儡、不看亮度；<b>路径走完的当 tick 立刻重发</b>
  *       （{@code navigation.isDone()} 即重建路径），行进中每 {@code REPATH_INTERVAL_TICKS} 补发，
  *       直到 23460 起火时刻统一清除</li>
-     *   <li>state==0（active）：主目标存在时每 20 tick 强制锁定；死亡/未加载时改打附近其它尸潮触发者，都没有则交给原版索敌</li>
+     *   <li>state==0（active）：主目标存在时每 20 tick 强制锁定；死亡/未加载时改打附近其它尸潮触发者，
+     *       都没有则<b>主动就近兜底</b>攻击 128 格内的玩家/村民/铁傀儡（v0.1.66 起）</li>
      * </ul>
      */
     @Override

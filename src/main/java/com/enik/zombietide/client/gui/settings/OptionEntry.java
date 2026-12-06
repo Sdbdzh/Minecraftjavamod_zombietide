@@ -52,7 +52,8 @@ public record OptionEntry(
         CLIENT_ATMO
     }
 
-    /** 是否为本机项（不经过服务端）。保留给既有调用点。 */
+    /** 【当前无调用点，保留备查】是否为本机项（不经过服务端）。
+     *  v0.2.162 起提交分流改用 {@link #saveTarget()}，本方法已无调用点。 */
     public boolean clientOnly() {
         return saveTarget != SaveTarget.WORLD;
     }
@@ -65,6 +66,7 @@ public record OptionEntry(
         return nameKey.replace(".name", ".tip");
     }
 
+    /** 【当前无调用点，保留备查】 */
     public boolean isToggle() {
         return type == ControlType.TOGGLE;
     }
