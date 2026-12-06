@@ -224,7 +224,10 @@ public class ZombietideCommands {
                 // 【v0.2.153 自查修正】此拦截必须在 setDebt(0) 之前——否则拦截命中时
                 // 血债已被清零但波次没开，血债凭空丢失。
                 long phase = player.serverLevel().getDayTime() % 24000L;
-                long scatterStart = 23460L - config.despawnSeconds() * 20L;
+                // 【v0.2.168 修 #340】要把首批延迟（batchTick）算进去：
+                // startHorde 的第一批不是立即生成，phase 接近四散起点时开波仍一只都刷不出。
+                long scatterStart = 23460L - config.despawnSeconds() * 20L
+                        - Math.max(1, config.batchTick());
                 if (phase >= scatterStart) {
                     source.sendFailure(Component.literal("玩家 " + player.getScoreboardName()
                             + " 距日出不足 " + config.despawnSeconds()
@@ -267,7 +270,9 @@ public class ZombietideCommands {
                 // （update() 立即移除 activeHordes，scatterZombies 又把 waveActive 重置），
                 // 命令却报成功、waveCount 被凭空 +1。玩家分支早已拦截（#284）。
                 long vPhase = villagerLevel.getDayTime() % 24000L;
-                long vScatterStart = 23460L - config.despawnSeconds() * 20L;
+                // 【v0.2.168 修 #340】同玩家侧：留出首批延迟
+                long vScatterStart = 23460L - config.despawnSeconds() * 20L
+                        - Math.max(1, config.batchTick());
                 if (vPhase >= vScatterStart) {
                     source.sendFailure(Component.literal("村民 " + villager.getName().getString()
                             + " 所在世界距日出不足 " + config.despawnSeconds()
@@ -483,8 +488,16 @@ public class ZombietideCommands {
     private static int debugClearHordes(CommandSourceStack source) throws CommandSyntaxException {
         ServerLevel level = overworld(source);
 
+        // 【v0.2.168 修 #393】先记下「索引里还在、但区块未加载」的僵尸：
+        // clearActiveHordes 会清空全部跟踪（含索引），之后它们既没被 discard 也没人管，
+        // 区块加载后会带着尸潮 NBT 重新追杀玩家。
+        java.util.List<java.util.UUID> unloadedHordeZombies =
+                HordeSpawner.collectUnloadedHordeZombies(level);
+
         // 清理 activeHordes 并重置所有目标 waveActive
         HordeSpawner.clearActiveHordes(level);
+        // 未加载的交给 pending：区块加载时由 onEntityJoinLevel 立即清除
+        HordeSpawner.requeuePendingDespawn(unloadedHordeZombies);
 
         // 清理存活尸潮僵尸
         int cleared = 0;

@@ -352,7 +352,10 @@ public final class SettingsRegistry {
             optOp(wBool("zombietide.settings.hud.item2.name", OptionScope.WORLD,
                     ZombietideConfig::villagerListEnabled, ZombietideConfig::withVillagerListEnabled),
                     HUD_ON),
-            optOp(hInt("zombietide.settings.hud.item11.name", 1, 512,
+            // 【v0.2.168 修 #373】上限必须等于服务端广播半径 128：服务端所有下发村民数据的路径
+            // （ModMessages / HordeTimer / HordeSpawner）都固定按 128 格过滤，
+            // 设到 129~512 的部分是静默无效的（设计文档 §8.1「宽广播、窄显示」）。
+            optOp(hInt("zombietide.settings.hud.item11.name", 1, 128,
                     HudConfig::villagerHordeDisplayRange, HudConfig::withVillagerHordeDisplayRange),
                     HUD_LIST_ON),
             opt(hInt("zombietide.settings.hud.item12.name", 1, 200,

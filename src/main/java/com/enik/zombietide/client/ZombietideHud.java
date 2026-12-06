@@ -248,7 +248,10 @@ public class ZombietideHud {
         if (minecraft.getDebugOverlay().showDebugScreen()) return;
 
         // 服务端配置：仅用于间隔/上限等玩法参数
-        ZombietideConfig config = clientConfig != null ? clientConfig : ZombietideConfig.defaults();
+        // 【v0.2.168 修 #397】必须走 getClientConfig()（内部是 FALLBACK_CONFIG 稳定单例）：
+        // 直接 new defaults() 会让 render 热路径每帧分配 7 个对象（1 外层 + 6 子 record），
+        // 也与同文件「兜底必须是稳定单例」的约定冲突。
+        ZombietideConfig config = getClientConfig();
         // HUD 布局改用本机全局配置（不随存档）
         ZombietideConfig.HudConfig hud = ClientHudConfig.get();
         if (!hud.hudEnabled()) return;

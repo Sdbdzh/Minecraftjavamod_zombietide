@@ -74,6 +74,12 @@ public final class HordeThreatDetector {
             boolean next = current;
             if (!current && counter >= DEBOUNCE_SAMPLES) next = true;
             else if (current && counter <= -DEBOUNCE_SAMPLES) next = false;
+            // 【v0.2.168 修 #364】翻转后必须把计数器归零：否则从 +3 走到 -3 要 6 次采样，
+            // 「威胁解除」实际要 6 秒才生效（注释与设计文档都写 3 秒）。
+            if (next != current) {
+                counter = 0;
+                DEBOUNCE.put(id, counter);
+            }
 
             // 发包：强度变化超过阈值才发（避免每 tick 刷包），状态翻转时必发
             Float lastSent = LAST_STRENGTH.get(id);

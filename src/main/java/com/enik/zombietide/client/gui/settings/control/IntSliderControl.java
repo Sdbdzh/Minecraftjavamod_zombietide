@@ -46,6 +46,10 @@ public class IntSliderControl extends AbstractWidget {
         this.min = min;
         this.max = Math.max(min, max);
         this.value = clamp(value);
+        // 【v0.2.168 修 #372】必须初始化成初始值：留默认 0 时，
+        // 第一次把滑块拖到 0（血债上限/权重/HUD 坐标等 min=0 的项）会因为
+        // `nv == committedValue` 而静默不提交，配置丢失。
+        this.committedValue = this.value;
         this.onValueChanged = onValueChanged;
         this.onCommit = onCommit;
     }

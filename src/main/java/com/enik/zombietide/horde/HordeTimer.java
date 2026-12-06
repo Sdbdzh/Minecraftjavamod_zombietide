@@ -155,7 +155,10 @@ public class HordeTimer {
             // 当前天的黄昏窗口被跳变完整跳过 → missedDusk 补偿
             long winStart = currentGameDay * 24000L + 13000L;
             long winEnd = currentGameDay * 24000L + 14000L;
-            if (lo < winStart && hi > winEnd) {
+            // 【v0.2.168 修 #356】补偿触发同样要过四散窗口守卫：跳变落在四散/起火窗口时，
+            // BypassWindow 会 startHorde 并先 setDebt(0) 清零血债，但下一 tick update() 就把波次作废 →
+            // 幽灵波 + 血债凭空清零。
+            if (lo < winStart && hi > winEnd && !tooLateToSpawn(config, hi % 24000L)) {
                 checkPlayerHordesBypassWindowWithWarning(overworld, config);
                 checkVillagerHordesBypassWindowWithWarning(overworld, config);
             }
@@ -318,9 +321,12 @@ public class HordeTimer {
 
             // 【v0.2.162 修 #311】与玩家侧同理：反向跳变后把「未来」的 lastTriggerDay 夹成 -1。
             int vLastTrigger = oldEntry.lastTriggerDay() > newModDay ? -1 : oldEntry.lastTriggerDay();
+            // 【v0.2.168 修 #374】必须用 6 参构造保留 waveSeq：4 参构造把它固定写 0，
+            // 而 put() 只继承 lastSeenDay → 每跨一天所有村民的 waveSeq 全部归零，
+            // 新僵尸的 zombietide_wave_id 会与上一轮撞号。
             VillagerScheduleData.ScheduleEntry newEntry = new VillagerScheduleData.ScheduleEntry(
                     newModDay, vLastTrigger, oldEntry.waveCount(),
-                    oldEntry.waveActive()
+                    oldEntry.waveActive(), -1, oldEntry.waveSeq()
             );
             schedule.put(villagerUuid, newEntry);
 
@@ -485,6 +491,16 @@ public class HordeTimer {
         return 23460L - config.despawnSeconds() * 20L;
     }
 
+    /**
+     * 【v0.2.168 修 #340】从 {@code phase} 触发是否已经来不及刷出第一批。
+     * <p>{@code startHorde} 的首批不是立即生成，而是延迟整整一个 {@code batchTick}
+     * （默认 200 tick）。所以只比 {@code phase < scatterStart} 不够，必须留出首批延迟：
+     * {@code phase + batchTick >= scatterStart} 时开波仍会一只都刷不出来（幽灵波）。
+     */
+    private static boolean tooLateToSpawn(ZombietideConfig config, long phase) {
+        return phase + Math.max(1, config.batchTick()) >= scatterStartPhase(config);
+    }
+
     /** 检查玩家尸潮触发（仅主世界、非和平、黄昏窗口） */
     private static void checkPlayerHordes(ServerLevel overworld, ZombietideConfig config) {
         if (!config.playerHordeEnabled()) return;
@@ -492,7 +508,7 @@ public class HordeTimer {
         long dayTime = overworld.getDayTime() % 24000;
         // 【v0.2.164 修 #323】半开区间 + 四散窗口守卫：剩余时间不足以刷出一批时不开波，
         // 避免「触发标题已发、一只僵尸都没有、waveActive 卡到黎明」的幽灵波。
-        if (dayTime < 13000 || dayTime >= 14000 || dayTime >= scatterStartPhase(config)) {
+        if (dayTime < 13000 || dayTime >= 14000 || tooLateToSpawn(config, dayTime)) {
             loggedPlayerDuskCheckThisWindow = false;
             return;
         }
@@ -557,7 +573,7 @@ public class HordeTimer {
 
         long dayTime = overworld.getDayTime() % 24000;
         // 【v0.2.164 修 #323】同玩家侧：半开区间 + 四散窗口守卫
-        if (dayTime < 13000 || dayTime >= 14000 || dayTime >= scatterStartPhase(config)) {
+        if (dayTime < 13000 || dayTime >= 14000 || tooLateToSpawn(config, dayTime)) {
             loggedVillagerDuskCheckThisWindow = false;
             return;
         }

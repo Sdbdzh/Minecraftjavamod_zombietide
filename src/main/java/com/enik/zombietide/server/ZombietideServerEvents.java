@@ -73,6 +73,26 @@ public class ZombietideServerEvents {
     }
 
     /**
+     * 【v0.2.168 修 #386】僵尸村民被治愈（虚弱药水 + 金苹果）时走
+     * {@code ZombieVillager.finishConversion → convertTo(EntityType.VILLAGER)}，
+     * **不是** {@code Zombie.convertToZombieType}，因此 {@code ZombieConversionMixin} 拦不到；
+     * 也不是死亡，{@code LivingDeathEvent} 也不触发 → 索引留下幽灵条目，
+     * 23460 会把它当成「未加载存活」虚高血债。
+     * <p>这里订阅 {@code LivingConversionEvent.Post}，凡是「带尸潮标记的实体转化成非尸潮类型」
+     * 一律按死亡同款路径清掉全部跟踪。
+     */
+    @SubscribeEvent
+    public static void onLivingConversion(net.neoforged.neoforge.event.entity.living.LivingConversionEvent.Post event) {
+        if (event.getEntity().level().isClientSide()) return;
+        var outcome = event.getOutcome();
+        if (outcome instanceof net.minecraft.world.entity.monster.Zombie
+                || outcome instanceof net.minecraft.world.entity.monster.Stray) {
+            return;   // 尸潮僵尸之间的转化由 ZombieConversionMixin 处理（会迁移索引）
+        }
+        HordeSpawner.onHordeZombieDeath(event.getEntity());
+    }
+
+    /**
      * 【v0.2.165 修 #322】尸潮僵尸死亡：从持久化索引移除。
      * <p>索引承担「未加载区块的僵尸按存活计」的推断，死亡必须及时清理，否则血债虚高。
      * 只处理服务端（LivingDeathEvent 双端都会触发）。
@@ -249,20 +269,28 @@ public class ZombietideServerEvents {
             }
         } else if (event.getEntity() instanceof Villager villager) {
             // 村民加载时：从调度表恢复数据，并把 modDay 对齐为当前游戏日（modDay = gameDay 铁律）
-            VillagerScheduleData schedule = level.getDataStorage().computeIfAbsent(
+            // 【v0.2.168 修 #375】调度表是主世界 SavedData，必须用 overworld：
+            // 用实体所在维度会在异维度写出孤儿表（永不推进也永不清理），
+            // 而所有读取点（HordeTimer / HordeSpawner / ModMessages）都固定读主世界。
+            ServerLevel scheduleLevel = level.getServer() != null ? level.getServer().overworld() : level;
+            int scheduleWorldDay = (int) (scheduleLevel.getDayTime() / 24000L);
+            VillagerScheduleData schedule = scheduleLevel.getDataStorage().computeIfAbsent(
                     VillagerScheduleData.FACTORY, VillagerScheduleData.ID);
             // touch 同时刷新 lastSeenDay（村民确实加载了），供调度表陈旧条目清理使用
-            VillagerScheduleData.ScheduleEntry sched = schedule.touch(villager.getUUID(), currentWorldDay);
-            if (sched.modDay() != currentWorldDay) {
+            VillagerScheduleData.ScheduleEntry sched = schedule.touch(villager.getUUID(), scheduleWorldDay);
+            if (sched.modDay() != scheduleWorldDay) {
                 // 调度表滞后（区块长时间未加载）→ 同步为当前 gameDay
+                // 【v0.2.168 修 #357】必须用 6 参构造保留 waveSeq（4 参会把它归零，
+                // 村民 wave_id 会与上一轮撞号）。
                 sched = new VillagerScheduleData.ScheduleEntry(
-                        currentWorldDay, sched.lastTriggerDay(), sched.waveCount(), sched.waveActive());
+                        scheduleWorldDay, sched.lastTriggerDay(), sched.waveCount(), sched.waveActive(),
+                        -1, sched.waveSeq());
                 schedule.put(villager.getUUID(), sched);
             }
             villager.setData(ModAttachments.VILLAGER_HORDE.get(),
                     new VillagerHordeData(
                             sched.modDay(), sched.lastTriggerDay(), sched.waveCount(),
-                            sched.waveActive()
+                            sched.waveActive(), sched.waveSeq()
                     ));
         }
     }

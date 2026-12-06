@@ -315,7 +315,9 @@ public class HordeSpawner {
                 if (availableSlots == 0) {
                     // 已达上限，挂起本批次，等待僵尸死亡释放名额
                     ModLog.debug("尸潮 {} 已达全局上限 {}，挂起本批次", targetId, config.globalCap());
-                    batchTimer.put(targetId, config.batchTick());
+                    // 【v0.2.168 修 #399】与本文件其余 3 处写点一致，必须有下限保护：
+                    // batchTick 的 Codec 无钳制，配成 <=0 时这里会退化成「每 tick 重试」狂刷日志。
+                    batchTimer.put(targetId, Math.max(1, config.batchTick()));
                     continue;
                 }
                 toSpawn = Math.min(toSpawn, availableSlots);
@@ -398,13 +400,37 @@ public class HordeSpawner {
         com.enik.zombietide.config.HordeZombieIndexData.get(overworld).remove(zombieUuid);
     }
 
+    /**
+     * 【v0.2.168 修 #393】把「索引里还在、但实体当前未加载」的尸潮僵尸登记到 pendingDespawnZombies。
+     * <p>{@code /zombietide debug clear} 会先清空全部跟踪（含索引）再 discard 已加载实体，
+     * 未加载区块的僵尸既没被 discard 也失去了跟踪 → 区块加载后会带着 NBT 重新追杀玩家。
+     * 调用方需在 {@code clearActiveHordes} 之后调用本方法（它会清空 pending 集合）。
+     */
+    public static java.util.List<UUID> collectUnloadedHordeZombies(ServerLevel level) {
+        java.util.List<UUID> unloaded = new java.util.ArrayList<>();
+        for (UUID zombieUuid : com.enik.zombietide.config.HordeZombieIndexData.get(level)
+                .snapshot().keySet()) {
+            if (level.getEntity(zombieUuid) == null) unloaded.add(zombieUuid);
+        }
+        return unloaded;
+    }
+
+    /** 【v0.2.168 修 #393】登记到 pendingDespawnZombies：区块加载时由 onEntityJoinLevel 立即清除 */
+    public static void requeuePendingDespawn(java.util.Collection<UUID> zombieUuids) {
+        if (zombieUuids == null || zombieUuids.isEmpty()) return;
+        pendingDespawnZombies.addAll(zombieUuids);
+    }
+
     /** 转化后的新僵尸重新纳入追踪（旧 UUID 移除） */
     public static void retrackConvertedZombie(ServerLevel level, UUID newUuid, UUID oldUuid) {
         hordeZombieUuids.remove(oldUuid);
         hordeZombieUuids.add(newUuid);
         // 【v0.2.165 修 #322】索引迁移：旧 UUID 的 targetId 转给新实体，否则转化后新僵尸
         // 在区块卸载时查不到目标（且旧条目会成为幽灵「存活」）。
-        var zombieIndex = com.enik.zombietide.config.HordeZombieIndexData.get(level);
+        // 【v0.2.168 修 #392】索引是主世界 SavedData，必须用 overworld：
+        // mixin 传进来的是「实体所在维度」，异维度会读到/写到另一张表，删不到主世界那条。
+        var indexLevel = level.getServer() != null ? level.getServer().overworld() : level;
+        var zombieIndex = com.enik.zombietide.config.HordeZombieIndexData.get(indexLevel);
         var convertedEntry = zombieIndex.get(oldUuid);
         zombieIndex.remove(oldUuid);
         if (convertedEntry != null) {
@@ -745,11 +771,19 @@ public class HordeSpawner {
                 var indexedEntry = com.enik.zombietide.config.HordeZombieIndexData.get(level)
                         .get(zombieUuid);
                 if (indexedEntry == null) continue;   // 老存档无索引 / 已被移除：退回旧行为
-                scatterTargets.add(indexedEntry.targetId());
                 scatterZombieTarget.put(zombieUuid, indexedEntry.targetId());
                 int exactUnloaded = (int) (23460 - dayPhase);
                 if (exactUnloaded < 1) exactUnloaded = 1;
+                // 【v0.2.168 修 #339/#365】未加载僵尸写不了 NBT state，无法靠 state==1 去重，
+                // 20 tick 重扫时每一轮都会被当成「新转入」→ 四散音效反复播放、通知数量虚高。
+                // 改用 scatteringZombies 是否已登记来判断「本轮首次」，与已加载僵尸口径一致。
+                boolean firstTime = !scatteringZombies.containsKey(zombieUuid);
                 scatteringZombies.put(zombieUuid, exactUnloaded);
+                if (firstTime) {
+                    scatterTargets.add(indexedEntry.targetId());
+                    scatterCountByTarget.merge(indexedEntry.targetId(), 1, Integer::sum);
+                    newlyScattered++;
+                }
                 ModLog.debug("尸潮实体 {} 区块未加载，按索引登记待清除（目标={}）", zombieUuid, indexedEntry.targetId());
                 continue;
             }
@@ -820,7 +854,9 @@ public class HordeSpawner {
         }
 
         // 定制音频：四散音效只发给玩家尸潮触发者（村民尸潮不播放）
-        if (config.warningEnabled() && config.scatterSound()) {
+        // 【v0.2.168 修 #339】加 newlyScattered 守卫：20 tick 重扫时 scatterTargets 可能再次非空
+        // （未加载僵尸每轮都会重新登记），无守卫会让同一波反复响四散音效。
+        if (newlyScattered > 0 && config.warningEnabled() && config.scatterSound()) {
             for (UUID targetId : scatterTargets) {
                 var target = findTarget(level, targetId);
                 if (target instanceof ServerPlayer player) {
@@ -1332,7 +1368,12 @@ public class HordeSpawner {
             // 不会恒红：hordeProgress 开头有 `lastTriggerDay == modDay → return 0.0F` 早退（v0.2.140）。
             // 其他村民保持原值——否则 modDay 跳大后 `modDay + 1 >= need` 会让它们
             // 全部立刻满足触发条件，下一 tick 批量触发（正是 v0.1.50 修过的刷屏问题）。
-            int newLastTrigger = targets.contains(villagerUuid) ? sched.modDay() : sched.lastTriggerDay();
+            // 【v0.2.168 修 #398】补上玩家侧同款的 modDay==0 边界（#283 建议里的 `> 0 ? … : -1`）：
+            // modDay=0（/time set 0 或新世界第一天）时写 0 会让 lastTriggerDay == modDay，
+            // isHordeDay 恒真且去重守卫失效 → 当天黄昏村民尸潮无法再触发。
+            int newLastTrigger = targets.contains(villagerUuid)
+                    ? (sched.modDay() > 0 ? sched.modDay() : -1)
+                    : sched.lastTriggerDay();
             boolean needReset = sched.waveActive() || newLastTrigger != sched.lastTriggerDay();
             if (!needReset) continue;
 
@@ -1661,8 +1702,19 @@ public class HordeSpawner {
         while (it.hasNext()) {
             UUID zombieUuid = it.next();
             var entity = level.getEntity(zombieUuid);
-            if (entity == null || !entity.isAlive()) {
-                // 僵尸已死亡或已从世界移除，清理UUID
+            if (entity == null) {
+                // 【v0.2.168 修 #349】区块未加载 ≠ 已移除：索引里还有该 UUID 就说明它仍存活
+                // （僵尸只有区块加载时才会被杀死）。旧实现直接 it.remove() 会让它脱离
+                // 四散/清理跟踪，并让 globalCap 漏算名额（与 #322 的「未加载=存活」语义冲突）。
+                if (com.enik.zombietide.config.HordeZombieIndexData.get(level).get(zombieUuid) != null) {
+                    count++;
+                } else {
+                    it.remove();   // 索引里也没有：确实已死亡 / 已清除
+                }
+                continue;
+            }
+            if (!entity.isAlive()) {
+                // 僵尸已死亡，清理UUID
                 it.remove();
                 continue;
             }
@@ -1942,6 +1994,12 @@ public class HordeSpawner {
         // 登录流程是「先 sync 再 reconcile」，此前对账改完不重发 →
         // 客户端拿到残留 waveActive=true → DAY X 一直红，直到 /zombietide debug clear 才恢复。
         Set<UUID> reconciledPlayers = new HashSet<>();
+
+        // 【v0.2.168 修 #355】stillActive 必须并入「本进程内确实还有活跃波次」的目标：
+        // 第 1 步只收主世界在线玩家，换维度/离线的玩家不在其中，会被第 3/4 步当成失效目标
+        // ——剩余批次作废、已刷出的僵尸当孤儿 discard，且血债不结算（玩家可借此「免费消波」）。
+        stillActive.addAll(activeHordes.keySet());
+        stillActive.addAll(scatterZombieTarget.values());
 
         // 1) 玩家：跨天残留则结束
         for (ServerPlayer player : level.getPlayers(p -> true)) {

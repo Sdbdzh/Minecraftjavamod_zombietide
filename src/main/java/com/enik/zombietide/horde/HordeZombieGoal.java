@@ -102,6 +102,13 @@ public class HordeZombieGoal extends Goal {
             return;
         }
         LivingEntity target = findTarget();
+        // 【v0.2.168 修 #387】start() 也必须过滤创造/旁观：#338 移除 canUse 早退后，
+        // 这里成了唯一的漏口——findTarget 只判 isAlive，会把无敌玩家直接写成攻击目标，
+        // 与设计文档 §5.5.4「创造/旁观玩家永不作为目标」冲突。
+        if (target instanceof ServerPlayer player
+                && (player.isCreative() || player.isSpectator())) {
+            target = null;
+        }
         if (target != null) {
             mob.setTarget(target);
         }

@@ -92,7 +92,10 @@ public final class HordeOmenScheduler {
             // 只在「曾经处于黄昏预兆态」时处理退出，避免波次期每 tick 误停刚起播的波次 drone。
             // 白天基础强度为 0，不播 drone；只有进入黄昏预兆窗口才铺垫。
             boolean wasInDuskOmen = last != null && last > Math.round(DAYTIME_BASE_STRENGTH * STRENGTH_STEPS);
-            if (hordeDayToday && inDuskWindow) {
+            // 【v0.2.168 修 #341】预兆铺垫用的是同一个 horde_drone，必须受「尸潮背景音乐」开关控制：
+            // 另两条 drone 入口（HordeThreatDetector / HordeBgmScheduler）都判了 hordeBgmSound，
+            // 只有这里漏了——关掉背景音乐后预兆期仍会响，且玩家没有开关能单独静音它。
+            if (hordeDayToday && inDuskWindow && config.hordeBgmSound()) {
                 Integer played = DRONE_PLAYED_STEP.get(id);
                 if (played == null) {
                     // 【v0.2.162 修 #305】预兆铺垫同样是 drone，必须绑定玩家跟随移动
