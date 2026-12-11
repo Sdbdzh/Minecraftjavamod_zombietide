@@ -378,5 +378,14 @@
   "zombietide.hudlayout.save": "保存",
   "zombietide.settings.hud.item18.name": "僵尸脸大小",
   "zombietide.settings.hud.item18.desc": "顶部僵尸脸的显示边长（像素）",
-  "zombietide.settings.hud.item18.tip": "只在该玩家的尸潮波次期间显示；脸下方会显示「剩余僵尸：N」。位置可在「调整 HUD 位置」里拖动。"
+  "zombietide.settings.hud.item18.tip": "只在该玩家的尸潮波次期间显示；脸下方会显示「剩余僵尸：N」。位置可在「调整 HUD 位置」里拖动。",
+  "zombietide.settings.hud.item19.name": "自动居中",
+  "zombietide.settings.hud.item19.desc": "僵尸脸水平居中，并随窗口宽度自动调整",
+  "zombietide.settings.hud.item19.tip": "关闭后可用下面的 X/Y 调整，也可在「调整 HUD 位置」里拖动。",
+  "zombietide.settings.hud.item20.name": "僵尸脸 X 坐标",
+  "zombietide.settings.hud.item20.desc": "僵尸脸左上角水平位置（像素）",
+  "zombietide.settings.hud.item20.tip": "仅在「自动居中」关闭时可用。",
+  "zombietide.settings.hud.item21.name": "僵尸脸 Y 坐标",
+  "zombietide.settings.hud.item21.desc": "僵尸脸左上角垂直位置（像素）",
+  "zombietide.settings.hud.item21.tip": "仅在「自动居中」关闭时可用。"
 }

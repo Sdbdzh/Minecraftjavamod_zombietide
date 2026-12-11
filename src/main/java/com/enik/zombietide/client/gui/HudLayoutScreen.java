@@ -95,7 +95,9 @@ public class HudLayoutScreen extends Screen {
         // 可拖动区域描边（淡青），尺寸按示例内容实测
         drawDragBox(g, this.hudX, this.hudY, mainW(), mainH(), 0x6600FFFF);
         drawDragBox(g, this.villagerX, this.villagerY, villagerW(), villagerH(), 0x6600FFFF);
-        drawDragBox(g, this.faceX, this.faceY, faceSize(), faceBoxH(), 0x6600FFFF);
+        if (faceManual()) {
+            drawDragBox(g, this.faceX, this.faceY, faceSize(), faceBoxH(), 0x6600FFFF);
+        }
 
         this.cancelBtn.render(g, mouseX, mouseY, partialTick);
         this.saveBtn.render(g, mouseX, mouseY, partialTick);
@@ -165,6 +167,16 @@ public class HudLayoutScreen extends Screen {
         return rowOffset * (SAMPLE_VILLAGER_ROWS + 1);
     }
 
+    /**
+     * 【v0.2.189】僵尸脸是否**手动定位**。
+     * <p>配置值为 -1 表示自动水平居中——那种状态下它不需要也**不应该**出现在拖拽界面，
+     * 否则拖一下就把「自动居中」变成了固定坐标（屏幕宽度变化后不再居中）。
+     * <p>想改位置请先在设置页关掉「自动居中」。
+     */
+    private boolean faceManual() {
+        return this.baseline.zombieFaceX() >= 0;
+    }
+
     /** 僵尸脸边长 */
     private int faceSize() {
         return Math.max(8, this.baseline.zombieFaceSize());
@@ -204,8 +216,8 @@ public class HudLayoutScreen extends Screen {
             this.grabDy = (int) mouseY - this.villagerY;
             return true;
         }
-        // 命中僵尸脸
-        if (inside(mouseX, mouseY, this.faceX - 3, this.faceY - 3,
+        // 命中僵尸脸（自动居中时不可拖）
+        if (faceManual() && inside(mouseX, mouseY, this.faceX - 3, this.faceY - 3,
                 faceSize() + 6, faceBoxH() + 6)) {
             this.dragging = 3;
             this.grabDx = (int) mouseX - this.faceX;

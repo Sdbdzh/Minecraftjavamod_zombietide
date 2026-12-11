@@ -378,5 +378,14 @@
   "zombietide.hudlayout.save": "Save",
   "zombietide.settings.hud.item18.name": "Zombie face size",
   "zombietide.settings.hud.item18.desc": "Display size of the zombie face at the top (pixels)",
-  "zombietide.settings.hud.item18.tip": "Only shown during your own horde wave; \"Zombies left: N\" appears below it. Drag it in Adjust HUD position."
+  "zombietide.settings.hud.item18.tip": "Only shown during your own horde wave; \"Zombies left: N\" appears below it. Drag it in Adjust HUD position.",
+  "zombietide.settings.hud.item19.name": "Auto center",
+  "zombietide.settings.hud.item19.desc": "Keep the zombie face horizontally centered, following window width",
+  "zombietide.settings.hud.item19.tip": "Turn off to use the X/Y below, or drag it in Adjust HUD position.",
+  "zombietide.settings.hud.item20.name": "Zombie face X",
+  "zombietide.settings.hud.item20.desc": "Horizontal position of the zombie face (pixels)",
+  "zombietide.settings.hud.item20.tip": "Available only when Auto center is off.",
+  "zombietide.settings.hud.item21.name": "Zombie face Y",
+  "zombietide.settings.hud.item21.desc": "Vertical position of the zombie face (pixels)",
+  "zombietide.settings.hud.item21.tip": "Available only when Auto center is off."
 }

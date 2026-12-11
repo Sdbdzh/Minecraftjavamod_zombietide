@@ -460,6 +460,35 @@ public final class SettingsRegistry {
     private static final java.util.function.Predicate<SettingsHost> HUD_LIST_ON =
             all(HUD_ON, when(ZombietideConfig::villagerListEnabled));
 
+    // ---------- 【v0.2.189】僵尸脸相关项的联动可见性 ----------
+
+    /** 僵尸脸总开关（复用「僵尸脸与剩余数量」项）开启时才显示其下的所有参数 */
+    private static final java.util.function.Predicate<SettingsHost> ZOMBIE_FACE_ON =
+            all(HUD_ON, h -> h.showAliveCount());
+
+    /** 手动定位（{@code zombieFaceX >= 0}）时才显示 X/Y 坐标；自动居中时坐标无意义 */
+    private static final java.util.function.Predicate<SettingsHost> ZOMBIE_FACE_MANUAL =
+            all(ZOMBIE_FACE_ON, whenHud(h -> h.zombieFaceX() >= 0));
+
+    /** 自动居中：写入 -1；取消时落到当前屏幕的水平居中坐标，避免跳到 0 */
+    private static OptionEntry zombieAutoCenterEntry() {
+        return new OptionEntry("zombietide.settings.hud.item19.name", null, ControlType.TOGGLE, 0, 0,
+                1, SaveTarget.CLIENT_HUD,
+                h -> h.hud().zombieFaceX() < 0 ? 1 : 0,
+                (h, v) -> {
+                    if (v != 0) {
+                        h.setHud(h.hud().withZombieFaceX(-1));
+                    } else {
+                        var mc = net.minecraft.client.Minecraft.getInstance();
+                        int w = mc == null ? 320 : mc.getWindow().getGuiScaledWidth();
+                        int size = Math.max(8, h.hud().zombieFaceSize());
+                        h.setHud(h.hud().withZombieFaceX(Math.max(0, (w - size) / 2)));
+                    }
+                },
+                null, null,
+                h -> h.baselineHud().zombieFaceX() < 0 ? 1 : 0);
+    }
+
     private static final List<SettingRow> HUD_ROWS = List.of(
             note("zombietide.settings.common.text18"),
             // 【v0.2.176】进入 HUD 拖拽编辑界面（点一下关设置页、进专门的拖动界面）
@@ -472,8 +501,15 @@ public final class SettingsRegistry {
             opt(showDebtEntry(), HUD_ON),
             opt(showAliveCountEntry(), HUD_ON),
             // 【v0.2.182】僵尸脸大小（20~80 像素）
+            // 【v0.2.189】联动：仅「僵尸脸与剩余数量」开启时显示
             opt(hInt("zombietide.settings.hud.item18.name", 20, 80,
-                    HudConfig::zombieFaceSize, HudConfig::withZombieFaceSize), HUD_ON),
+                    HudConfig::zombieFaceSize, HudConfig::withZombieFaceSize), ZOMBIE_FACE_ON),
+            // 【v0.2.189】自动居中（-1）；关闭后才出现可编辑的 X/Y
+            opt(zombieAutoCenterEntry(), ZOMBIE_FACE_ON),
+            opt(hInt("zombietide.settings.hud.item20.name", 0, 3840,
+                    HudConfig::zombieFaceX, HudConfig::withZombieFaceX), ZOMBIE_FACE_MANUAL),
+            opt(hInt("zombietide.settings.hud.item21.name", 0, 2160,
+                    HudConfig::zombieFaceY, HudConfig::withZombieFaceY), ZOMBIE_FACE_MANUAL),
             // 【v0.2.157】村民粗体属纯 UI 偏好：列表开启后普通玩家可自行调整
             opt(hBool("zombietide.settings.hud.item4.name", HudConfig::villagerHordeBold, HudConfig::withVillagerHordeBold),
                     HUD_LIST_ON),
