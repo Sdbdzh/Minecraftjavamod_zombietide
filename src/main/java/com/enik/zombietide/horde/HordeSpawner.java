@@ -653,7 +653,10 @@ public class HordeSpawner {
         }
         for (UUID targetId : allHordeTargets) {
             if (debtData.isKnown(targetId)) continue;
-            if (!(findTarget(level, targetId) instanceof net.minecraft.world.entity.npc.Villager villager)) continue;
+            // 【v0.2.170 修 #405】改用 findTargetFast：v0.2.169 建了 dawnVillagerMap 却没在这里用，
+            // 村民目标仍会走 findTarget 的全实体表兜底，#403 的优化在 onDawn 里等于没生效。
+            if (!(findTargetFast(level, targetId, dawnVillagerMap)
+                    instanceof net.minecraft.world.entity.npc.Villager villager)) continue;
             int count = survivorCount.getOrDefault(targetId, 0);
             var vData = com.enik.zombietide.attachments.ModAttachments.getVillagerHordeData(villager);
             villager.setData(com.enik.zombietide.attachments.ModAttachments.VILLAGER_HORDE.get(),
@@ -1956,6 +1959,25 @@ public class HordeSpawner {
             if (e.getUUID().equals(id)) return e;
         }
         return null;
+    }
+
+    /**
+     * 【v0.2.170 修 #404】收集「血债条目绝不能被 {@code pruneStaleEntries} 清理」的目标：
+     * 在线玩家（离线结算依赖 {@code isKnown}）、进行中的波次、四散中的僵尸、以及索引里仍登记的僵尸目标。
+     */
+    public static java.util.Set<UUID> collectActiveDebtTargets(ServerLevel level) {
+        java.util.Set<UUID> out = new java.util.HashSet<>();
+        out.addAll(activeHordes.keySet());
+        out.addAll(scatterZombieTarget.values());
+        for (var e : com.enik.zombietide.config.HordeZombieIndexData.get(level).snapshot().values()) {
+            out.add(e.targetId());
+        }
+        if (level.getServer() != null) {
+            for (ServerPlayer p : level.getServer().getPlayerList().getPlayers()) {
+                out.add(p.getUUID());
+            }
+        }
+        return out;
     }
 
     /**

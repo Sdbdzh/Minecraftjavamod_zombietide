@@ -207,7 +207,8 @@ public class HordeZombieGoal extends Goal {
         }
 
         // 4) 一个都没有 → v0.1.66 主动兜底：就近攻击玩家/村民/铁傀儡，避免站着发呆。
-        //    与 refreshTimer 合流（每 20 tick 一次）；L166-170 的「正在反击」已 return，不会被覆盖。
+        //    与 refreshTimer 合流（每 20 tick 一次）；tick() 第 1 步的「正在反击」分支已 return，
+        //    不会被覆盖（【v0.2.170 修 #406】原注释引用的 L166-170 行号已失效，改为按分支名引用）。
         LivingEntity fallback = findNearestAttackableFallback();
         if (fallback != null) {
             mob.setTarget(fallback);

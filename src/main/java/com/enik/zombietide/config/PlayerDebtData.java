@@ -206,18 +206,30 @@ public class PlayerDebtData extends SavedData {
     }
 
     /**
-     * 【v0.2.169 修 #384】清理陈旧条目：血债为 0 且 {@code lastSettledDay} 早于
-     * {@code currentDay - keepDays} 的玩家。
+     * 【v0.2.169 修 #384】【v0.2.170 修 #404】清理陈旧条目：血债为 0、{@code lastSettledDay}
+     * 早于 {@code currentDay - keepDays}、**且不在保护集合里**的玩家。
      * <p>原先没有任何清理机制——{@code register()} 在每次玩家进入世界时都会调用，
      * 每一个进过服的玩家 UUID 都会在 SavedData 里永久留一条 Entry。
-     * <p><b>血债不为 0 的条目绝不删除</b>（玩家回来还要还）；被删的条目在玩家再次进入世界时
-     * 由 {@code register()} 重新注册，不影响 {@code isKnown} 判定。
+     *
+     * <p><b>⚠️ 为什么必须有 {@code activeTargets}（v0.2.170 修 #404）</b>：
+     * {@code lastSettledDay} 实际上**不可靠**——{@code register()} 写的是 {@code Entry.empty()}
+     * （{@code Long.MIN_VALUE}），{@code setDebt()} 不刷新它，唯一会写真实日期的
+     * {@code markSettled()} 全仓库无调用点。于是「血债为 0」的条目条件恒成立，
+     * 清理器每 40 tick 会把**刚注册**的玩家条目删掉 → {@code isKnown} 返回 false →
+     * {@code settleDebtForTarget} / 23460 结算 / 跳变强清全部跳过，**血债结算整体失效**。
+     * <p>因此调用方必须传入「绝不能清理」的目标集合（在线玩家 / 待结算 / 活跃波次 / 场上还有僵尸）。
+     *
+     * @param activeTargets 保护集合：这些 UUID 的条目一律跳过（可为 null）
      */
-    public int pruneStaleEntries(long currentDay, int keepDays) {
+    public int pruneStaleEntries(long currentDay, int keepDays, java.util.Set<UUID> activeTargets) {
         int removed = 0;
         var it = entries.entrySet().iterator();
         while (it.hasNext()) {
-            var e = it.next().getValue();
+            var entry = it.next();
+            UUID uuid = entry.getKey();
+            var e = entry.getValue();
+            if (pending.contains(uuid)) continue;                                  // 待结算
+            if (activeTargets != null && activeTargets.contains(uuid)) continue;   // 活跃 / 在线
             if (e.debt() == 0 && e.lastSettledDay() < currentDay - keepDays) {
                 it.remove();
                 removed++;

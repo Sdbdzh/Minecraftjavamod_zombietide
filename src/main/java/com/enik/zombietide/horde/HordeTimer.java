@@ -200,10 +200,13 @@ public class HordeTimer {
         if (reconcileTick >= 40) {
             reconcileTick = 0;
             HordeSpawner.reconcileStaleWaves(overworld, config);
-            // 【v0.2.169 修 #384】顺带清理血债表里的陈旧条目（长期不在线且血债为 0）：
+            // 【v0.2.169 修 #384】【v0.2.170 修 #404】顺带清理血债表里的陈旧条目：
             // 否则每个进过服的玩家都会永久留一条 Entry，SavedData 无限增长。
+            // 必须传保护集合——lastSettledDay 恒为 Long.MIN_VALUE（markSettled 无调用点），
+            // 不传的话会把刚注册/待结算/仍有僵尸的玩家条目删掉，血债结算整体失效。
             int pruned = com.enik.zombietide.config.PlayerDebtData.get(overworld)
-                    .pruneStaleEntries(currentGameDay, 30);
+                    .pruneStaleEntries(currentGameDay, 30,
+                            HordeSpawner.collectActiveDebtTargets(overworld));
             if (pruned > 0) {
                 ModLog.info("血债表清理：移除 {} 条长期未活跃且血债为 0 的玩家条目", pruned);
             }
