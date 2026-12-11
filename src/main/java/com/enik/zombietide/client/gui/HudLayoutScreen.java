@@ -1,5 +1,6 @@
 package com.enik.zombietide.client.gui;
 
+import com.enik.zombietide.client.ZombietideHud;
 import com.enik.zombietide.client.gui.settings.control.FlatButton;
 import com.enik.zombietide.config.ClientHudConfig;
 import com.enik.zombietide.config.ZombietideConfig;
@@ -10,8 +11,10 @@ import net.minecraft.network.chat.Component;
 
 /**
  * 【v0.2.176】HUD 拖拽编辑界面。
- * <p>由设置页「HUD → 调整位置」进入：绘制**固定示例**（不是真实数据——真实村民列表通常是空的，
- * 空列表既看不到边界也无法拖动）；示例沿用当前配置的**坐标 / 缩放 / 粗体**，位置即最终位置。
+ * <p>由设置页「HUD → 调整位置」进入：HUD 本身切到**示例数据模式**
+ * （{@link ZombietideHud#enterLayoutPreview}）——**渲染代码与正式游玩完全同一套**，
+ * 只是数据换成固定示例，因此字体 / 颜色 / 格式 / 行距绝对一致。
+ * <p>本屏幕只负责：遮罩、提示、可拖框、居中按钮；**不自己画 HUD**（否则会与真实 HUD 重叠）。
  * <p>鼠标可直接拖动两个部件：
  * <ul>
  *   <li>① DAY X 主 HUD（{@code hudX/hudY}）</li>
@@ -65,6 +68,10 @@ public class HudLayoutScreen extends Screen {
                 Component.literal(tr("zombietide.hudlayout.cancel")), false, this::onCancel);
         this.saveBtn = new FlatButton(bx + bw + gap, by, bw, 20,
                 Component.literal(tr("zombietide.hudlayout.save")), true, this::onSave);
+        // 【v0.2.178】让 HUD 本身用示例数据渲染（渲染代码同一套）
+        if (this.minecraft != null && this.minecraft.player != null) {
+            ZombietideHud.enterLayoutPreview(this.minecraft.player.getUUID());
+        }
     }
 
     @Override
@@ -75,10 +82,10 @@ public class HudLayoutScreen extends Screen {
         // 顶部提示
         g.drawString(this.font, tr("zombietide.hudlayout.hint"), 8, 8, 0xFFFF55, true);
 
-        // 【v0.2.177】画**示例**（不是真实 HUD）：真实村民列表通常是空的，看不到也没法拖
-        drawSampleHud(g);
+        // 【v0.2.178】HUD 由 ZombietideHud（RenderGuiEvent.Post）用示例数据渲染，
+        // 本屏幕**不自己画**，只画框——这样示例与真实 HUD 是同一套代码，绝不重叠、决不串版。
 
-        // 可拖动区域描边（淡青），尺寸与示例内容一致，不再按 maxEntries 撑大
+        // 可拖动区域描边（淡青），尺寸按示例内容实测
         drawDragBox(g, this.hudX, this.hudY, mainW(), mainH(), 0x6600FFFF);
         drawDragBox(g, this.villagerX, this.villagerY, villagerW(), villagerH(), 0x6600FFFF);
 
@@ -97,9 +104,11 @@ public class HudLayoutScreen extends Screen {
     // ---------- 示例内容（固定文本，长度可控，框就按它算） ----------
 
     private static final String SAMPLE_DAY = "DAY 12";
-    private static final String SAMPLE_SUB = "血债 12 · 僵尸 8";
+    /** 与 ZombietideHud 次行一致：血债 + 僵尸 + 波次标记 */
+    private static final String SAMPLE_SUB = "尸潮进行中 · 血债 12 · 僵尸 8";
+    /** 与 ZombietideHud 村民行一致：职业 + DAY + 距离 */
     private static final String[] SAMPLE_VILLAGERS = {
-            "村民 A · 120m", "村民 B · 85m", "村民 C · 60m"
+            "农民 DAY 12 12m", "铁匠 DAY 12 25m", "图书管理员 DAY 12 40m"
     };
     /** 村民示例固定 3 行：只用来标定位置，不按 maxEntries 撑高（那会把可移动范围挤没） */
     private static final int SAMPLE_VILLAGER_ROWS = 3;
@@ -127,39 +136,6 @@ public class HudLayoutScreen extends Screen {
     private int villagerH() {
         int rowOffset = this.font.lineHeight + 2;
         return (int) ((SAMPLE_VILLAGER_ROWS * rowOffset + 2) * this.baseline.villagerHordeScale());
-    }
-
-    /**
-     * 【v0.2.177】绘制固定示例 HUD。
-     * <p>坐标 / 缩放 / 粗体都取自当前配置，所以玩家看到的就是最终位置与大小；
-     * 内容用固定文本，避免「村民列表恰好为空 → 完全看不到东西」的尴尬。
-     */
-    private void drawSampleHud(GuiGraphics g) {
-        var hud = ClientHudConfig.get();
-
-        // ---- 主 HUD：标题 + 次行 ----
-        float ds = hud.hudScale();
-        g.pose().pushPose();
-        g.pose().scale(ds, ds, 1.0F);
-        int dx = (int) (this.hudX / ds);
-        int dy = (int) (this.hudY / ds);
-        String dayText = "§r" + (hud.hudBold() ? "§l" : "") + SAMPLE_DAY;
-        g.drawString(this.font, dayText, dx, dy, 0xFFFF5555, false);
-        g.drawString(this.font, SAMPLE_SUB, dx, dy + 10, 0xFFDDDDDD, false);
-        g.pose().popPose();
-
-        // ---- 村民列表：3 行示例 ----
-        float vs = hud.villagerHordeScale();
-        g.pose().pushPose();
-        g.pose().scale(vs, vs, 1.0F);
-        int vx = (int) (this.villagerX / vs);
-        int vy = (int) (this.villagerY / vs);
-        int rowOffset = this.font.lineHeight + 2;
-        for (int i = 0; i < SAMPLE_VILLAGERS.length; i++) {
-            String line = "§a" + (hud.villagerHordeBold() ? "§l" : "") + SAMPLE_VILLAGERS[i];
-            g.drawString(this.font, line, vx, vy + i * rowOffset, 0xFFAAAAAA, false);
-        }
-        g.pose().popPose();
     }
 
     @Override
@@ -244,12 +220,14 @@ public class HudLayoutScreen extends Screen {
     /** 保存：把内存里的坐标落盘，回到设置页 */
     private void onSave() {
         ClientHudConfig.flush();
+        ZombietideHud.exitLayoutPreview();
         this.minecraft.setScreen(this.parent);
     }
 
     /** 取消：恢复打开时的配置并落盘（set 会一并写盘，覆盖掉拖动期间的临时值） */
     private void onCancel() {
         ClientHudConfig.set(this.baseline);
+        ZombietideHud.exitLayoutPreview();
         this.minecraft.setScreen(this.parent);
     }
 
@@ -257,6 +235,13 @@ public class HudLayoutScreen extends Screen {
     public void onClose() {
         // Esc 等同「取消」，避免误保存
         onCancel();
+    }
+
+    /** 【v0.2.178】兜底：无论从哪条路径离开本屏幕，都要退出示例模式（否则假数据会残留） */
+    @Override
+    public void removed() {
+        ZombietideHud.exitLayoutPreview();
+        super.removed();
     }
 
     /**

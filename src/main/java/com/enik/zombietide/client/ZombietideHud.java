@@ -33,6 +33,59 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class ZombietideHud {
 
+    /**
+     * 【v0.2.178】HUD 位置编辑的「示例数据」模式。
+     * <p>编辑界面不能自己另画一套示例——那会与真实 HUD（由 {@code RenderGuiEvent.Post} 每帧渲染）
+     * **重叠**，且字体/颜色/格式容易对不上。正确做法是让本类用**示例数据**走**同一套渲染代码**：
+     * 进入编辑时把假数据塞进同步表，退出时清掉（服务端随后会重新下发真实值）。
+     * <p>仅影响当前客户端，不涉及协议。
+     */
+    private static boolean layoutPreview = false;
+
+    /** 【v0.2.178】进入示例模式：把示例数据写进同步表（仅当前玩家 + 三个假村民） */
+    public static void enterLayoutPreview(UUID playerUuid) {
+        layoutPreview = true;
+        // 主 HUD：尸潮日 + 波次中 + 血债/僵尸数
+        syncedModDays.put(playerUuid, 12);
+        syncedWaveActive.put(playerUuid, true);
+        syncedHordeDayToday.put(playerUuid, true);
+        syncedHordeDay.put(playerUuid, true);
+        syncedDebt.put(playerUuid, 12);
+        syncedOwnAliveZombies.put(playerUuid, 8);
+        syncedHordeProgress.put(playerUuid, 1.0F);
+
+        // 村民列表：三个假村民，位置设在玩家附近（保证落在显示距离内）
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        double px = mc.player != null ? mc.player.getX() : 0.0;
+        double py = mc.player != null ? mc.player.getY() : 0.0;
+        double pz = mc.player != null ? mc.player.getZ() : 0.0;
+        String[] names = {"农民", "铁匠", "图书管理员"};
+        int[] dists = {12, 25, 40};
+        for (int i = 0; i < 3; i++) {
+            UUID vid = UUID.nameUUIDFromBytes(("zombietide_preview_villager_" + i).getBytes());
+            villagerModDays.put(vid, 12);
+            villagerProfessions.put(vid, names[i]);
+            villagerPos.put(vid, new double[]{px + dists[i], py, pz});
+            villagerWaveActive.put(vid, true);
+            villagerHordeProgress.put(vid, 1.0F);
+            villagerHordeDayToday.put(vid, true);
+        }
+    }
+
+    /** 【v0.2.178】退出示例模式：清掉假数据，让服务端下发覆盖回真实值 */
+    public static void exitLayoutPreview() {
+        layoutPreview = false;
+        for (int i = 0; i < 3; i++) {
+            UUID vid = UUID.nameUUIDFromBytes(("zombietide_preview_villager_" + i).getBytes());
+            villagerModDays.remove(vid);
+            villagerProfessions.remove(vid);
+            villagerPos.remove(vid);
+            villagerWaveActive.remove(vid);
+            villagerHordeProgress.remove(vid);
+            villagerHordeDayToday.remove(vid);
+        }
+    }
+
     /** 客户端缓存的服务端配置（由 ConfigToClientPayload handler 调 {@link #onConfigReceived} 注入） */
     private static ZombietideConfig clientConfig = null;
 
@@ -353,7 +406,8 @@ public class ZombietideHud {
 
         // 只有开启“显示附近村民尸潮信息”时才渲染村民行
         // 【v0.2.144】村民列表改为世界级开关（全员统一，需 OP），读服务端下发的 config
-        if (config.villagerListEnabled()) {
+        // 【v0.2.178】示例模式下强制渲染村民列表：否则「列表未开启」时看不到它，也就没法调位置
+        if (config.villagerListEnabled() || layoutPreview) {
             // 收集附近村民的模组天数（服务端已同步，客户端按距离过滤，再按距离排序显示）
             double playerX = minecraft.player.getX();
             double playerY = minecraft.player.getY();
