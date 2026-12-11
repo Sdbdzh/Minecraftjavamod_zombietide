@@ -172,6 +172,12 @@ public final class ZombietideAtmosphere {
      * <p>下降用 2 秒慢速衰减（40 tick），任何来源的下降（预兆归零 / 威胁解除 / 日出）都不硬切。
      */
     private static void updateFogDrive(Minecraft mc) {
+        // 【v0.2.179】HUD 位置编辑时把氛围驱动归零：雾色、视距、血月、暗角全部读 fogDrive，
+        // 在这里清零即可一次性关掉所有氛围效果，不会因为编辑界面里的示例数据「屏幕变红」。
+        if (ZombietideHud.isLayoutPreview()) {
+            fogDrive = 0.0F;
+            return;
+        }
         float target = 0.0F;
 
         // ① 预兆层：服务端 0.30~1.0 → 归一到 0~1 → 映射到事件层基线量纲
@@ -318,7 +324,9 @@ public final class ZombietideAtmosphere {
         // 这是"火光抖一下"的视觉替代（不改 gamma/shader）。
         // 【v0.2.117】常驻红色边框：强度随威胁强度（= 周围尸潮僵尸数量）实时变化。
         // 波次中一直有，黎明僵尸散去后 threatStrength 归零 → 边框自然消失。
-        if (ClientAtmosphereConfig.borderEnabled() && threatStrength > 0.0F && !mc.options.hideGui) {
+        // 【v0.2.179】HUD 位置编辑时不画红边：红边读真实威胁值，附近有僵尸会亮，干扰调位置
+        if (ClientAtmosphereConfig.borderEnabled() && threatStrength > 0.0F && !mc.options.hideGui
+                && !ZombietideHud.isLayoutPreview()) {
             int edgeW = Math.max(8, (int) (w * 0.18F));
             int edgeH = Math.max(8, (int) (h * 0.18F));
             int borderAlpha = ((int) (threatStrength * 130.0F) & 0xFF) << 24;  // 0~130（约 51%）

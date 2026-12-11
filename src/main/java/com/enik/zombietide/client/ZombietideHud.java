@@ -42,16 +42,17 @@ public class ZombietideHud {
      */
     private static boolean layoutPreview = false;
 
-    /** 【v0.2.178】进入示例模式：把示例数据写进同步表（仅当前玩家 + 三个假村民） */
+    /** 【v0.2.178】【v0.2.179 修正】进入示例模式：只写 HUD **显示**需要的字段。
+     *  <p><b>绝不能塞 {@code syncedWaveActive}</b>：它同时是氛围系统（{@code ZombietideAtmosphere}
+     *  的事件层）与镜头下沉的触发源——一塞就会「屏幕变红 + 视角下沉」。
+     *  <p>HUD 的红色来自 {@code syncedHordeDayToday}，与 waveActive 无关；
+     *  次行只显示「血债 12」（{@code waveActive=false} 时不显示僵尸数与「尸潮进行中」）。
+     */
     public static void enterLayoutPreview(UUID playerUuid) {
         layoutPreview = true;
-        // 主 HUD：尸潮日 + 波次中 + 血债/僵尸数
         syncedModDays.put(playerUuid, 12);
-        syncedWaveActive.put(playerUuid, true);
-        syncedHordeDayToday.put(playerUuid, true);
-        syncedHordeDay.put(playerUuid, true);
-        syncedDebt.put(playerUuid, 12);
-        syncedOwnAliveZombies.put(playerUuid, 8);
+        syncedHordeDayToday.put(playerUuid, true);   // 让 DAY 12 显示为尸潮日红
+        syncedDebt.put(playerUuid, 12);              // 次行：血债 12
         syncedHordeProgress.put(playerUuid, 1.0F);
 
         // 村民列表：三个假村民，位置设在玩家附近（保证落在显示距离内）
@@ -72,9 +73,11 @@ public class ZombietideHud {
         }
     }
 
-    /** 【v0.2.178】退出示例模式：清掉假数据，让服务端下发覆盖回真实值 */
+    /** 【v0.2.178】退出示例模式：清掉假村民，让服务端下发覆盖回主 HUD 真实值 */
     public static void exitLayoutPreview() {
         layoutPreview = false;
+        // 主 HUD 的假值（modDay / hordeDayToday / debt / progress）不清：
+        // 服务端每秒同步一次，下一次下发就会覆盖回真实值；清了反而会短暂显示「DAY --」。
         for (int i = 0; i < 3; i++) {
             UUID vid = UUID.nameUUIDFromBytes(("zombietide_preview_villager_" + i).getBytes());
             villagerModDays.remove(vid);
@@ -84,6 +87,11 @@ public class ZombietideHud {
             villagerHordeProgress.remove(vid);
             villagerHordeDayToday.remove(vid);
         }
+    }
+
+    /** 【v0.2.179】当前是否处于 HUD 位置编辑的示例模式（氛围系统据此暂停） */
+    public static boolean isLayoutPreview() {
+        return layoutPreview;
     }
 
     /** 客户端缓存的服务端配置（由 ConfigToClientPayload handler 调 {@link #onConfigReceived} 注入） */

@@ -104,8 +104,8 @@ public class HudLayoutScreen extends Screen {
     // ---------- 示例内容（固定文本，长度可控，框就按它算） ----------
 
     private static final String SAMPLE_DAY = "DAY 12";
-    /** 与 ZombietideHud 次行一致：血债 + 僵尸 + 波次标记 */
-    private static final String SAMPLE_SUB = "尸潮进行中 · 血债 12 · 僵尸 8";
+    /** 次行：示例模式下 {@code waveActive=false}，所以只显示「血债 12」（与真实渲染一致） */
+    private static final String SAMPLE_SUB = "血债 12";
     /** 与 ZombietideHud 村民行一致：职业 + DAY + 距离 */
     private static final String[] SAMPLE_VILLAGERS = {
             "农民 DAY 12 12m", "铁匠 DAY 12 25m", "图书管理员 DAY 12 40m"
@@ -113,15 +113,15 @@ public class HudLayoutScreen extends Screen {
     /** 村民示例固定 3 行：只用来标定位置，不按 maxEntries 撑高（那会把可移动范围挤没） */
     private static final int SAMPLE_VILLAGER_ROWS = 3;
 
-    /** 主 HUD 包围盒：宽度取两行示例的较宽者，高度 = 标题行 + 次行间距 */
+    /** 主 HUD 包围盒：宽度取两行**实际显示文本**的较宽者（DAY 12 / 血债 12，都很短） */
     private int mainW() {
         int w = Math.max(this.font.width(SAMPLE_DAY), this.font.width(SAMPLE_SUB));
         return (int) ((w + 2) * this.baseline.hudScale());
     }
 
     private int mainH() {
-        // 行高 + 次行下移 10（与 ZombietideHud 的 subY = y + 10*scale 一致）
-        return (int) ((this.font.lineHeight + 10 + 2) * this.baseline.hudScale());
+        // 主行 + 次行（次行下移 10，与 ZombietideHud 的 subY = y + 10*scale 一致）
+        return (int) ((this.font.lineHeight + 10 + 1) * this.baseline.hudScale());
     }
 
     /** 村民列表包围盒：宽度取最长示例行，高度固定 3 行 */
@@ -152,15 +152,16 @@ public class HudLayoutScreen extends Screen {
             return true;
         }
 
-        // 命中主 HUD
-        if (inside(mouseX, mouseY, this.hudX, this.hudY, mainW(), mainH())) {
+        // 命中主 HUD：比可视框略宽 6px，方便点中（框本身仍严格贴合内容）
+        if (inside(mouseX, mouseY, this.hudX - 3, this.hudY - 3, mainW() + 6, mainH() + 6)) {
             this.dragging = 1;
             this.grabDx = (int) mouseX - this.hudX;
             this.grabDy = (int) mouseY - this.hudY;
             return true;
         }
-        // 命中村民列表
-        if (inside(mouseX, mouseY, this.villagerX, this.villagerY, villagerW(), villagerH())) {
+        // 命中村民列表：同样略放宽
+        if (inside(mouseX, mouseY, this.villagerX - 3, this.villagerY - 3,
+                villagerW() + 6, villagerH() + 6)) {
             this.dragging = 2;
             this.grabDx = (int) mouseX - this.villagerX;
             this.grabDy = (int) mouseY - this.villagerY;
