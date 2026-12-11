@@ -319,5 +319,12 @@
   "zombietide.settings.log.item3.name": "记录 DEBUG 日志",
   "zombietide.settings.log.item3.desc": "批次级细节（单只僵尸生成、waveActive 重置等）",
   "zombietide.settings.log.item3.tip": "默认关闭。排查具体问题时临时开启，会产生较多日志。",
-  "zombietide.settings.toast.atmo_saved": "§a[尸潮] 氛围设置已保存"
+  "zombietide.settings.toast.atmo_saved": "§a[尸潮] 氛围设置已保存",
+  "zombietide.settings.atmo.item7.name": "氛围强度",
+  "zombietide.settings.atmo.item7.desc": "统一缩放雾色深度与视距压缩量（×10 显示）",
+  "zombietide.settings.atmo.item7.tip": "觉得太压抑就调低，想更沉浸就调高。范围 0.5~1.5，默认 1.0。",
+  "zombietide.settings.atmo.item8.name": "血月",
+  "zombietide.settings.atmo.item8.desc": "尸潮夜天空泛暗红（预兆期渐起，黎明褪去）",
+  "zombietide.settings.atmo.item8.tip": "纯视觉氛围，只染天空与远景，不遮挡地面视野。",
+  "zombietide.hud.wave_active": "尸潮进行中"
 }

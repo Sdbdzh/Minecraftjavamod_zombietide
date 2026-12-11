@@ -35,6 +35,10 @@ public final class ClientAtmosphereConfig {
     private static boolean flashEnabled = true;
     /** 【v0.2.121】波次中常驻的红色边框 */
     private static boolean borderEnabled = true;
+    /** 【v0.2.172 阶段 4】氛围强度倍率（0.5~1.5，默认 1.0）：统一缩放雾色深度与视距压缩量 */
+    private static float intensity = 1.0F;
+    /** 【v0.2.172 阶段 3】血月：尸潮夜天空泛暗红（默认开） */
+    private static boolean bloodMoonEnabled = true;
 
     private static boolean loaded = false;
 
@@ -66,6 +70,38 @@ public final class ClientAtmosphereConfig {
     public static boolean borderEnabled() {
         ensureLoaded();
         return atmosphereEnabled && borderEnabled;
+    }
+
+    /** 【v0.2.172 阶段 4】氛围强度倍率（0.5~1.5）；总开关关闭时不影响（效果本就不生效） */
+    public static float intensity() {
+        ensureLoaded();
+        return intensity;
+    }
+
+    /** 【v0.2.172 阶段 3】血月是否启用（含总开关） */
+    public static boolean bloodMoonEnabled() {
+        ensureLoaded();
+        return atmosphereEnabled && bloodMoonEnabled;
+    }
+
+    /** 见 {@link #rawFogEnabled()}：设置界面保存用的原始值 */
+    public static boolean rawBloodMoonEnabled() {
+        ensureLoaded();
+        return bloodMoonEnabled;
+    }
+
+    /** 【v0.2.172 阶段 4】设置界面改氛围强度（钳到 0.5~1.5 后落盘，其余开关保持不变） */
+    public static synchronized void setIntensity(float value) {
+        ensureLoaded();
+        intensity = Math.max(0.5F, Math.min(1.5F, value));
+        save();
+    }
+
+    /** 【v0.2.172 阶段 3】设置界面改血月开关（其余开关保持不变） */
+    public static synchronized void setBloodMoon(boolean value) {
+        ensureLoaded();
+        bloodMoonEnabled = value;
+        save();
     }
 
     /**
@@ -123,9 +159,11 @@ public final class ClientAtmosphereConfig {
         }
         atmosphereEnabled = bool(p, "atmosphereEnabled", true);
         fogEnabled = bool(p, "fogEnabled", true);
-        cameraShakeEnabled = bool(p, "cameraShakeEnabled", false);
+        cameraShakeEnabled = bool(p, "cameraShakeEnabled", true);
         flashEnabled = bool(p, "flashEnabled", true);
         borderEnabled = bool(p, "borderEnabled", true);
+        bloodMoonEnabled = bool(p, "bloodMoonEnabled", true);
+        intensity = floatOf(p, "intensity", 1.0F);
     }
 
     private static void save() {
@@ -135,6 +173,8 @@ public final class ClientAtmosphereConfig {
         p.setProperty("cameraShakeEnabled", String.valueOf(cameraShakeEnabled));
         p.setProperty("flashEnabled", String.valueOf(flashEnabled));
         p.setProperty("borderEnabled", String.valueOf(borderEnabled));
+        p.setProperty("bloodMoonEnabled", String.valueOf(bloodMoonEnabled));
+        p.setProperty("intensity", String.valueOf(intensity));
         try {
             Files.createDirectories(FILE.getParent());
             try (OutputStream out = Files.newOutputStream(FILE)) {
@@ -148,5 +188,16 @@ public final class ClientAtmosphereConfig {
     private static boolean bool(Properties p, String key, boolean def) {
         String v = p.getProperty(key);
         return v == null ? def : Boolean.parseBoolean(v.trim());
+    }
+
+    /** 【v0.2.172】读浮点配置；非法值回落默认值并钳到 0.5~1.5 */
+    private static float floatOf(Properties p, String key, float def) {
+        String v = p.getProperty(key);
+        if (v == null) return def;
+        try {
+            return Math.max(0.5F, Math.min(1.5F, Float.parseFloat(v.trim())));
+        } catch (NumberFormatException e) {
+            return def;
+        }
     }
 }

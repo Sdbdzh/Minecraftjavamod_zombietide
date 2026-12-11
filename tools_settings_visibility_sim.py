@@ -144,8 +144,9 @@ for name, cw, cfg in [("OP+列表开", True, C(villagerListEnabled=True)),
 A_ON = lambda c: c["atmo"]
 ATMO = [("section", "氛围", False, None), ("opt", "总开关", False, None),
         ("opt", "雾", False, A_ON), ("opt", "镜头", False, A_ON),
-        ("opt", "闪烁", False, A_ON), ("opt", "红边", False, A_ON)]
-print("=== ATMO（全量 5 项）===")
+        ("opt", "闪烁", False, A_ON), ("opt", "红边", False, A_ON),
+        ("opt", "血月", False, A_ON), ("opt", "强度", False, A_ON)]   # 【v0.2.172】+血月 +强度
+print("=== ATMO（全量 7 项）===")
 for name, cfg in [("开", C()), ("关", C(atmo=False))]:
     v = visible(ATMO, True, cfg)
     print(f"  {name:22s} -> {n_opt(v):2d} 项  分区={secs(v)}")

@@ -308,9 +308,17 @@ public class ZombietideHud {
         boolean waveActive = Boolean.TRUE.equals(syncedWaveActive.get(playerUuid));
         boolean showDebt = ClientHudConfig.showDebt() && debt > 0;
         boolean showAlive = ClientHudConfig.showAliveCount() && waveActive && alive > 0;
-        if (showDebt || showAlive) {
+        // 【v0.2.172 阶段 3】波次进行中标记：即使血债为 0、附近没僵尸，也明确告诉玩家「尸潮正在发生」。
+        // 解决「触发后看不出现在是不是尸潮中」——此前只能靠 DAY X 红字猜。
+        boolean showWaveTag = waveActive;
+        if (showDebt || showAlive || showWaveTag) {
             StringBuilder sub = new StringBuilder();
+            if (showWaveTag) {
+                sub.append("§c").append(net.minecraft.network.chat.Component
+                        .translatable("zombietide.hud.wave_active").getString());
+            }
             if (showDebt) {
+                if (sub.length() > 0) sub.append("§7 · ");
                 sub.append("§c血债 ").append(debt);
             }
             if (showAlive) {

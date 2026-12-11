@@ -391,7 +391,11 @@ public final class SettingsRegistry {
             opt(aBool("zombietide.settings.atmo.item2.name", AtmoToggle.FOG), ATMO_ON),
             opt(aBool("zombietide.settings.atmo.item4.name", AtmoToggle.CAMERA_SHAKE), ATMO_ON),
             opt(aBool("zombietide.settings.atmo.item5.name", AtmoToggle.FLASH), ATMO_ON),
-            opt(aBool("zombietide.settings.atmo.item6.name", AtmoToggle.BORDER), ATMO_ON)
+            opt(aBool("zombietide.settings.atmo.item6.name", AtmoToggle.BORDER), ATMO_ON),
+            // 【v0.2.172 阶段 3】血月开关
+            opt(aBool("zombietide.settings.atmo.item8.name", AtmoToggle.BLOOD_MOON), ATMO_ON),
+            // 【v0.2.172 阶段 4】氛围强度（×10 展示）
+            opt(aIntensity("zombietide.settings.atmo.item7.name"), ATMO_ON)
     );
 
     // ==================== 世界级配置辅助 ====================
@@ -467,7 +471,7 @@ public final class SettingsRegistry {
 
     // ==================== 氛围（纯客户端静态配置） ====================
 
-    private enum AtmoToggle { ATMOSPHERE, FOG, CAMERA_SHAKE, FLASH, BORDER }
+    private enum AtmoToggle { ATMOSPHERE, FOG, CAMERA_SHAKE, FLASH, BORDER, BLOOD_MOON }
 
     private static OptionEntry aBool(String nameKey, AtmoToggle which) {
         // 除镜头下沉默认关闭外，其余氛围开关默认开启（与 ClientAtmosphereConfig 初始值一致）
@@ -480,6 +484,17 @@ public final class SettingsRegistry {
                 null, null);
     }
 
+    /**
+     * 【v0.2.172 阶段 4】氛围强度滑块（界面按 ×10 展示：5~15 对应 0.5~1.5）。
+     * <p>与 aBool 一样直接读写 {@code ClientAtmosphereConfig}，不经过 SettingsHost。
+     */
+    private static OptionEntry aIntensity(String nameKey) {
+        return new OptionEntry(nameKey, null, ControlType.INT, 5, 15, 10, SaveTarget.CLIENT_ATMO,
+                h -> Math.round(ClientAtmosphereConfig.intensity() * 10),
+                (h, v) -> ClientAtmosphereConfig.setIntensity(v / 10.0F),
+                null, null);
+    }
+
     private static boolean readAtmo(AtmoToggle which) {
         return switch (which) {
             case ATMOSPHERE -> ClientAtmosphereConfig.atmosphereEnabled();
@@ -487,11 +502,17 @@ public final class SettingsRegistry {
             case CAMERA_SHAKE -> ClientAtmosphereConfig.rawCameraShakeEnabled();
             case FLASH -> ClientAtmosphereConfig.rawFlashEnabled();
             case BORDER -> ClientAtmosphereConfig.rawBorderEnabled();
+            case BLOOD_MOON -> ClientAtmosphereConfig.rawBloodMoonEnabled();
         };
     }
 
-    /** 5 个开关共用一次 {@code set()}，改动某一项时其余项必须传原始值，避免被总开关 AND 清空。 */
+    /** 5 个开关共用一次 {@code set()}，改动某一项时其余项必须传原始值，避免被总开关 AND 清空。
+     *  <p>【v0.2.172】血月单独走 {@code setBloodMoon}（不参与那 5 项的批量 set）。 */
     private static void writeAtmo(AtmoToggle which, boolean value) {
+        if (which == AtmoToggle.BLOOD_MOON) {
+            ClientAtmosphereConfig.setBloodMoon(value);
+            return;
+        }
         boolean atmo = which == AtmoToggle.ATMOSPHERE ? value : ClientAtmosphereConfig.atmosphereEnabled();
         boolean fog = which == AtmoToggle.FOG ? value : ClientAtmosphereConfig.rawFogEnabled();
         boolean shake = which == AtmoToggle.CAMERA_SHAKE ? value : ClientAtmosphereConfig.rawCameraShakeEnabled();

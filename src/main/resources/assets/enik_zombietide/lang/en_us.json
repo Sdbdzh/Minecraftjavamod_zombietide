@@ -319,5 +319,12 @@
   "zombietide.settings.log.item3.name": "Log DEBUG",
   "zombietide.settings.log.item3.desc": "Per-batch details (individual spawns, waveActive resets)",
   "zombietide.settings.log.item3.tip": "Off by default. Enable temporarily when diagnosing; produces many lines.",
-  "zombietide.settings.toast.atmo_saved": "§a[Zombietide] Atmosphere settings saved"
+  "zombietide.settings.toast.atmo_saved": "§a[Zombietide] Atmosphere settings saved",
+  "zombietide.settings.atmo.item7.name": "Atmosphere intensity",
+  "zombietide.settings.atmo.item7.desc": "Scales fog depth and view distance compression (shown x10)",
+  "zombietide.settings.atmo.item7.tip": "Lower if too oppressive, raise for more immersion. Range 0.5-1.5, default 1.0.",
+  "zombietide.settings.atmo.item8.name": "Blood moon",
+  "zombietide.settings.atmo.item8.desc": "Sky turns dark red during horde nights (fades in from omen, out at dawn)",
+  "zombietide.settings.atmo.item8.tip": "Visual only; tints sky and distant terrain, never blocks ground visibility.",
+  "zombietide.hud.wave_active": "Horde in progress"
 }

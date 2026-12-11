@@ -242,10 +242,13 @@ public final class ZombietideAtmosphere {
         // 【v0.2.171】雾色统一由 fogDrive 驱动（预兆/事件/强化威胁取 max 并平滑），
         // 不再区分 hordeDay / threat / omen 三个分支——三者本来就该连续而不是跳变。
         if (fogDrive <= 0.0F) return;
+        // 【v0.2.172 阶段 4】氛围强度缩放：factor = 1 + (base - 1) × intensity
+        // （intensity 0.5~1.5；1.0 时与改造前完全一致）
+        float k = ClientAtmosphereConfig.intensity();
         // 压蓝绿、留一点红，偏"脏"的冷灰；驱动值越高压得越狠
-        event.setRed(event.getRed() * colorForDrive(fogDrive, 0.0F));
-        event.setGreen(event.getGreen() * colorForDrive(fogDrive, 0.0F));
-        event.setBlue(event.getBlue() * colorForDrive(fogDrive, 0.06F));
+        event.setRed(event.getRed() * (1.0F + (colorForDrive(fogDrive, 0.0F) - 1.0F) * k));
+        event.setGreen(event.getGreen() * (1.0F + (colorForDrive(fogDrive, 0.0F) - 1.0F) * k));
+        event.setBlue(event.getBlue() * (1.0F + (colorForDrive(fogDrive, 0.06F) - 1.0F) * k));
     }
 
     /** 视距压缩：波次中把地形雾拉到 96 格，制造"看不见远处"的压迫。 */
@@ -261,8 +264,11 @@ public final class ZombietideAtmosphere {
         if (fogDrive <= 0.0F) return;
 
         float originalFar = event.getFarPlaneDistance();
+        // 【v0.2.172 阶段 4】强度缩放：压缩量 = (目标 - 正常) × intensity
+        float k = ClientAtmosphereConfig.intensity();
+        float targetFar = farForDrive(fogDrive, originalFar);
         event.setNearPlaneDistance(8.0F);
-        event.setFarPlaneDistance(farForDrive(fogDrive, originalFar));
+        event.setFarPlaneDistance(originalFar + (targetFar - originalFar) * k);
         event.setCanceled(true);
     }
 
@@ -314,6 +320,33 @@ public final class ZombietideAtmosphere {
             // v0.2.119 只画中间段（edgeH~h-edgeH），导致上下角出现硬分界线。
             drawHorizontalGradient(g, 0, edgeW, 0, h, borderAlpha | red, clear);
             drawHorizontalGradient(g, w - edgeW, w, 0, h, clear, borderAlpha | red);
+        }
+
+        // 【v0.2.172 阶段 3】血月：尸潮夜天空泛暗红。
+        // 只染**上半屏（天空与远景）**并向下渐变到透明——不遮挡地面视野，符合「明显但不挡」基调。
+        // 强度随 fogDrive 变化：预兆期渐起 → 整夜保持 → 日出 2 秒褪去。
+        if (ClientAtmosphereConfig.bloodMoonEnabled() && fogDrive > 0.0F && !mc.options.hideGui) {
+            float k = ClientAtmosphereConfig.intensity();
+            int moonAlpha = ((int) (Math.min(1.0F, fogDrive * k) * 78.0F) & 0xFF) << 24;  // 峰值约 30%
+            int skyBottom = (int) (h * 0.62F);   // 地平线大致位置：再往下就是地面，不染
+            g.fillGradient(0, 0, w, skyBottom, moonAlpha | 0x4A0000, 0x00000000);
+        }
+
+        // 【v0.2.172 阶段 3】暗角：四角轻微压暗（**独立于红边**，红边不在本次改动范围）。
+        // 上/下两条纵向渐变暗带 + 左/右两条横向渐变暗带，四角叠加最暗。
+        if (fogDrive > 0.0F && !mc.options.hideGui) {
+            float k = ClientAtmosphereConfig.intensity();
+            int darkAlpha = ((int) (Math.min(1.0F, fogDrive * k) * 96.0F) & 0xFF) << 24;  // 峰值约 38%
+            int dark = darkAlpha;                 // 纯黑（RGB=0）
+            int clear = 0x00000000;
+            int bandH = (int) (h * 0.26F);
+            int bandW = (int) (w * 0.22F);
+            // 上 / 下：纵向渐变
+            g.fillGradient(0, 0, w, bandH, dark, clear);
+            g.fillGradient(0, h - bandH, w, h, clear, dark);
+            // 左 / 右：横向渐变（复用 v0.2.119 的无竖条纹实现）
+            drawHorizontalGradient(g, 0, bandW, 0, h, dark, clear);
+            drawHorizontalGradient(g, w - bandW, w, 0, h, clear, dark);
         }
 
         // 触发瞬间的全屏暗红闪烁（短促），叠在边框之上
