@@ -251,6 +251,13 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
     /** 【v0.2.174】本页面最近一次发给服务端的配置：用于区分「自己发的回包」与「别人改的下发」，避免每次应用都弹同步提示 */
     private ZombietideConfig lastPushedConfig;
 
+    /**
+     * 【v0.2.175】页面内横幅提示（替代聊天栏 toast——设置页是全屏 GUI，聊天栏被遮住根本看不见）。
+     * <p>只有「别人改了服务端配置」时才显示；本页应用出去的回包静默。
+     */
+    private String bannerText;
+    private long bannerUntilMs;
+
     public ZombietideSettingsScreen(Screen parent, ZombietideConfig config) {
         super(Component.literal(tr("zombietide.settings.title")));
         this.parent = parent;
@@ -273,6 +280,9 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
         this.draftShowDebt = ClientHudConfig.showDebt();
         this.draftShowAliveCount = ClientHudConfig.showAliveCount();
         this.atmoDraft = com.enik.zombietide.config.ClientAtmosphereConfig.Draft.snapshot();
+        // 【v0.2.175】必须先把「上次同步的广播实例」初始化为当前值：
+        // 否则字段为 null，第一次 render 必然判为「服务端推了新配置」→ 每次打开页面都弹同步提示。
+        this.lastSyncedServerConfig = com.enik.zombietide.config.ConfigManager.getClientConfig();
         // baseline：打开页面那一刻的真实状态，「放弃」回到这里
         this.baselineConfig = this.config;
         this.baselineHud = this.hudConfig;
@@ -502,8 +512,11 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
             boolean mine = latest.equals(this.lastPushedConfig);
             this.config = latest;
             this.baselineConfig = latest;
-            if (!mine) {
-                toast(tr("zombietide.settings.toast.server_synced"));
+            // 【v0.2.175】只在「确实是别人改的」且「本人是世界级配置管理员」时提示：
+            // 普通玩家只有 HUD/氛围两页（纯本机），服务端配置对他们没有意义，不该被打扰。
+            if (!mine && canWorldConfig()) {
+                this.bannerText = tr("zombietide.settings.banner.server_synced");
+                this.bannerUntilMs = Util.getMillis() + 5000L;
                 this.rebuildWidgets();
             }
         }
@@ -639,11 +652,21 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
 
         drawScrollBar(guiGraphics);
 
+        // 【v0.2.175】页面内横幅（黄色）：替代聊天栏提示，几秒后自动消失
+        if (this.bannerText != null && Util.getMillis() < this.bannerUntilMs) {
+            int bw = this.font.width(this.bannerText);
+            int bx = Math.max(8, (this.width - bw) / 2);
+            guiGraphics.fill(bx - 8, 6, bx + bw + 8, 22, 0xAA1A1400);
+            guiGraphics.drawString(this.font, this.bannerText, bx, 10, 0xFFFF55, true);
+        }
+
         // 【v0.2.174】按钮状态每帧按 hasChanges() 刷新（Sodium 的联动语义）
         boolean changed = hasChanges();
         if (this.resetPageBtn != null) {
             this.resetPageBtn.visible = changed;             // 放弃：有改动才显示
-            this.resetPageBtn.render(guiGraphics, mouseX, mouseY, partialTick);
+            if (this.resetPageBtn.visible) {
+                this.resetPageBtn.render(guiGraphics, mouseX, mouseY, partialTick);
+            }
         }
         if (this.applyBtn != null) {
             this.applyBtn.active = changed;                  // 应用：有改动才可用

@@ -45,11 +45,14 @@ public class FlatButton extends AbstractWidget {
 
     @Override
     protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        if (!this.visible) return;   // 【v0.2.175】本按钮由设置页手动 render，需自己挡不可见态
         int x = getX();
         int y = getY();
         int w = getWidth();
         int h = getHeight();
-        boolean hover = isHoveredOrFocused();
+        // 【v0.2.175】禁用态（!active）不能有悬停高亮：原先只判 hover，
+        // 「应用」按钮无改动时虽然点不动，鼠标扫过仍会亮一下，像是可点。
+        boolean hover = this.active && isHoveredOrFocused();
 
         int fill = accent
                 ? (hover ? 0x66FF4D4D : 0x33FF4D4D)

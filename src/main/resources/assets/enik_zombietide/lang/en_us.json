@@ -366,5 +366,6 @@
   "zombietide.settings.preset.perf.high": "High",
   "zombietide.settings.preset.perf.high.name": "High",
   "zombietide.settings.preset.perf.high.desc": "Interval 150 · 6 per batch · 160 attempts",
-  "zombietide.settings.preset.perf.high.tip": "Faster spawns and higher peaks; for stronger machines."
+  "zombietide.settings.preset.perf.high.tip": "Faster spawns and higher peaks; for stronger machines.",
+  "zombietide.settings.banner.server_synced": "Server config was updated; your unapplied changes were overwritten"
 }

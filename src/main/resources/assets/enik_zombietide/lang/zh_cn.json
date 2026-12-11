@@ -366,5 +366,6 @@
   "zombietide.settings.preset.perf.high": "高性能",
   "zombietide.settings.preset.perf.high.name": "高性能",
   "zombietide.settings.preset.perf.high.desc": "批次间隔 150 · 每批 6 只 · 尝试 160 次",
-  "zombietide.settings.preset.perf.high.tip": "刷得更快、峰值更高，适合配置好的机器。"
+  "zombietide.settings.preset.perf.high.tip": "刷得更快、峰值更高，适合配置好的机器。",
+  "zombietide.settings.banner.server_synced": "服务端的配置已更新，你未应用的改动已被覆盖"
 }
