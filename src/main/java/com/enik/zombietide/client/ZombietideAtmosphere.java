@@ -115,6 +115,17 @@ public final class ZombietideAtmosphere {
         return threatStrength;
     }
 
+    /**
+     * 【v0.2.173】血月强度（0~1）：供天空染色、地面红光与月亮 Mixin 使用。
+     * <p>按 {@code fogDrive / 事件层基线} 归一——预兆期从 0 渐进到 1，**触发时刚好满**，
+     * 整夜保持 1.0，日出随 fogDrive 2 秒褪去。血月开关关闭时恒为 0。
+     */
+    public static float bloodMoonStrength() {
+        if (!ClientAtmosphereConfig.bloodMoonEnabled()) return 0.0F;
+        if (fogDrive <= 0.0F) return 0.0F;
+        return Math.min(1.0F, fogDrive / DRIVE_KEY_EVENT);
+    }
+
     /** 断线/换世界时清掉氛围状态，避免重连后误用上一局的 waveStartTick。 */
     public static void reset() {
         clientTicks = 0;
@@ -322,14 +333,21 @@ public final class ZombietideAtmosphere {
             drawHorizontalGradient(g, w - edgeW, w, 0, h, clear, borderAlpha | red);
         }
 
-        // 【v0.2.172 阶段 3】血月：尸潮夜天空泛暗红。
-        // 只染**上半屏（天空与远景）**并向下渐变到透明——不遮挡地面视野，符合「明显但不挡」基调。
-        // 强度随 fogDrive 变化：预兆期渐起 → 整夜保持 → 日出 2 秒褪去。
-        if (ClientAtmosphereConfig.bloodMoonEnabled() && fogDrive > 0.0F && !mc.options.hideGui) {
+        // 【v0.2.172 阶段 3】【v0.2.173 修正】血月：尸潮夜天空泛暗红。
+        // 根因：v0.2.172 用 `fogDrive * 78` 算 alpha，但 fogDrive 在事件层基线只有 0.35~0.5，
+        // 实际 alpha 只到 27~39（10~15%），叠上很暗的 0x4A0000 后**肉眼几乎看不出**。
+        // 现在改用 bloodMoonStrength()（预兆期 0→1，触发时满）+ 更亮的红 + 峰值约 47%。
+        float moon = bloodMoonStrength();
+        if (moon > 0.0F && !mc.options.hideGui) {
             float k = ClientAtmosphereConfig.intensity();
-            int moonAlpha = ((int) (Math.min(1.0F, fogDrive * k) * 78.0F) & 0xFF) << 24;  // 峰值约 30%
-            int skyBottom = (int) (h * 0.62F);   // 地平线大致位置：再往下就是地面，不染
-            g.fillGradient(0, 0, w, skyBottom, moonAlpha | 0x4A0000, 0x00000000);
+            int skyAlpha = ((int) (Math.min(1.5F, moon * k) * 120.0F) & 0xFF) << 24;   // 峰值约 47%
+            int skyBottom = (int) (h * 0.62F);   // 地平线大致位置
+            g.fillGradient(0, 0, w, skyBottom, skyAlpha | 0x8A1010, 0x00000000);
+
+            // 【v0.2.173】地面红光：全屏极淡的红雾，让**地面上的生物与方块被血月光染红**
+            // （视觉上等价于环境光变红；alpha 压得很低，不影响战斗可读性）。
+            int groundAlpha = ((int) (Math.min(1.5F, moon * k) * 44.0F) & 0xFF) << 24;   // 峰值约 17%
+            g.fill(0, 0, w, h, groundAlpha | 0x7A0A0A);
         }
 
         // 【v0.2.172 阶段 3】暗角：四角轻微压暗（**独立于红边**，红边不在本次改动范围）。
