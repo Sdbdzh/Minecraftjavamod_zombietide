@@ -1162,7 +1162,13 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
         markDirty();
     }
 
-    /** 【v0.2.174】保留旧方法签名以兼容调用点：实际提交逻辑已移到 applyAllDrafts() */
+    /**
+     * 【当前无调用点，保留备查】v0.2.174 之前的「改一项就立刻提交」分流逻辑。
+     * <p>两阶段提交后，提交统一走 {@link #applyAllDrafts()}；本方法已无调用点。
+     * <p>保留它是因为它记录了三种 {@code SaveTarget} 的分流口径（WORLD 发包 / CLIENT_HUD 写盘 /
+     * CLIENT_ATMO 只提示），{@code applyAllDrafts()} 的三段提交即由此合并而来——将来若要恢复
+     * 「单项提交」模式可从这里起步。
+     */
     @SuppressWarnings("unused")
     private void legacyCommitOption(OptionEntry entry) {
         // 【v0.2.162 修 #312】按保存目标分流，不再用「clientOnly 就写 HUD」一刀切：
@@ -1174,12 +1180,22 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
         }
     }
 
-    /** 【v0.2.174】原「单项恢复默认值」改为「放弃此项」（回到打开页面时的值，不是默认值） */
+    /**
+     * 【v0.2.174】右键菜单入口：原「单项恢复默认值」改为「放弃此项」。
+     * <p>方法名保留是历史原因（右键命中处仍调它）；实际逻辑在 {@link #discardOption(OptionEntry)}。
+     */
     private void resetOption(OptionEntry entry) {
         discardOption(entry);
     }
 
-    /** 【P3】重置当前分类全部选项为默认值，只提交一次 */
+    /**
+     * 【当前无调用点，保留备查】v0.2.174 之前的「重置本页为默认值」。
+     * <p>底部按钮已从「重置本页」改为「放弃」（{@link #discardAllDrafts()}，恢复到打开页面时的状态
+     * 而非默认值）——默认值语义已由「预设」页承担，因此本方法无调用点。
+     * <p>它依赖的 {@link #pushConfig()} / {@link #commitClientHud()} 同样只被本方法与
+     * {@link #legacyCommitOption()} 调用（那两条链都已失效）。
+     */
+    @SuppressWarnings("unused")
     private void resetCurrentPage() {
         boolean touchedWorld = false;
         boolean touchedHud = false;
@@ -1376,7 +1392,12 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
         onClose();
     }
 
-    /** 服务端存档级配置：立即同步并提示 */
+    /**
+     * 【当前无调用点，保留备查】只提交世界级配置（发包给服务端）并提示。
+     * <p>v0.2.174 改两阶段提交后，世界级提交已并入 {@link #applyAllDrafts()}；
+     * 本方法仅被 {@link #legacyCommitOption()} / {@link #resetCurrentPage()} 调用（均无调用点）。
+     */
+    @SuppressWarnings("unused")
     private void pushConfig() {
         if (!this.worldLoaded || this.minecraft == null || this.minecraft.player == null) return;
         // 保持存档里的 HUD 字段与本机全局配置一致（仅兼容旧数据，实际渲染以本机为准）
@@ -1385,7 +1406,13 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
         toast(tr("zombietide.settings.toast.config_saved"));
     }
 
-    /** 本机全局 HUD 配置：只写本地文件，不发服务端 */
+    /**
+     * 【当前无调用点，保留备查】只提交本机 HUD 配置（写 properties，不发服务端）。
+     * <p>v0.2.174 改两阶段提交后已并入 {@link #applyAllDrafts()}（并额外补上了原先不在这里的
+     * {@code showDebt} / {@code showAliveCount} 两个非 record 偏好）；
+     * 本方法仅被 {@link #legacyCommitOption()} / {@link #resetCurrentPage()} 调用（均无调用点）。
+     */
+    @SuppressWarnings("unused")
     private void commitClientHud() {
         ClientHudConfig.setDayGradientRed(this.dayGradientRed);
         ClientHudConfig.set(this.hudConfig);
