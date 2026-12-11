@@ -76,6 +76,10 @@ public class ZombietideCommands {
                         .then(Commands.literal("clear")
                                 .executes(ctx -> debugClearHordes(ctx.getSource())))
                         .then(Commands.literal("glow")
+                                // 【v0.2.190】无参：玩家执行=发光**所有带尸潮标记**的实体（覆盖 Husk/Drowned/
+                                // ZombieVillager/Stray 等全部类型——原版选择器 @e[type=zombie] 只匹配纯僵尸，
+                                // 调试时会漏掉大多数）。控制台无参抛 NEED_TARGET（有副作用命令的既有约定）。
+                                .executes(ctx -> debugGlowAll(ctx.getSource()))
                                 .then(Commands.argument("targets", EntityArgument.entities())
                                         .executes(ctx -> debugGlow(ctx.getSource(), EntityArgument.getEntities(ctx, "targets"))))))
                 // overlay：右上角 mod 信息常驻面板，执行一次开启、再执行一次关闭（纯客户端渲染，仅玩家）
@@ -516,6 +520,34 @@ public class ZombietideCommands {
         final int finalCleared = cleared;
         source.sendSuccess(() -> Component.literal("已清理所有活跃尸潮与 " + finalCleared + " 只存活尸潮僵尸").withStyle(ChatFormatting.GREEN), false);
         return 1;
+    }
+
+    /**
+     * 【v0.2.190】无参发光：扫描主世界全部**已加载**实体，把所有带 {@code zombietide_horde_target}
+     * 标记且存活的僵尸类（Zombie 全部子类 + Stray）收集后交给 {@link #debugGlow}。
+     * <p>口径与 {@code HordeSpawner.countAliveHordeZombies} 一致——这样发光命中数就等于
+     * HUD 显示的存活数，方便核对「数量是真的吗」。
+     * <p>控制台执行抛 {@link #NEED_TARGET}（与 trigger/reset 的无参约定一致）。
+     */
+    private static int debugGlowAll(CommandSourceStack source) throws CommandSyntaxException {
+        if (!(source.getEntity() instanceof ServerPlayer)) {
+            throw NEED_TARGET.create();   // 有副作用命令：控制台无参必须显式指定目标
+        }
+        ServerLevel level = overworld(source);
+        java.util.List<Entity> targets = new java.util.ArrayList<>();
+        for (Entity entity : level.getEntities().getAll()) {
+            if (entity == null) continue;
+            if (!(entity instanceof net.minecraft.world.entity.monster.Zombie
+                    || entity instanceof net.minecraft.world.entity.monster.Stray)) continue;
+            if (!entity.isAlive()) continue;
+            if (!entity.getPersistentData().hasUUID(HordeSpawner.HORDE_TARGET_UUID_KEY)) continue;
+            targets.add(entity);
+        }
+        if (targets.isEmpty()) {
+            source.sendSuccess(() -> Component.literal("§7场上（已加载区块）没有存活的尸潮僵尸").withStyle(ChatFormatting.GRAY), false);
+            return 0;
+        }
+        return debugGlow(source, targets);
     }
 
     /** 【v0.1.62 修复 #175】给 **LivingEntity** 添加 15 秒发光效果（用于调试定位）；

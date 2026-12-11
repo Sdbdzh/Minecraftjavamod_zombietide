@@ -55,7 +55,8 @@ public class HordeSpawner {
     private static final Random RANDOM = new Random();
 
     // 尸潮僵尸标签键（用于识别属于哪场尸潮的僵尸）
-    private static final String HORDE_TARGET_UUID_KEY = "zombietide_horde_target";
+    /** 【v0.2.190】公开：debug glow 无参模式需要在命令侧用同一口径筛实体 */
+    public static final String HORDE_TARGET_UUID_KEY = "zombietide_horde_target";
     private static final String HORDE_WAVE_ID_KEY = "zombietide_wave_id";
     private static final String HORDE_STATE_KEY = "zombietide_state"; // 0=active, 1=scattering, 2=despawned（预留，当前无任何写入点，分支不可达）
     /** 【v0.2.90】僵尸出生点（BlockPos.asLong），四散时直接走回这里，取代 Marker 诱饵 */
