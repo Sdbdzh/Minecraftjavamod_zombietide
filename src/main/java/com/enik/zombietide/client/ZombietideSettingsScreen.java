@@ -74,8 +74,10 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
 
     // 底部按钮（固定，不加入 renderable 列表；v0.2.133 起为自绘扁平按钮）
     private FlatButton doneBtn;
-    /** 【P3】重置当前分类全部选项 */
+    /** 【v0.2.174】原「重置本页」按钮改为「放弃」：把草稿恢复到打开页面时的状态 */
     private FlatButton resetPageBtn;
+    /** 【v0.2.174】应用：把三份草稿一次性提交（发包 + 写盘） */
+    private FlatButton applyBtn;
     /** 【P4】搜索框：不放进 renderables（否则每次 rebuild 会被 clearWidgets 清掉、丢失焦点与内容） */
     private EditBox searchBox;
     private String searchQuery = "";
@@ -229,6 +231,26 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
     /** 【v0.2.91】DAY X 渐进红（本机显示偏好，随 commitClientHud 落盘） */
     private boolean dayGradientRed;
 
+    // ==================== 两阶段提交（v0.2.174） ====================
+
+    /** 打开设置页时的世界级配置（baseline）：「放弃」恢复到它 */
+    private ZombietideConfig baselineConfig;
+    /** 打开设置页时的本机 HUD 配置（baseline） */
+    private ZombietideConfig.HudConfig baselineHud;
+    /** 打开设置页时的本机氛围配置（baseline） */
+    private com.enik.zombietide.config.ClientAtmosphereConfig.Draft baselineAtmo;
+    private boolean baselineDayGradientRed;
+    private boolean baselineShowDebt;
+    private boolean baselineShowAliveCount;
+
+    /** 氛围草稿：界面读写它，点「应用/完成」才落盘 */
+    private com.enik.zombietide.config.ClientAtmosphereConfig.Draft atmoDraft;
+    /** 非 record 的本机偏好草稿（原先直接写 ClientHudConfig 单例，现在走草稿） */
+    private boolean draftShowDebt;
+    private boolean draftShowAliveCount;
+    /** 【v0.2.174】本页面最近一次发给服务端的配置：用于区分「自己发的回包」与「别人改的下发」，避免每次应用都弹同步提示 */
+    private ZombietideConfig lastPushedConfig;
+
     public ZombietideSettingsScreen(Screen parent, ZombietideConfig config) {
         super(Component.literal(tr("zombietide.settings.title")));
         this.parent = parent;
@@ -247,6 +269,17 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
         }
         this.hudConfig = ClientHudConfig.get();
         this.dayGradientRed = ClientHudConfig.dayGradientRed();
+        // 【v0.2.174】草稿：非 record 的本机偏好 + 氛围配置都要先快照成 draft
+        this.draftShowDebt = ClientHudConfig.showDebt();
+        this.draftShowAliveCount = ClientHudConfig.showAliveCount();
+        this.atmoDraft = com.enik.zombietide.config.ClientAtmosphereConfig.Draft.snapshot();
+        // baseline：打开页面那一刻的真实状态，「放弃」回到这里
+        this.baselineConfig = this.config;
+        this.baselineHud = this.hudConfig;
+        this.baselineAtmo = this.atmoDraft;
+        this.baselineDayGradientRed = this.dayGradientRed;
+        this.baselineShowDebt = this.draftShowDebt;
+        this.baselineShowAliveCount = this.draftShowAliveCount;
         // 【v0.2.137】若默认页对当前权限不可见，回退到第一个可见分类
         this.currentTab = resolveInitialTab();
         this.scrollOffset = 0;
@@ -292,14 +325,18 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
 
         // ===== 固定底部按钮（手动渲染/命中）：重置本页 + 完成 =====
         int btnY = this.height - 28;
-        // 【v0.2.135】按 3.1 布局图靠右下角：封面/版本在左，[重置本页] [完成] 在右
+        // 【v0.2.135】按 3.1 布局图靠右下角：封面/版本在左，按钮在右
+        // 【v0.2.174】[放弃] [应用] [完成]（Sodium 风格：放弃只在有改动时显示、应用只在有改动时可用）
         int rightEdge = this.width - 8;
-        this.resetPageBtn = new FlatButton(rightEdge - 246, btnY, 120, 20,
-                Component.literal(tr("zombietide.settings.button.reset_page")),
-                false, this::resetCurrentPage);
+        this.resetPageBtn = new FlatButton(rightEdge - 372, btnY, 120, 20,
+                Component.literal(tr("zombietide.settings.button.undo")),
+                false, this::discardAllDrafts);
+        this.applyBtn = new FlatButton(rightEdge - 246, btnY, 120, 20,
+                Component.literal(tr("zombietide.settings.button.apply")),
+                false, this::applyAllDrafts);
         this.doneBtn = new FlatButton(rightEdge - 120, btnY, 120, 20,
                 Component.literal(tr("zombietide.settings.button.done")),
-                true, this::onClose);
+                true, this::onDone);
 
         // 【P4】搜索无结果时给一行提示
         if (isSearching() && this.rowBounds.isEmpty()) {
@@ -460,7 +497,15 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
                 com.enik.zombietide.config.ConfigManager.getClientConfig();
         if (latest != this.lastSyncedServerConfig) {
             this.lastSyncedServerConfig = latest;
-            this.config = latest;   // 服务端确实广播了新配置：同步到编辑副本
+            // 【v0.2.174】服务端权威：覆盖 baseline 与草稿，清空 dirty，并给出黄色显眼提示。
+            // 但自己刚「应用」出去的配置会原样广播回来——那种回包静默处理，否则每次应用都弹提示。
+            boolean mine = latest.equals(this.lastPushedConfig);
+            this.config = latest;
+            this.baselineConfig = latest;
+            if (!mine) {
+                toast(tr("zombietide.settings.toast.server_synced"));
+                this.rebuildWidgets();
+            }
         }
         boolean permissionChanged = canWorldConfig() != this.builtCanWorld;
         if (permissionChanged || !currentRows().equals(this.builtRows)) {
@@ -547,10 +592,11 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
             // 【P3】「已改动」标记：值 ≠ 默认值时在行尾点一个橙点（右键可单项重置）
             for (RowBounds rb : this.rowBounds) {
                 OptionEntry e = rb.entry();
-                // CYCLE（血债模式）的 reader 恒为 0，改为直接比较配置值
-                boolean modified = e.isCycle()
-                        ? !"cumulative".equals(this.config.debtMode())
-                        : e.reader().applyAsInt(this) != e.defaultValue();
+                // 【v0.2.174】标记语义改为「本次打开页面以来改过」（draft != baseline），
+                // 不再是「≠ 默认值」——默认值语义已由预设承担。
+                boolean modified = e.supportsDiscard()
+                        ? e.reader().applyAsInt(this) != e.baselineReader().applyAsInt(this)
+                        : false;
                 if (modified) {
                     int dotY = rb.y() + rb.height() / 2;
                     guiGraphics.fill(this.width - 14, dotY - 2, this.width - 10, dotY + 2, 0xFFFF4D4D);
@@ -593,8 +639,15 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
 
         drawScrollBar(guiGraphics);
 
+        // 【v0.2.174】按钮状态每帧按 hasChanges() 刷新（Sodium 的联动语义）
+        boolean changed = hasChanges();
         if (this.resetPageBtn != null) {
+            this.resetPageBtn.visible = changed;             // 放弃：有改动才显示
             this.resetPageBtn.render(guiGraphics, mouseX, mouseY, partialTick);
+        }
+        if (this.applyBtn != null) {
+            this.applyBtn.active = changed;                  // 应用：有改动才可用
+            this.applyBtn.render(guiGraphics, mouseX, mouseY, partialTick);
         }
         if (this.doneBtn != null) {
             this.doneBtn.render(guiGraphics, mouseX, mouseY, partialTick);
@@ -736,9 +789,16 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
                     return true;
                 }
             }
-            if (this.resetPageBtn != null && isInside(this.resetPageBtn, mouseX, mouseY)) {
+            if (this.resetPageBtn != null && this.resetPageBtn.visible
+                    && isInside(this.resetPageBtn, mouseX, mouseY)) {
                 this.setFocused(null);
                 this.resetPageBtn.mouseClicked(mouseX, mouseY, button);
+                return true;
+            }
+            if (this.applyBtn != null && this.applyBtn.active
+                    && isInside(this.applyBtn, mouseX, mouseY)) {
+                this.setFocused(null);
+                this.applyBtn.mouseClicked(mouseX, mouseY, button);
                 return true;
             }
             if (this.doneBtn != null && isInside(this.doneBtn, mouseX, mouseY)) {
@@ -817,6 +877,12 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
         this.minecraft.setScreen(this.parent);
     }
 
+    /** 【v0.2.174】Sodium 语义：Esc 关闭前先丢弃未应用的改动（onClose 本身不落盘） */
+    @Override
+    public boolean shouldCloseOnEsc() {
+        return true;
+    }
+
     @Override
     public boolean charTyped(char codePoint, int modifiers) {
         // 【P4】搜索框聚焦时接收字符
@@ -829,6 +895,13 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        // 【v0.2.174】Sodium 语义：有未应用的改动时按 Esc = 先放弃再关闭（不落盘）
+        if (keyCode == InputConstants.KEY_ESCAPE && !(this.searchBox != null && this.searchBox.isFocused())
+                && hasChanges()) {
+            discardAllDrafts();
+            onClose();
+            return true;
+        }
         // 【P4】搜索框聚焦时优先接收按键：ESC 清空搜索（不关界面），回车收起焦点
         if (this.searchBox != null && this.searchBox.isFocused()) {
             if (keyCode == InputConstants.KEY_ESCAPE) {
@@ -860,7 +933,7 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
 
     private boolean isCategoryVisible(SettingsCategory cat) {
         return switch (cat) {
-            case PLAYER, VILLAGER, SPAWN, WORLD, WARNING, LOG ->
+            case PRESET, PLAYER, VILLAGER, SPAWN, WORLD, WARNING, LOG ->
                     com.enik.zombietide.network.ClientPermission.canModifyWorldConfig();
             case HUD, ATMO -> true;
         };
@@ -1069,7 +1142,7 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
                 Component.literal(valueText.get()), false,
                 () -> {
                     onPress.run();
-                    pushConfig();
+                    markDirty();   // 【v0.2.174】不再立即 pushConfig：点「应用/完成」才提交
                     requestRebuildIfRowsChanged();   // 【v0.2.156】血债模式 → 上限可见性
                 },
                 () -> Component.literal(valueText.get()));
@@ -1077,15 +1150,21 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
         return btn;
     }
 
-    /** 写值 + 立即提交（开关/循环按钮用；滑块拖动走 commitOption 单独提交） */
+    /** 【v0.2.174】只写草稿 + 标 dirty（原先这里会立即提交；两阶段提交下要点「应用/完成」才生效） */
     private void applyOption(OptionEntry entry, int value) {
         entry.writer().accept(this, value);
-        commitOption(entry);
+        markDirty();
         requestRebuildIfRowsChanged();   // 【v0.2.156】开关可能改变参数可见性
     }
 
-    /** 按选项属于本机配置还是存档级配置选择提交路径 */
+    /** 【v0.2.174】两阶段提交：滑块松手只标 dirty，实际提交统一走 {@link #applyAllDrafts()} */
     private void commitOption(OptionEntry entry) {
+        markDirty();
+    }
+
+    /** 【v0.2.174】保留旧方法签名以兼容调用点：实际提交逻辑已移到 applyAllDrafts() */
+    @SuppressWarnings("unused")
+    private void legacyCommitOption(OptionEntry entry) {
         // 【v0.2.162 修 #312】按保存目标分流，不再用「clientOnly 就写 HUD」一刀切：
         // 氛围开关自己已经落盘，这里只提示，否则会重写 HUD 配置并弹错提示。
         switch (entry.saveTarget()) {
@@ -1095,11 +1174,9 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
         }
     }
 
-    /** 【P3】单项恢复默认值 */
+    /** 【v0.2.174】原「单项恢复默认值」改为「放弃此项」（回到打开页面时的值，不是默认值） */
     private void resetOption(OptionEntry entry) {
-        entry.writer().accept(this, entry.defaultValue());
-        commitOption(entry);
-        this.rebuildWidgets();
+        discardOption(entry);
     }
 
     /** 【P3】重置当前分类全部选项为默认值，只提交一次 */
@@ -1159,22 +1236,144 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
 
     @Override
     public boolean showDebt() {
-        return com.enik.zombietide.config.ClientHudConfig.showDebt();
+        // 【v0.2.174】读草稿（原先直接读已落盘单例，两阶段提交下必须读草稿）
+        return this.draftShowDebt;
     }
 
     @Override
     public void setShowDebt(boolean value) {
-        com.enik.zombietide.config.ClientHudConfig.setShowDebt(value);
+        // 【v0.2.174】只改草稿，点「应用/完成」才写盘
+        this.draftShowDebt = value;
+        markDirty();
     }
 
     @Override
     public boolean showAliveCount() {
-        return com.enik.zombietide.config.ClientHudConfig.showAliveCount();
+        return this.draftShowAliveCount;
     }
 
     @Override
     public void setShowAliveCount(boolean value) {
-        com.enik.zombietide.config.ClientHudConfig.setShowAliveCount(value);
+        this.draftShowAliveCount = value;
+        markDirty();
+    }
+
+    // ==================== 两阶段提交实现（v0.2.174） ====================
+
+    @Override
+    public com.enik.zombietide.config.ClientAtmosphereConfig.Draft atmo() {
+        return this.atmoDraft;
+    }
+
+    @Override
+    public void setAtmo(com.enik.zombietide.config.ClientAtmosphereConfig.Draft draft) {
+        this.atmoDraft = draft;
+        markDirty();
+    }
+
+    @Override
+    public ZombietideConfig baselineConfig() {
+        return this.baselineConfig;
+    }
+
+    @Override
+    public ZombietideConfig.HudConfig baselineHud() {
+        return this.baselineHud;
+    }
+
+    @Override
+    public com.enik.zombietide.config.ClientAtmosphereConfig.Draft baselineAtmo() {
+        return this.baselineAtmo;
+    }
+
+    @Override
+    public boolean baselineDayGradientRed() {
+        return this.baselineDayGradientRed;
+    }
+
+    @Override
+    public boolean baselineShowDebt() {
+        return this.baselineShowDebt;
+    }
+
+    @Override
+    public boolean baselineShowAliveCount() {
+        return this.baselineShowAliveCount;
+    }
+
+    /** 任何改动后调用。按钮状态由 {@link #hasChanges()} 在 render 每帧动态刷新，这里只需占位。 */
+    @Override
+    public void markDirty() {
+        // 状态是动态比较出来的（draft vs baseline），无需额外标记
+    }
+
+    /** 【v0.2.174】是否有未应用的改动：草稿与 baseline 不一致即算（放弃后自动回到 false） */
+    private boolean hasChanges() {
+        if (this.baselineConfig == null) return false;   // init 尚未完成
+        return !this.config.equals(this.baselineConfig)
+                || !this.hudConfig.equals(this.baselineHud)
+                || !this.atmoDraft.equals(this.baselineAtmo)
+                || this.dayGradientRed != this.baselineDayGradientRed
+                || this.draftShowDebt != this.baselineShowDebt
+                || this.draftShowAliveCount != this.baselineShowAliveCount;
+    }
+
+    // ==================== 提交与放弃（v0.2.174） ====================
+
+    /**
+     * 【v0.2.174】应用：把三份草稿一次性提交。
+     * <p>世界级 → 发包给服务端；HUD → 写 properties（含 3 个非 record 偏好）；氛围 → Draft.apply()。
+     * 提交后 baseline 同步为当前草稿，{@link #hasChanges()} 自然回到 false。
+     */
+    private void applyAllDrafts() {
+        if (!hasChanges()) return;
+        // 世界级
+        if (this.worldLoaded && this.minecraft != null && this.minecraft.player != null) {
+            this.config = this.config.withHud(ClientHudConfig.get());
+            this.lastPushedConfig = this.config;
+            ModMessages.sendConfigToServer(this.config);
+        }
+        // 本机 HUD（record + 3 个非 record 偏好）
+        ClientHudConfig.setDayGradientRed(this.dayGradientRed);
+        ClientHudConfig.set(this.hudConfig);
+        ClientHudConfig.setShowDebt(this.draftShowDebt);
+        ClientHudConfig.setShowAliveCount(this.draftShowAliveCount);
+        // 本机氛围
+        this.atmoDraft.apply();
+        // baseline 推进到当前草稿
+        this.baselineConfig = this.config;
+        this.baselineHud = this.hudConfig;
+        this.baselineAtmo = this.atmoDraft;
+        this.baselineDayGradientRed = this.dayGradientRed;
+        this.baselineShowDebt = this.draftShowDebt;
+        this.baselineShowAliveCount = this.draftShowAliveCount;
+        toast(tr("zombietide.settings.toast.config_saved"));
+    }
+
+    /** 【v0.2.174】放弃：草稿从 baseline 整体恢复（服务端与本地都未被污染，因为改动只在草稿里） */
+    private void discardAllDrafts() {
+        if (!hasChanges()) return;
+        this.config = this.baselineConfig;
+        this.hudConfig = this.baselineHud;
+        this.atmoDraft = this.baselineAtmo;
+        this.dayGradientRed = this.baselineDayGradientRed;
+        this.draftShowDebt = this.baselineShowDebt;
+        this.draftShowAliveCount = this.baselineShowAliveCount;
+        this.rebuildWidgets();
+    }
+
+    /** 【v0.2.174】右键「放弃此项」：把该项草稿恢复到打开页面时的值 */
+    private void discardOption(OptionEntry entry) {
+        if (!entry.supportsDiscard()) return;
+        entry.writer().accept(this, entry.baselineReader().applyAsInt(this));
+        markDirty();
+        this.rebuildWidgets();
+    }
+
+    /** 【v0.2.174】完成 = 应用 + 关闭 */
+    private void onDone() {
+        applyAllDrafts();
+        onClose();
     }
 
     /** 服务端存档级配置：立即同步并提示 */

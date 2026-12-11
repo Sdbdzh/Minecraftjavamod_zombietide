@@ -33,4 +33,33 @@ public interface SettingsHost {
     boolean showAliveCount();
 
     void setShowAliveCount(boolean value);
+
+    // ==================== 两阶段提交（v0.2.174） ====================
+
+    /**
+     * 【v0.2.174】氛围草稿：读写的都是**草稿**，不是已落盘的 {@code ClientAtmosphereConfig}。
+     * <p>原先 {@code readAtmo} / {@code writeAtmo} 直接读写单例并落盘，导致「放弃」撤销不了。
+     */
+    com.enik.zombietide.config.ClientAtmosphereConfig.Draft atmo();
+
+    void setAtmo(com.enik.zombietide.config.ClientAtmosphereConfig.Draft draft);
+
+    /** 【v0.2.174】读「打开设置页时」的世界级配置（baseline），供单项放弃用 */
+    ZombietideConfig baselineConfig();
+
+    /** 【v0.2.174】读「打开设置页时」的本机 HUD 配置（baseline） */
+    ZombietideConfig.HudConfig baselineHud();
+
+    /** 【v0.2.174】读「打开设置页时」的本机氛围草稿（baseline） */
+    com.enik.zombietide.config.ClientAtmosphereConfig.Draft baselineAtmo();
+
+    /** 【v0.2.174】读「打开设置页时」的非 record 本机偏好（dayGradientRed / showDebt / showAliveCount） */
+    boolean baselineDayGradientRed();
+
+    boolean baselineShowDebt();
+
+    boolean baselineShowAliveCount();
+
+    /** 【v0.2.174】任何改动后调用：刷新按钮状态（dirty 由 draft 与 baseline 动态比较得出） */
+    void markDirty();
 }

@@ -82,6 +82,7 @@ public final class SettingsRegistry {
     /** 取某个分类的全部行（顺序即渲染顺序） */
     public static List<SettingRow> rowsFor(SettingsCategory category) {
         return switch (category) {
+            case PRESET -> PRESET_ROWS;
             case PLAYER -> PLAYER_ROWS;
             case VILLAGER -> VILLAGER_ROWS;
             case SPAWN -> SPAWN_ROWS;
@@ -92,6 +93,151 @@ public final class SettingsRegistry {
             case LOG -> LOG_ROWS;
         };
     }
+
+    // ==================== 预设（v0.2.174） ====================
+
+    /**
+     * 难度预设：一键调整尸潮规模与压力的 5 个档位（数量 / 间隔 / 血债上限 / 全局上限）。
+     * <p>{@link #ORDINARY} 与 {@code ZombietideConfig.defaults()} 完全一致，新存档默认显示「普通」。
+     * <p>只改这 7 个参数，**不碰**刷新节奏（那是性能预设）与氛围/HUD。
+     */
+    public enum DifficultyPreset {
+        EASY("zombietide.settings.preset.easy", 8, 16, 4, 8, 10, 32, 192),
+        NORMAL("zombietide.settings.preset.normal", 16, 32, 8, 16, 8, 48, 320),
+        ORDINARY("zombietide.settings.preset.ordinary", 32, 64, 16, 32, 7, 64, 512),
+        HARD("zombietide.settings.preset.hard", 48, 96, 24, 48, 5, 96, 768),
+        EXTREME("zombietide.settings.preset.extreme", 64, 128, 32, 64, 3, 128, 1024);
+
+        public final String key;
+        public final int playerMin, playerMax, villagerMin, villagerMax, intervalDays, debtCap, globalCap;
+
+        DifficultyPreset(String key, int playerMin, int playerMax, int villagerMin, int villagerMax,
+                         int intervalDays, int debtCap, int globalCap) {
+            this.key = key;
+            this.playerMin = playerMin;
+            this.playerMax = playerMax;
+            this.villagerMin = villagerMin;
+            this.villagerMax = villagerMax;
+            this.intervalDays = intervalDays;
+            this.debtCap = debtCap;
+            this.globalCap = globalCap;
+        }
+    }
+
+    /**
+     * 性能预设：只调刷怪节奏（批次间隔 / 每批数量 / 尝试次数），**不改变场上僵尸总数**。
+     * <p>{@link #MID} 与默认值一致。与难度预设参数完全不重叠，互不干扰。
+     */
+    public enum PerfPreset {
+        LOW("zombietide.settings.preset.perf.low", 300, 2, 1, 60),
+        MID("zombietide.settings.preset.perf.mid", 200, 4, 2, 120),
+        HIGH("zombietide.settings.preset.perf.high", 150, 6, 3, 160);
+
+        public final String key;
+        public final int batchTick, batchSize, villagerBatchSize, spawnAttempts;
+
+        PerfPreset(String key, int batchTick, int batchSize, int villagerBatchSize, int spawnAttempts) {
+            this.key = key;
+            this.batchTick = batchTick;
+            this.batchSize = batchSize;
+            this.villagerBatchSize = villagerBatchSize;
+            this.spawnAttempts = spawnAttempts;
+        }
+    }
+
+    /** 应用难度预设到 draft（不落盘）：玩家/村民数量强制随机模式 + 上下限、间隔、血债上限、全局上限 */
+    public static ZombietideConfig applyDifficulty(ZombietideConfig c, DifficultyPreset p) {
+        return c.withPlayer(c.player()
+                        .withCountRandom(true)
+                        .withCountMin(p.playerMin)
+                        .withCountMax(p.playerMax)
+                        .withIntervalRandom(false)
+                        .withIntervalDays(p.intervalDays))
+                .withVillager(c.villager()
+                        .withCountRandom(true)
+                        .withCountMin(p.villagerMin)
+                        .withCountMax(p.villagerMax))
+                .withWorld(c.world()
+                        .withDebtCap(p.debtCap)
+                        .withGlobalCap(p.globalCap));
+    }
+
+    /** 应用性能预设到 draft（不落盘）：只改刷怪节奏，不动数量 */
+    public static ZombietideConfig applyPerf(ZombietideConfig c, PerfPreset p) {
+        return c.withSpawn(c.spawn()
+                .withBatchTick(p.batchTick)
+                .withBatchSize(p.batchSize)
+                .withVillagerBatchSize(p.villagerBatchSize)
+                .withSpawnAttempts(p.spawnAttempts));
+    }
+
+    /** 当前配置匹配哪个难度档；都不匹配返回 null（自定义） */
+    public static DifficultyPreset currentDifficulty(ZombietideConfig c) {
+        for (DifficultyPreset p : DifficultyPreset.values()) {
+            if (c.player().countMin() == p.playerMin && c.player().countMax() == p.playerMax
+                    && c.player().intervalDays() == p.intervalDays
+                    && c.villager().countMin() == p.villagerMin && c.villager().countMax() == p.villagerMax
+                    && c.world().debtCap() == p.debtCap && c.world().globalCap() == p.globalCap) {
+                return p;
+            }
+        }
+        return null;
+    }
+
+    /** 当前配置匹配哪个性能档；都不匹配返回 null（自定义） */
+    public static PerfPreset currentPerf(ZombietideConfig c) {
+        for (PerfPreset p : PerfPreset.values()) {
+            if (c.spawn().batchTick() == p.batchTick && c.spawn().batchSize() == p.batchSize
+                    && c.spawn().villagerBatchSize() == p.villagerBatchSize
+                    && c.spawn().spawnAttempts() == p.spawnAttempts) {
+                return p;
+            }
+        }
+        return null;
+    }
+
+    /** 难度档单选行：点击应用到 draft 并标 dirty；label 动态显示档位名 + 当前标记 */
+    private static OptionEntry difficultyTier(DifficultyPreset p) {
+        return new OptionEntry(p.key + ".name", OptionScope.WORLD, ControlType.CYCLE, 0, 0, 0,
+                SaveTarget.WORLD,
+                h -> 0,
+                (h, v) -> { },   // writer 仅供「重置」用，已移除；单项放弃走 baselineReader（本项为 null）
+                h -> (p == currentDifficulty(h.config()) ? "§a✓ " : "§7  ") + tr(p.key),
+                h -> {
+                    h.setConfig(applyDifficulty(h.config(), p));
+                    h.markDirty();
+                },
+                null);            // 预设行不支持单项放弃
+    }
+
+    /** 性能档单选行 */
+    private static OptionEntry perfTier(PerfPreset p) {
+        return new OptionEntry(p.key + ".name", OptionScope.WORLD, ControlType.CYCLE, 0, 0, 0,
+                SaveTarget.WORLD,
+                h -> 0,
+                (h, v) -> { },
+                h -> (p == currentPerf(h.config()) ? "§a✓ " : "§7  ") + tr(p.key),
+                h -> {
+                    h.setConfig(applyPerf(h.config(), p));
+                    h.markDirty();
+                },
+                null);
+    }
+
+    private static final List<SettingRow> PRESET_ROWS = List.of(
+            note("zombietide.settings.preset.note"),
+            section("zombietide.settings.common.text24"),
+            opt(difficultyTier(DifficultyPreset.EASY)),
+            opt(difficultyTier(DifficultyPreset.NORMAL)),
+            opt(difficultyTier(DifficultyPreset.ORDINARY)),
+            opt(difficultyTier(DifficultyPreset.HARD)),
+            opt(difficultyTier(DifficultyPreset.EXTREME)),
+            section("zombietide.settings.common.text25"),
+            opt(perfTier(PerfPreset.LOW)),
+            opt(perfTier(PerfPreset.MID)),
+            opt(perfTier(PerfPreset.HIGH)),
+            note("zombietide.settings.preset.hint")
+    );
 
     // ==================== 玩家尸潮 ====================
 
@@ -407,7 +553,8 @@ public final class SettingsRegistry {
                 get.test(DEF_CFG) ? 1 : 0, SaveTarget.WORLD,
                 h -> get.test(h.config()) ? 1 : 0,
                 (h, v) -> h.setConfig(set.apply(h.config(), v != 0)),
-                null, null);
+                null, null,
+                h -> get.test(h.baselineConfig()) ? 1 : 0);
     }
 
     private static OptionEntry wInt(String nameKey, OptionScope scope, int min, int max,
@@ -417,7 +564,8 @@ public final class SettingsRegistry {
                 get.applyAsInt(DEF_CFG), SaveTarget.WORLD,
                 h -> get.applyAsInt(h.config()),
                 (h, v) -> h.setConfig(set.apply(h.config(), v)),
-                null, null);
+                null, null,
+                h -> get.applyAsInt(h.baselineConfig()));
     }
 
     // ==================== HUD 配置辅助 ====================
@@ -429,7 +577,8 @@ public final class SettingsRegistry {
                 get.test(DEF_HUD) ? 1 : 0, SaveTarget.CLIENT_HUD,
                 h -> get.test(h.hud()) ? 1 : 0,
                 (h, v) -> h.setHud(set.apply(h.hud(), v != 0)),
-                null, null);
+                null, null,
+                h -> get.test(h.baselineHud()) ? 1 : 0);
     }
 
     private static OptionEntry hInt(String nameKey, int min, int max,
@@ -439,7 +588,8 @@ public final class SettingsRegistry {
                 get.applyAsInt(DEF_HUD), SaveTarget.CLIENT_HUD,
                 h -> get.applyAsInt(h.hud()),
                 (h, v) -> h.setHud(set.apply(h.hud(), v)),
-                null, null);
+                null, null,
+                h -> get.applyAsInt(h.baselineHud()));
     }
 
     /** DAY X 渐进红：字段在屏幕/ClientHudConfig 上，不在 HudConfig record 里 */
@@ -448,7 +598,8 @@ public final class SettingsRegistry {
                 1, SaveTarget.CLIENT_HUD,   // ClientHudConfig 默认开启
                 h -> h.dayGradientRed() ? 1 : 0,
                 (h, v) -> h.setDayGradientRed(v != 0),
-                null, null);
+                null, null,
+                h -> h.baselineDayGradientRed() ? 1 : 0);
     }
 
     /** 【v0.2.138】DAY X 次行：血债显示开关 */
@@ -457,7 +608,8 @@ public final class SettingsRegistry {
                 1, SaveTarget.CLIENT_HUD,
                 h -> h.showDebt() ? 1 : 0,
                 (h, v) -> h.setShowDebt(v != 0),
-                null, null);
+                null, null,
+                h -> h.baselineShowDebt() ? 1 : 0);
     }
 
     /** 【v0.2.138】DAY X 次行：存活僵尸数显示开关 */
@@ -466,7 +618,8 @@ public final class SettingsRegistry {
                 1, SaveTarget.CLIENT_HUD,
                 h -> h.showAliveCount() ? 1 : 0,
                 (h, v) -> h.setShowAliveCount(v != 0),
-                null, null);
+                null, null,
+                h -> h.baselineShowAliveCount() ? 1 : 0);
     }
 
     // ==================== 氛围（纯客户端静态配置） ====================
@@ -479,9 +632,10 @@ public final class SettingsRegistry {
         // 【v0.2.162 修 #312】氛围项自己落盘（writeAtmo 调 ClientAtmosphereConfig.set），
         // 提交时只需提示，不能走 commitClientHud（会重写 HUD 配置并弹「HUD 设置已保存」）。
         return new OptionEntry(nameKey, null, ControlType.TOGGLE, 0, 0, def, SaveTarget.CLIENT_ATMO,
-                h -> readAtmo(which) ? 1 : 0,
-                (h, v) -> writeAtmo(which, v != 0),
-                null, null);
+                h -> readAtmo(h.atmo(), which) ? 1 : 0,
+                (h, v) -> h.setAtmo(writeAtmo(h.atmo(), which, v != 0)),
+                null, null,
+                h -> readAtmo(h.baselineAtmo(), which) ? 1 : 0);
     }
 
     /**
@@ -490,35 +644,36 @@ public final class SettingsRegistry {
      */
     private static OptionEntry aIntensity(String nameKey) {
         return new OptionEntry(nameKey, null, ControlType.INT, 5, 15, 10, SaveTarget.CLIENT_ATMO,
-                h -> Math.round(ClientAtmosphereConfig.intensity() * 10),
-                (h, v) -> ClientAtmosphereConfig.setIntensity(v / 10.0F),
-                null, null);
+                h -> Math.round(h.atmo().intensity() * 10),
+                (h, v) -> h.setAtmo(h.atmo().withIntensity(v / 10.0F)),
+                null, null,
+                h -> Math.round(h.baselineAtmo().intensity() * 10));
     }
 
-    private static boolean readAtmo(AtmoToggle which) {
+    /** 【v0.2.174】读**草稿**（不再是已落盘单例）：两阶段提交下改动不能立刻落盘，否则「放弃」撤销不了 */
+    private static boolean readAtmo(com.enik.zombietide.config.ClientAtmosphereConfig.Draft d,
+                                    AtmoToggle which) {
         return switch (which) {
-            case ATMOSPHERE -> ClientAtmosphereConfig.atmosphereEnabled();
-            case FOG -> ClientAtmosphereConfig.rawFogEnabled();
-            case CAMERA_SHAKE -> ClientAtmosphereConfig.rawCameraShakeEnabled();
-            case FLASH -> ClientAtmosphereConfig.rawFlashEnabled();
-            case BORDER -> ClientAtmosphereConfig.rawBorderEnabled();
-            case BLOOD_MOON -> ClientAtmosphereConfig.rawBloodMoonEnabled();
+            case ATMOSPHERE -> d.atmosphere();
+            case FOG -> d.fog();
+            case CAMERA_SHAKE -> d.shake();
+            case FLASH -> d.flash();
+            case BORDER -> d.border();
+            case BLOOD_MOON -> d.bloodMoon();
         };
     }
 
-    /** 5 个开关共用一次 {@code set()}，改动某一项时其余项必须传原始值，避免被总开关 AND 清空。
-     *  <p>【v0.2.172】血月单独走 {@code setBloodMoon}（不参与那 5 项的批量 set）。 */
-    private static void writeAtmo(AtmoToggle which, boolean value) {
-        if (which == AtmoToggle.BLOOD_MOON) {
-            ClientAtmosphereConfig.setBloodMoon(value);
-            return;
-        }
-        boolean atmo = which == AtmoToggle.ATMOSPHERE ? value : ClientAtmosphereConfig.atmosphereEnabled();
-        boolean fog = which == AtmoToggle.FOG ? value : ClientAtmosphereConfig.rawFogEnabled();
-        boolean shake = which == AtmoToggle.CAMERA_SHAKE ? value : ClientAtmosphereConfig.rawCameraShakeEnabled();
-        boolean flash = which == AtmoToggle.FLASH ? value : ClientAtmosphereConfig.rawFlashEnabled();
-        boolean border = which == AtmoToggle.BORDER ? value : ClientAtmosphereConfig.rawBorderEnabled();
-        ClientAtmosphereConfig.set(atmo, fog, shake, flash, border);
+    /** 【v0.2.174】返回改完后的**草稿**（不落盘）：应用/完成时由 {@code Draft.apply()} 一次性写盘 */
+    private static com.enik.zombietide.config.ClientAtmosphereConfig.Draft writeAtmo(
+            com.enik.zombietide.config.ClientAtmosphereConfig.Draft d, AtmoToggle which, boolean value) {
+        return switch (which) {
+            case ATMOSPHERE -> d.withAtmosphere(value);
+            case FOG -> d.withFog(value);
+            case CAMERA_SHAKE -> d.withShake(value);
+            case FLASH -> d.withFlash(value);
+            case BORDER -> d.withBorder(value);
+            case BLOOD_MOON -> d.withBloodMoon(value);
+        };
     }
 
     // ==================== 血债模式（CYCLE） ====================
@@ -530,7 +685,8 @@ public final class SettingsRegistry {
                 // writer 只用于「重置」：血债模式默认 cumulative（值由 cycleAction 推进）
                 (h, v) -> h.setConfig(h.config().withDebtMode("cumulative")),
                 h -> tr("zombietide.settings.debt.prefix") + debtModeLabel(h.config().debtMode()),
-                h -> h.setConfig(h.config().withDebtMode(nextDebtMode(h.config().debtMode()))));
+                h -> h.setConfig(h.config().withDebtMode(nextDebtMode(h.config().debtMode()))),
+                h -> "cumulative".equals(h.baselineConfig().debtMode()) ? 1 : 0);
     }
 
     /** 血债模式的中文显示名 */

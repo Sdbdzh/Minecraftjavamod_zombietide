@@ -22,6 +22,8 @@ import java.util.function.ToIntFunction;
  * @param writer      写回编辑状态
  * @param cycleLabel  CYCLE 专用：按钮当前文字
  * @param cycleAction CYCLE 专用：点击后推进到下一个值
+ * @param baselineReader 【v0.2.174】读「打开设置页时」的值（baseline），供右键「放弃此项」用；
+ *                       {@code null} 表示该项不支持单项放弃（预设行等）
  */
 public record OptionEntry(
         String nameKey,
@@ -34,7 +36,8 @@ public record OptionEntry(
         ToIntFunction<SettingsHost> reader,
         BiConsumer<SettingsHost, Integer> writer,
         Function<SettingsHost, String> cycleLabel,
-        Consumer<SettingsHost> cycleAction
+        Consumer<SettingsHost> cycleAction,
+        ToIntFunction<SettingsHost> baselineReader
 ) {
 
     /**
@@ -73,5 +76,10 @@ public record OptionEntry(
 
     public boolean isCycle() {
         return type == ControlType.CYCLE;
+    }
+
+    /** 【v0.2.174】是否支持右键「放弃此项」（需要 baselineReader） */
+    public boolean supportsDiscard() {
+        return baselineReader != null;
     }
 }

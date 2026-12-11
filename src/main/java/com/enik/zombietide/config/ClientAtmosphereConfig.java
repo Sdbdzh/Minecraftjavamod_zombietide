@@ -185,6 +185,51 @@ public final class ClientAtmosphereConfig {
         }
     }
 
+    // ==================== 草稿（v0.2.174 两阶段提交） ====================
+
+    /**
+     * 【v0.2.174】氛围配置的**草稿快照**：设置页打开时 {@link #snapshot()} 取一份，
+     * 改动只改草稿，点「应用/完成」才 {@link #apply(Draft)} 落盘，点「放弃」则从 baseline 重新拷贝。
+     * <p>原先 {@code set} / {@code setIntensity} / {@code setBloodMoon} 是 writer 里直接落盘，
+     * 那样「放弃」撤销不了（盘已经写了）。
+     */
+    public record Draft(boolean atmosphere, boolean fog, boolean shake, boolean flash,
+                        boolean border, boolean bloodMoon, float intensity) {
+
+        /** 取当前真实配置（已落盘值）的快照 */
+        public static Draft snapshot() {
+            ensureLoaded();
+            // 注意：Draft 的记录组件与外部类静态字段同名，在 record 内部必须用「类名.字段」
+            // 显式限定，否则 `intensity` 会被解析成 record 组件（实例成员）导致编译错误。
+            return new Draft(ClientAtmosphereConfig.atmosphereEnabled, ClientAtmosphereConfig.fogEnabled,
+                    ClientAtmosphereConfig.cameraShakeEnabled, ClientAtmosphereConfig.flashEnabled,
+                    ClientAtmosphereConfig.borderEnabled, ClientAtmosphereConfig.bloodMoonEnabled,
+                    ClientAtmosphereConfig.intensity);
+        }
+
+        /** 一次性把整份草稿落盘（设置页「应用/完成」时调用） */
+        public void apply() {
+            set(atmosphere, fog, shake, flash, border);
+            // 注意：Draft 的记录组件与外部类静态字段同名，必须用「类名.字段」显式限定，
+            // 否则 `intensity = …` 会被解析成对 final 记录组件赋值（编译错误）。
+            ClientAtmosphereConfig.bloodMoonEnabled = bloodMoon;
+            ClientAtmosphereConfig.intensity = Math.max(0.5F, Math.min(1.5F, intensity));
+            ClientAtmosphereConfig.save();
+        }
+
+        // ---- 草稿侧的 with*（不落盘） ----
+        public Draft withAtmosphere(boolean v) { return new Draft(v, fog, shake, flash, border, bloodMoon, intensity); }
+        public Draft withFog(boolean v) { return new Draft(atmosphere, v, shake, flash, border, bloodMoon, intensity); }
+        public Draft withShake(boolean v) { return new Draft(atmosphere, fog, v, flash, border, bloodMoon, intensity); }
+        public Draft withFlash(boolean v) { return new Draft(atmosphere, fog, shake, v, border, bloodMoon, intensity); }
+        public Draft withBorder(boolean v) { return new Draft(atmosphere, fog, shake, flash, v, bloodMoon, intensity); }
+        public Draft withBloodMoon(boolean v) { return new Draft(atmosphere, fog, shake, flash, border, v, intensity); }
+        public Draft withIntensity(float v) {
+            return new Draft(atmosphere, fog, shake, flash, border, bloodMoon,
+                    Math.max(0.5F, Math.min(1.5F, v)));
+        }
+    }
+
     private static boolean bool(Properties p, String key, boolean def) {
         String v = p.getProperty(key);
         return v == null ? def : Boolean.parseBoolean(v.trim());

@@ -6,6 +6,8 @@ package com.enik.zombietide.client.gui.settings;
  * （8 项：玩家 / 村民 / 生成 / 世界 / 警告 / HUD / 氛围 / 日志）。
  */
 public enum SettingsCategory {
+    /** 【v0.2.174】预设页：难度 5 档 + 性能 3 档，排在第一位 */
+    PRESET("zombietide.settings.tab.preset"),
     PLAYER("zombietide.settings.tab.player"),
     VILLAGER("zombietide.settings.tab.villager"),
     SPAWN("zombietide.settings.tab.spawn"),
