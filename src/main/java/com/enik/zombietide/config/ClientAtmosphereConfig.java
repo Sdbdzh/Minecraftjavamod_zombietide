@@ -3,7 +3,6 @@ package com.enik.zombietide.config;
 import com.enik.zombietide.ModLog;
 
 import com.enik.zombietide.EnikZombietide;
-import com.google.gson.JsonObject;
 import net.neoforged.fml.loading.FMLPaths;
 
 import java.io.IOException;
@@ -152,19 +151,19 @@ public final class ClientAtmosphereConfig {
     private static synchronized void ensureLoaded() {
         if (loaded) return;
         loaded = true;
-        JsonObject o = ClientConfigStore.section("atmosphere");
-        if (o.size() == 0) {
+        if (!ClientConfigStore.hasSection("atmosphere")) {
             loadLegacyProperties();
             save();          // 迁移落盘
             return;
         }
-        atmosphereEnabled = ClientConfigStore.bool(o, "atmosphereEnabled", true);
-        fogEnabled = ClientConfigStore.bool(o, "fogEnabled", true);
-        cameraShakeEnabled = ClientConfigStore.bool(o, "cameraShakeEnabled", true);
-        flashEnabled = ClientConfigStore.bool(o, "flashEnabled", true);
-        borderEnabled = ClientConfigStore.bool(o, "borderEnabled", true);
-        bloodMoonEnabled = ClientConfigStore.bool(o, "bloodMoonEnabled", true);
-        intensity = ClientConfigStore.flt(o, "intensity", 1.0F);
+        java.util.Map<String, String> m = ClientConfigStore.values("atmosphere");
+        atmosphereEnabled = TomlFile.bool(m, "atmosphereEnabled", true);
+        fogEnabled = TomlFile.bool(m, "fogEnabled", true);
+        cameraShakeEnabled = TomlFile.bool(m, "cameraShakeEnabled", true);
+        flashEnabled = TomlFile.bool(m, "flashEnabled", true);
+        borderEnabled = TomlFile.bool(m, "borderEnabled", true);
+        bloodMoonEnabled = TomlFile.bool(m, "bloodMoonEnabled", true);
+        intensity = TomlFile.flt(m, "intensity", 1.0F);
     }
 
     /** 旧 properties 读取（仅用于一次性迁移） */
@@ -186,20 +185,25 @@ public final class ClientAtmosphereConfig {
         intensity = floatOf(p, "intensity", intensity);
     }
 
-    /** 【v0.2.186】写进 {@code enik_zombietide-client.json} 的 {@code atmosphere} 段 */
+    /** 【v0.2.187】写进 {@code enik_zombietide-client.toml} 的 {@code [atmosphere]} 段（带中文注释） */
     private static void save() {
-        JsonObject o = new JsonObject();
-        o.addProperty("atmosphereEnabled", atmosphereEnabled);
-        o.addProperty("fogEnabled", fogEnabled);
-        o.addProperty("cameraShakeEnabled", cameraShakeEnabled);
-        o.addProperty("flashEnabled", flashEnabled);
-        o.addProperty("borderEnabled", borderEnabled);
-        o.addProperty("bloodMoonEnabled", bloodMoonEnabled);
-        o.addProperty("intensity", intensity);
-        ClientConfigStore.putSection("atmosphere", o);
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        lines.add("# 氛围总开关：关闭后雾色/视距/镜头/闪烁/红边/血月全部不生效");
+        lines.add("atmosphereEnabled = " + atmosphereEnabled);
+        lines.add("# 雾色与视距（尸潮日天色偏冷、波次中压缩视距）");
+        lines.add("fogEnabled = " + fogEnabled);
+        lines.add("# 触发瞬间镜头轻微下沉（1 秒回位）");
+        lines.add("cameraShakeEnabled = " + cameraShakeEnabled);
+        lines.add("# 触发瞬间全屏暗红闪烁");
+        lines.add("flashEnabled = " + flashEnabled);
+        lines.add("# 常驻红边：屏幕四周泛红，附近僵尸越多越红");
+        lines.add("borderEnabled = " + borderEnabled);
+        lines.add("# 血月：尸潮夜天空与月亮泛暗红");
+        lines.add("bloodMoonEnabled = " + bloodMoonEnabled);
+        lines.add("# 氛围强度倍率（0.5~1.5，1.0 = 标准）");
+        lines.add("intensity = " + intensity);
+        ClientConfigStore.putSection("atmosphere", lines);
     }
-
-    // ==================== 草稿（v0.2.174 两阶段提交） ====================
 
     /**
      * 氛围配置的**草稿快照**：设置页打开时 {@link #snapshot()} 取一份，

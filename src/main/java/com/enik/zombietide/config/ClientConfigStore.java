@@ -1,120 +1,110 @@
 package com.enik.zombietide.config;
 
 import com.enik.zombietide.ModLog;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import net.neoforged.fml.loading.FMLPaths;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
- * 【v0.2.186】客户端配置的**单一 JSON 文件**：{@code config/enik_zombietide-client.json}。
- * <p>把原先两个 properties（{@code -hud.properties} / {@code -atmosphere.properties}）合并，
- * 结构如下：
+ * 【v0.2.187】客户端配置的**单一 TOML 文件**：{@code config/enik_zombietide-client.toml}。
+ * <p>把原先两个 properties（{@code -hud.properties} / {@code -atmosphere.properties}）合并：
  * <pre>{@code
- * {
- *   "hud": { "hudEnabled": true, "hudX": 5, ... },
- *   "atmosphere": { "atmosphereEnabled": true, "intensity": 1.0, ... }
- * }
+ * [hud]
+ * # DAY X 左上角 X 坐标
+ * hudX = 5
+ *
+ * [atmosphere]
+ * # 总开关
+ * atmosphereEnabled = true
  * }</pre>
- * <p><b>为什么不能和世界配置合并成一个文件</b>：世界配置跟随存档（每个存档一套、OP 共享），
- * 客户端配置是全机全局（每个玩家自己的偏好，换存档仍保留）。两者生命周期不同，
- * 合并会导致「换存档 HUD 位置被重置」或「复制存档丢失世界配置」。
- * <p>写入采用「读-改-写整份」：改一个段时保留另一个段，避免互相覆盖。
+ * <p>TOML 原生支持 {@code #} 注释，每项上方都有中文说明。
+ * <p><b>为什么不能和世界配置合并</b>：世界配置跟随存档（每存档一套、OP 共享），
+ * 客户端配置是全机全局（每个玩家自己的偏好，换存档仍保留）。
+ * <p>写入方式：按 {@code [section]} 切段，替换目标段后整份重写，因此改 hud 不会动 atmosphere。
  * <p>旧 properties 会在首次读取时自动迁移（迁移后不删除，留作备份）。
  */
 public final class ClientConfigStore {
 
-    private static final Gson GSON = new GsonBuilder()
-            .setPrettyPrinting()
-            .disableHtmlEscaping()
-            .create();
-    private static final Path FILE = FMLPaths.CONFIGDIR.get().resolve("enik_zombietide-client.json");
+    private static final Path FILE = FMLPaths.CONFIGDIR.get().resolve("enik_zombietide-client.toml");
 
-    /** 整份 JSON 的内存缓存 */
-    private static JsonObject cache;
+    /** 段名 -> 段内原始行（含注释，不含 [section] 标题） */
+    private static LinkedHashMap<String, List<String>> cache;
 
     private ClientConfigStore() {
     }
 
-    /** 读某个段；不存在时返回空对象（调用方据此判断需要迁移） */
-    public static synchronized JsonObject section(String name) {
-        JsonObject root = root();
-        if (root.has(name) && root.get(name).isJsonObject()) {
-            return root.getAsJsonObject(name).deepCopy();
-        }
-        return new JsonObject();
+    /** 某段的原始行；不存在返回空列表 */
+    public static synchronized List<String> section(String name) {
+        load();
+        return cache.getOrDefault(name, List.of());
     }
 
-    /** 写入某个段（保留其它段），立即落盘 */
-    public static synchronized void putSection(String name, JsonObject data) {
-        JsonObject root = root();
-        root.add(name, data);
-        write(root);
+    /** 段是否存在（用于判断是否需要从旧 properties 迁移） */
+    public static synchronized boolean hasSection(String name) {
+        return !section(name).isEmpty();
     }
 
-    private static JsonObject root() {
-        if (cache != null) return cache;
-        if (Files.exists(FILE)) {
-            try {
-                String text = Files.readString(FILE, StandardCharsets.UTF_8);
-                var parsed = JsonParser.parseString(text);
-                if (parsed.isJsonObject()) {
-                    cache = parsed.getAsJsonObject();
-                    return cache;
+    /** 写入某段（保留其它段），立即落盘 */
+    public static synchronized void putSection(String name, List<String> lines) {
+        load();
+        cache.put(name, new ArrayList<>(lines));
+        flush();
+    }
+
+    /** 把某段解析成扁平键值表（交给 {@link TomlFile} 处理语法） */
+    public static synchronized Map<String, String> values(String name) {
+        List<String> lines = section(name);
+        if (lines.isEmpty()) return Map.of();
+        StringBuilder sb = new StringBuilder("[").append(name).append("]\n");
+        for (String line : lines) sb.append(line).append('\n');
+        return TomlFile.parse(sb.toString());
+    }
+
+    private static void load() {
+        if (cache != null) return;
+        cache = new LinkedHashMap<>();
+        if (!Files.exists(FILE)) return;
+        try {
+            String cur = "";
+            List<String> buf = new ArrayList<>();
+            for (String raw : Files.readAllLines(FILE, StandardCharsets.UTF_8)) {
+                String t = raw.trim();
+                if (t.startsWith("[") && t.endsWith("]")) {
+                    if (!cur.isEmpty()) cache.put(cur, buf);
+                    cur = t.substring(1, t.length() - 1).trim();
+                    buf = new ArrayList<>();
+                } else if (!cur.isEmpty()) {
+                    buf.add(raw);
                 }
-            } catch (Exception e) {
-                ModLog.warn("[Zombietide] 读取客户端配置失败，将重建: {}", e.toString());
             }
+            if (!cur.isEmpty()) cache.put(cur, buf);
+        } catch (Exception e) {
+            ModLog.warn("[Zombietide] 读取客户端配置失败，将重建: {}", e.toString());
+            cache = new LinkedHashMap<>();
         }
-        cache = new JsonObject();
-        return cache;
     }
 
-    private static void write(JsonObject root) {
+    private static void flush() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("# Zombietide 本机配置（TOML）\n");
+        sb.append("# 只影响本机显示，不随存档变化；可直接改，重进游戏生效。\n");
+        sb.append("# 删掉某个键 = 使用默认值。\n\n");
+        for (Map.Entry<String, List<String>> e : cache.entrySet()) {
+            sb.append('[').append(e.getKey()).append("]\n");
+            for (String line : e.getValue()) sb.append(line).append('\n');
+            sb.append('\n');
+        }
         try {
             Files.createDirectories(FILE.getParent());
-            Files.writeString(FILE, GSON.toJson(root), StandardCharsets.UTF_8);
+            Files.writeString(FILE, sb.toString(), StandardCharsets.UTF_8);
         } catch (Exception e) {
             ModLog.warn("[Zombietide] 保存客户端配置失败: {}", e.toString());
-        }
-    }
-
-    // ---------- 取值辅助：缺失或类型不符时回退默认 ----------
-
-    public static boolean bool(JsonObject o, String key, boolean def) {
-        try {
-            return o.has(key) ? o.get(key).getAsBoolean() : def;
-        } catch (Exception e) {
-            return def;
-        }
-    }
-
-    public static int integer(JsonObject o, String key, int def) {
-        try {
-            return o.has(key) ? o.get(key).getAsInt() : def;
-        } catch (Exception e) {
-            return def;
-        }
-    }
-
-    public static float flt(JsonObject o, String key, float def) {
-        try {
-            return o.has(key) ? o.get(key).getAsFloat() : def;
-        } catch (Exception e) {
-            return def;
-        }
-    }
-
-    public static String str(JsonObject o, String key, String def) {
-        try {
-            return o.has(key) ? o.get(key).getAsString() : def;
-        } catch (Exception e) {
-            return def;
         }
     }
 }

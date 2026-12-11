@@ -3,7 +3,6 @@ package com.enik.zombietide.config;
 import com.enik.zombietide.ModLog;
 
 import com.enik.zombietide.EnikZombietide;
-import com.google.gson.JsonObject;
 import net.neoforged.fml.loading.FMLPaths;
 
 import java.io.IOException;
@@ -106,35 +105,35 @@ public final class ClientHudConfig {
     }
 
     /**
-     * 【v0.2.186】从 {@code enik_zombietide-client.json} 的 {@code hud} 段读取。
-     * <p>段不存在（首次升级）时：从旧的 {@code -hud.properties} 读一次并写进 JSON，
+     * 【v0.2.187】从 {@code enik_zombietide-client.toml} 的 {@code [hud]} 段读取。
+     * <p>段不存在（首次升级）时：从旧的 {@code -hud.properties} 读一次并写入 TOML，
      * 旧文件保留（不删，防止玩家改过的值丢失）。
      */
     private static ZombietideConfig.HudConfig load() {
         ZombietideConfig.HudConfig d = ZombietideConfig.HudConfig.defaults();
-        JsonObject o = ClientConfigStore.section("hud");
-        if (o.size() == 0) {
+        if (!ClientConfigStore.hasSection("hud")) {
             ZombietideConfig.HudConfig migrated = loadLegacyProperties();
-            save(migrated);   // 迁移落盘
+            save(migrated);
             return migrated;
         }
+        java.util.Map<String, String> m = ClientConfigStore.values("hud");
         return new ZombietideConfig.HudConfig(
-                ClientConfigStore.bool(o, "hudEnabled", d.hudEnabled()),
-                ClientConfigStore.bool(o, "showVillagerHorde", d.showVillagerHorde()),
-                ClientConfigStore.str(o, "hudPosition", d.hudPosition()),
-                ClientConfigStore.integer(o, "hudX", d.hudX()),
-                ClientConfigStore.integer(o, "hudY", d.hudY()),
-                ClientConfigStore.integer(o, "villagerHordeX", d.villagerHordeX()),
-                ClientConfigStore.integer(o, "villagerHordeY", d.villagerHordeY()),
-                ClientConfigStore.flt(o, "hudScale", d.hudScale()),
-                ClientConfigStore.flt(o, "villagerHordeScale", d.villagerHordeScale()),
-                ClientConfigStore.bool(o, "hudBold", d.hudBold()),
-                ClientConfigStore.bool(o, "villagerHordeBold", d.villagerHordeBold()),
-                ClientConfigStore.integer(o, "villagerHordeDisplayRange", d.villagerHordeDisplayRange()),
-                ClientConfigStore.integer(o, "villagerHordeMaxEntries", d.villagerHordeMaxEntries()),
-                ClientConfigStore.integer(o, "zombieFaceX", d.zombieFaceX()),
-                ClientConfigStore.integer(o, "zombieFaceY", d.zombieFaceY()),
-                ClientConfigStore.integer(o, "zombieFaceSize", d.zombieFaceSize())
+                TomlFile.bool(m, "hudEnabled", d.hudEnabled()),
+                TomlFile.bool(m, "showVillagerHorde", d.showVillagerHorde()),
+                TomlFile.str(m, "hudPosition", d.hudPosition()),
+                TomlFile.integer(m, "hudX", d.hudX()),
+                TomlFile.integer(m, "hudY", d.hudY()),
+                TomlFile.integer(m, "villagerHordeX", d.villagerHordeX()),
+                TomlFile.integer(m, "villagerHordeY", d.villagerHordeY()),
+                TomlFile.flt(m, "hudScale", d.hudScale()),
+                TomlFile.flt(m, "villagerHordeScale", d.villagerHordeScale()),
+                TomlFile.bool(m, "hudBold", d.hudBold()),
+                TomlFile.bool(m, "villagerHordeBold", d.villagerHordeBold()),
+                TomlFile.integer(m, "villagerHordeDisplayRange", d.villagerHordeDisplayRange()),
+                TomlFile.integer(m, "villagerHordeMaxEntries", d.villagerHordeMaxEntries()),
+                TomlFile.integer(m, "zombieFaceX", d.zombieFaceX()),
+                TomlFile.integer(m, "zombieFaceY", d.zombieFaceY()),
+                TomlFile.integer(m, "zombieFaceSize", d.zombieFaceSize())
         );
     }
 
@@ -170,26 +169,42 @@ public final class ClientHudConfig {
         );
     }
 
-    /** 【v0.2.186】写进 {@code enik_zombietide-client.json} 的 {@code hud} 段 */
+    /** 【v0.2.187】写进 {@code enik_zombietide-client.toml} 的 {@code [hud]} 段（带中文注释） */
     private static void save(ZombietideConfig.HudConfig hud) {
-        JsonObject o = new JsonObject();
-        o.addProperty("hudEnabled", hud.hudEnabled());
-        o.addProperty("showVillagerHorde", hud.showVillagerHorde());
-        o.addProperty("hudPosition", hud.hudPosition());
-        o.addProperty("hudX", hud.hudX());
-        o.addProperty("hudY", hud.hudY());
-        o.addProperty("villagerHordeX", hud.villagerHordeX());
-        o.addProperty("villagerHordeY", hud.villagerHordeY());
-        o.addProperty("hudScale", hud.hudScale());
-        o.addProperty("villagerHordeScale", hud.villagerHordeScale());
-        o.addProperty("hudBold", hud.hudBold());
-        o.addProperty("villagerHordeBold", hud.villagerHordeBold());
-        o.addProperty("villagerHordeDisplayRange", hud.villagerHordeDisplayRange());
-        o.addProperty("villagerHordeMaxEntries", hud.villagerHordeMaxEntries());
-        o.addProperty("zombieFaceX", hud.zombieFaceX());
-        o.addProperty("zombieFaceY", hud.zombieFaceY());
-        o.addProperty("zombieFaceSize", hud.zombieFaceSize());
-        ClientConfigStore.putSection("hud", o);
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        lines.add("# HUD 总开关");
+        lines.add("hudEnabled = " + hud.hudEnabled());
+        lines.add("# （遗留字段，已不参与显示）");
+        lines.add("showVillagerHorde = " + hud.showVillagerHorde());
+        lines.add("# （遗留字段，位置由 hudX/hudY 决定）");
+        lines.add("hudPosition = " + TomlFile.quote(hud.hudPosition()));
+        lines.add("# DAY X 左上角 X 坐标");
+        lines.add("hudX = " + hud.hudX());
+        lines.add("# DAY X 左上角 Y 坐标");
+        lines.add("hudY = " + hud.hudY());
+        lines.add("# 村民列表 X 坐标");
+        lines.add("villagerHordeX = " + hud.villagerHordeX());
+        lines.add("# 村民列表 Y 坐标");
+        lines.add("villagerHordeY = " + hud.villagerHordeY());
+        lines.add("# DAY X 缩放倍数");
+        lines.add("hudScale = " + hud.hudScale());
+        lines.add("# 村民列表缩放倍数");
+        lines.add("villagerHordeScale = " + hud.villagerHordeScale());
+        lines.add("# DAY X 粗体");
+        lines.add("hudBold = " + hud.hudBold());
+        lines.add("# 村民列表粗体");
+        lines.add("villagerHordeBold = " + hud.villagerHordeBold());
+        lines.add("# 村民列表显示距离上限（格）");
+        lines.add("villagerHordeDisplayRange = " + hud.villagerHordeDisplayRange());
+        lines.add("# 村民列表最多显示条数");
+        lines.add("villagerHordeMaxEntries = " + hud.villagerHordeMaxEntries());
+        lines.add("# 僵尸脸 X 坐标（-1 = 水平居中）");
+        lines.add("zombieFaceX = " + hud.zombieFaceX());
+        lines.add("# 僵尸脸 Y 坐标");
+        lines.add("zombieFaceY = " + hud.zombieFaceY());
+        lines.add("# 僵尸脸边长（像素，20~80）");
+        lines.add("zombieFaceSize = " + hud.zombieFaceSize());
+        ClientConfigStore.putSection("hud", lines);
     }
 
     private static String str(Properties p, String key, String def) {
