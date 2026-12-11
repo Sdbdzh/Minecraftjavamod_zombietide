@@ -559,28 +559,13 @@ public class ZombietideHud {
         int debt = bloodDebtFor(playerUuid);
         int alive = aliveHordeZombiesFor(playerUuid);
         boolean waveActive = Boolean.TRUE.equals(syncedWaveActive.get(playerUuid));
-        boolean showDebt = ClientHudConfig.showDebt() && debt > 0;
-        // 【v0.2.182】僵尸数已移到僵尸脸下方显示（「剩余僵尸：N」），次行不再重复
-        boolean showAlive = false;
-        // 【v0.2.172 阶段 3】波次进行中标记：即使血债为 0、附近没僵尸，也明确告诉玩家「尸潮正在发生」。
-        // 解决「触发后看不出现在是不是尸潮中」——此前只能靠 DAY X 红字猜。
-        boolean showWaveTag = waveActive;
-        if (showDebt || showAlive || showWaveTag) {
-            StringBuilder sub = new StringBuilder();
-            if (showWaveTag) {
-                sub.append("§c").append(net.minecraft.network.chat.Component
-                        .translatable("zombietide.hud.wave_active").getString());
-            }
-            if (showDebt) {
-                if (sub.length() > 0) sub.append("§7 · ");
-                sub.append("§c血债 ").append(debt);
-            }
-            if (showAlive) {
-                if (sub.length() > 0) sub.append("§7 · ");
-                sub.append("§c僵尸 ").append(alive);
-            }
+        // 【v0.2.191】次行只保留血债，且**只在非波次时显示**：
+        // - 「尸潮进行中」文字已删除——僵尸脸只在波次期间出现，本身已经表达了该状态，文字是冗余；
+        // - 波次中让位给僵尸脸部件，避免「当前波次」与「下一波追加」两个时间尺度挤在同一处。
+        boolean showDebt = ClientHudConfig.showDebt() && debt > 0 && !waveActive;
+        if (showDebt) {
             int subY = y + Math.round(10 * dayScale);
-            guiGraphics.drawString(minecraft.font, sub.toString(), x, subY, 0xFFFFFF, false);
+            guiGraphics.drawString(minecraft.font, "§c血债 " + debt, x, subY, 0xFFFFFF, false);
         }
 
         // ==================== 僵尸脸部件（v0.2.182） ====================
