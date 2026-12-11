@@ -42,6 +42,17 @@ public class ZombietideHud {
      */
     private static boolean layoutPreview = false;
 
+    /** 【v0.2.181】进入示例模式前的**真实村民数据备份**：示例模式必须先把真实列表清空，
+     *  否则真实村民与三个假村民会混在一起显示，而包围盒只按 3 行算 → 框对不上。 */
+    private static Map<UUID, Integer> backupVillagerModDays;
+    private static Map<UUID, String> backupVillagerProfessions;
+    private static Map<UUID, double[]> backupVillagerPos;
+    private static Map<UUID, Boolean> backupVillagerWaveActive;
+    private static Map<UUID, Float> backupVillagerHordeProgress;
+    private static Map<UUID, Boolean> backupVillagerHordeDayToday;
+    /** 【v0.2.181】进入示例模式前的本玩家 waveActive 原值（进入时强制 false） */
+    private static Boolean backupWaveActive;
+
     /** 【v0.2.178】【v0.2.179 修正】进入示例模式：只写 HUD **显示**需要的字段。
      *  <p><b>绝不能塞 {@code syncedWaveActive}</b>：它同时是氛围系统（{@code ZombietideAtmosphere}
      *  的事件层）与镜头下沉的触发源——一塞就会「屏幕变红 + 视角下沉」。
@@ -50,10 +61,29 @@ public class ZombietideHud {
      */
     public static void enterLayoutPreview(UUID playerUuid) {
         layoutPreview = true;
+        // 【v0.2.181】若真实正处在尸潮中（waveActive=true），镜头下沉会继续抖动、
+        // 氛围也会被事件层激活 → 进入编辑前先备份并强制置 false，退出时恢复。
+        backupWaveActive = syncedWaveActive.get(playerUuid);
+        syncedWaveActive.put(playerUuid, false);
         syncedModDays.put(playerUuid, 12);
         syncedHordeDayToday.put(playerUuid, true);   // 让 DAY 12 显示为尸潮日红
         syncedDebt.put(playerUuid, 12);              // 次行：血债 12
         syncedHordeProgress.put(playerUuid, 1.0F);
+
+        // 【v0.2.181】先备份并清空**真实**村民数据——否则真实村民会留在列表里，
+        // 与下面三个假村民一起渲染（框只按 3 行算，必然对不上）。
+        backupVillagerModDays = new HashMap<>(villagerModDays);
+        backupVillagerProfessions = new HashMap<>(villagerProfessions);
+        backupVillagerPos = new HashMap<>(villagerPos);
+        backupVillagerWaveActive = new HashMap<>(villagerWaveActive);
+        backupVillagerHordeProgress = new HashMap<>(villagerHordeProgress);
+        backupVillagerHordeDayToday = new HashMap<>(villagerHordeDayToday);
+        villagerModDays.clear();
+        villagerProfessions.clear();
+        villagerPos.clear();
+        villagerWaveActive.clear();
+        villagerHordeProgress.clear();
+        villagerHordeDayToday.clear();
 
         // 村民列表：三个假村民，位置设在玩家附近（保证落在显示距离内）
         var mc = net.minecraft.client.Minecraft.getInstance();
@@ -76,17 +106,39 @@ public class ZombietideHud {
     /** 【v0.2.178】退出示例模式：清掉假村民，让服务端下发覆盖回主 HUD 真实值 */
     public static void exitLayoutPreview() {
         layoutPreview = false;
+        // 恢复本玩家的 waveActive（进入时被强制置 false）
+        var mcPlayer = net.minecraft.client.Minecraft.getInstance().player;
+        if (mcPlayer != null) {
+            if (backupWaveActive != null) {
+                syncedWaveActive.put(mcPlayer.getUUID(), backupWaveActive);
+            } else {
+                syncedWaveActive.remove(mcPlayer.getUUID());
+            }
+        }
+        backupWaveActive = null;
+        // 清掉全部村民数据（含三个假村民），再把进入前的真实数据放回去
+        villagerModDays.clear();
+        villagerProfessions.clear();
+        villagerPos.clear();
+        villagerWaveActive.clear();
+        villagerHordeProgress.clear();
+        villagerHordeDayToday.clear();
+        if (backupVillagerModDays != null) {
+            villagerModDays.putAll(backupVillagerModDays);
+            villagerProfessions.putAll(backupVillagerProfessions);
+            villagerPos.putAll(backupVillagerPos);
+            villagerWaveActive.putAll(backupVillagerWaveActive);
+            villagerHordeProgress.putAll(backupVillagerHordeProgress);
+            villagerHordeDayToday.putAll(backupVillagerHordeDayToday);
+            backupVillagerModDays = null;
+            backupVillagerProfessions = null;
+            backupVillagerPos = null;
+            backupVillagerWaveActive = null;
+            backupVillagerHordeProgress = null;
+            backupVillagerHordeDayToday = null;
+        }
         // 主 HUD 的假值（modDay / hordeDayToday / debt / progress）不清：
         // 服务端每秒同步一次，下一次下发就会覆盖回真实值；清了反而会短暂显示「DAY --」。
-        for (int i = 0; i < 3; i++) {
-            UUID vid = UUID.nameUUIDFromBytes(("zombietide_preview_villager_" + i).getBytes());
-            villagerModDays.remove(vid);
-            villagerProfessions.remove(vid);
-            villagerPos.remove(vid);
-            villagerWaveActive.remove(vid);
-            villagerHordeProgress.remove(vid);
-            villagerHordeDayToday.remove(vid);
-        }
     }
 
     /** 【v0.2.179】当前是否处于 HUD 位置编辑的示例模式（氛围系统据此暂停） */
