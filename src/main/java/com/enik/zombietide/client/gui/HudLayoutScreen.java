@@ -1,6 +1,5 @@
 package com.enik.zombietide.client.gui;
 
-import com.enik.zombietide.client.ZombietideHud;
 import com.enik.zombietide.client.gui.settings.control.FlatButton;
 import com.enik.zombietide.config.ClientHudConfig;
 import com.enik.zombietide.config.ZombietideConfig;
@@ -11,8 +10,9 @@ import net.minecraft.network.chat.Component;
 
 /**
  * 【v0.2.176】HUD 拖拽编辑界面。
- * <p>由设置页「HUD → 调整位置」进入：显示真实 HUD（用当前内存配置渲染，所见即所得），
- * 鼠标可直接拖动两个部件：
+ * <p>由设置页「HUD → 调整位置」进入：绘制**固定示例**（不是真实数据——真实村民列表通常是空的，
+ * 空列表既看不到边界也无法拖动）；示例沿用当前配置的**坐标 / 缩放 / 粗体**，位置即最终位置。
+ * <p>鼠标可直接拖动两个部件：
  * <ul>
  *   <li>① DAY X 主 HUD（{@code hudX/hudY}）</li>
  *   <li>② 村民尸潮列表（{@code villagerHordeX/villagerHordeY}）</li>
@@ -75,10 +75,10 @@ public class HudLayoutScreen extends Screen {
         // 顶部提示
         g.drawString(this.font, tr("zombietide.hudlayout.hint"), 8, 8, 0xFFFF55, true);
 
-        // 真实 HUD（位置来自内存配置）——实现真正的「所见即所得」
-        ZombietideHud.render(g, this.minecraft);
+        // 【v0.2.177】画**示例**（不是真实 HUD）：真实村民列表通常是空的，看不到也没法拖
+        drawSampleHud(g);
 
-        // 可拖动区域描边（淡青），让玩家知道哪里能按
+        // 可拖动区域描边（淡青），尺寸与示例内容一致，不再按 maxEntries 撑大
         drawDragBox(g, this.hudX, this.hudY, mainW(), mainH(), 0x6600FFFF);
         drawDragBox(g, this.villagerX, this.villagerY, villagerW(), villagerH(), 0x6600FFFF);
 
@@ -94,23 +94,72 @@ public class HudLayoutScreen extends Screen {
         g.fill(x + w - 1, y, x + w, y + h, color);
     }
 
-    /** 主 HUD 的近似包围盒宽高（含缩放） */
+    // ---------- 示例内容（固定文本，长度可控，框就按它算） ----------
+
+    private static final String SAMPLE_DAY = "DAY 12";
+    private static final String SAMPLE_SUB = "血债 12 · 僵尸 8";
+    private static final String[] SAMPLE_VILLAGERS = {
+            "村民 A · 120m", "村民 B · 85m", "村民 C · 60m"
+    };
+    /** 村民示例固定 3 行：只用来标定位置，不按 maxEntries 撑高（那会把可移动范围挤没） */
+    private static final int SAMPLE_VILLAGER_ROWS = 3;
+
+    /** 主 HUD 包围盒：宽度取两行示例的较宽者，高度 = 标题行 + 次行间距 */
     private int mainW() {
-        return (int) (120 * this.baseline.hudScale());
+        int w = Math.max(this.font.width(SAMPLE_DAY), this.font.width(SAMPLE_SUB));
+        return (int) ((w + 2) * this.baseline.hudScale());
     }
 
     private int mainH() {
-        return (int) (28 * this.baseline.hudScale());
+        // 行高 + 次行下移 10（与 ZombietideHud 的 subY = y + 10*scale 一致）
+        return (int) ((this.font.lineHeight + 10 + 2) * this.baseline.hudScale());
     }
 
-    /** 村民列表包围盒（宽度按最长行估，高度按最大条数） */
+    /** 村民列表包围盒：宽度取最长示例行，高度固定 3 行 */
     private int villagerW() {
-        return (int) (240 * this.baseline.villagerHordeScale());
+        int w = 0;
+        for (String line : SAMPLE_VILLAGERS) {
+            w = Math.max(w, this.font.width(line));
+        }
+        return (int) ((w + 4) * this.baseline.villagerHordeScale());
     }
 
     private int villagerH() {
-        int rows = Math.max(1, this.baseline.villagerHordeMaxEntries());
-        return (int) (rows * (this.font.lineHeight + 2) * this.baseline.villagerHordeScale());
+        int rowOffset = this.font.lineHeight + 2;
+        return (int) ((SAMPLE_VILLAGER_ROWS * rowOffset + 2) * this.baseline.villagerHordeScale());
+    }
+
+    /**
+     * 【v0.2.177】绘制固定示例 HUD。
+     * <p>坐标 / 缩放 / 粗体都取自当前配置，所以玩家看到的就是最终位置与大小；
+     * 内容用固定文本，避免「村民列表恰好为空 → 完全看不到东西」的尴尬。
+     */
+    private void drawSampleHud(GuiGraphics g) {
+        var hud = ClientHudConfig.get();
+
+        // ---- 主 HUD：标题 + 次行 ----
+        float ds = hud.hudScale();
+        g.pose().pushPose();
+        g.pose().scale(ds, ds, 1.0F);
+        int dx = (int) (this.hudX / ds);
+        int dy = (int) (this.hudY / ds);
+        String dayText = "§r" + (hud.hudBold() ? "§l" : "") + SAMPLE_DAY;
+        g.drawString(this.font, dayText, dx, dy, 0xFFFF5555, false);
+        g.drawString(this.font, SAMPLE_SUB, dx, dy + 10, 0xFFDDDDDD, false);
+        g.pose().popPose();
+
+        // ---- 村民列表：3 行示例 ----
+        float vs = hud.villagerHordeScale();
+        g.pose().pushPose();
+        g.pose().scale(vs, vs, 1.0F);
+        int vx = (int) (this.villagerX / vs);
+        int vy = (int) (this.villagerY / vs);
+        int rowOffset = this.font.lineHeight + 2;
+        for (int i = 0; i < SAMPLE_VILLAGERS.length; i++) {
+            String line = "§a" + (hud.villagerHordeBold() ? "§l" : "") + SAMPLE_VILLAGERS[i];
+            g.drawString(this.font, line, vx, vy + i * rowOffset, 0xFFAAAAAA, false);
+        }
+        g.pose().popPose();
     }
 
     @Override
