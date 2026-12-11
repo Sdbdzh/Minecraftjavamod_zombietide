@@ -3,6 +3,7 @@ package com.enik.zombietide.config;
 import com.enik.zombietide.ModLog;
 
 import com.enik.zombietide.EnikZombietide;
+import com.google.gson.JsonObject;
 import net.neoforged.fml.loading.FMLPaths;
 
 import java.io.IOException;
@@ -104,26 +105,55 @@ public final class ClientHudConfig {
         if (cached != null) save(cached);
     }
 
+    /**
+     * 【v0.2.186】从 {@code enik_zombietide-client.json} 的 {@code hud} 段读取。
+     * <p>段不存在（首次升级）时：从旧的 {@code -hud.properties} 读一次并写进 JSON，
+     * 旧文件保留（不删，防止玩家改过的值丢失）。
+     */
     private static ZombietideConfig.HudConfig load() {
         ZombietideConfig.HudConfig d = ZombietideConfig.HudConfig.defaults();
-        if (!Files.exists(FILE)) {
-            save(d);
-            return d;
+        JsonObject o = ClientConfigStore.section("hud");
+        if (o.size() == 0) {
+            ZombietideConfig.HudConfig migrated = loadLegacyProperties();
+            save(migrated);   // 迁移落盘
+            return migrated;
         }
+        return new ZombietideConfig.HudConfig(
+                ClientConfigStore.bool(o, "hudEnabled", d.hudEnabled()),
+                ClientConfigStore.bool(o, "showVillagerHorde", d.showVillagerHorde()),
+                ClientConfigStore.str(o, "hudPosition", d.hudPosition()),
+                ClientConfigStore.integer(o, "hudX", d.hudX()),
+                ClientConfigStore.integer(o, "hudY", d.hudY()),
+                ClientConfigStore.integer(o, "villagerHordeX", d.villagerHordeX()),
+                ClientConfigStore.integer(o, "villagerHordeY", d.villagerHordeY()),
+                ClientConfigStore.flt(o, "hudScale", d.hudScale()),
+                ClientConfigStore.flt(o, "villagerHordeScale", d.villagerHordeScale()),
+                ClientConfigStore.bool(o, "hudBold", d.hudBold()),
+                ClientConfigStore.bool(o, "villagerHordeBold", d.villagerHordeBold()),
+                ClientConfigStore.integer(o, "villagerHordeDisplayRange", d.villagerHordeDisplayRange()),
+                ClientConfigStore.integer(o, "villagerHordeMaxEntries", d.villagerHordeMaxEntries()),
+                ClientConfigStore.integer(o, "zombieFaceX", d.zombieFaceX()),
+                ClientConfigStore.integer(o, "zombieFaceY", d.zombieFaceY()),
+                ClientConfigStore.integer(o, "zombieFaceSize", d.zombieFaceSize())
+        );
+    }
+
+    /** 旧 properties 读取（仅用于一次性迁移） */
+    private static ZombietideConfig.HudConfig loadLegacyProperties() {
+        ZombietideConfig.HudConfig d = ZombietideConfig.HudConfig.defaults();
+        Path legacy = FMLPaths.CONFIGDIR.get().resolve("enik_zombietide-hud.properties");
+        if (!Files.exists(legacy)) return d;
         Properties p = new Properties();
-        try (InputStream in = Files.newInputStream(FILE)) {
+        try (InputStream in = Files.newInputStream(legacy)) {
             p.load(in);
         } catch (IOException e) {
-            ModLog.warn("[Zombietide] 读取本机 HUD 配置失败，使用默认值: {}", e.toString());
+            ModLog.warn("[Zombietide] 读取旧 HUD 配置失败，使用默认值: {}", e.toString());
             return d;
         }
-        dayGradientRed = bool(p, "dayGradientRed", true);
-        showDebt = bool(p, "showDebt", true);
-        showAliveCount = bool(p, "showAliveCount", true);
         return new ZombietideConfig.HudConfig(
                 bool(p, "hudEnabled", d.hudEnabled()),
                 bool(p, "showVillagerHorde", d.showVillagerHorde()),
-                p.getProperty("hudPosition", d.hudPosition()),
+                str(p, "hudPosition", d.hudPosition()),
                 intVal(p, "hudX", d.hudX()),
                 intVal(p, "hudY", d.hudY()),
                 intVal(p, "villagerHordeX", d.villagerHordeX()),
@@ -140,35 +170,31 @@ public final class ClientHudConfig {
         );
     }
 
+    /** 【v0.2.186】写进 {@code enik_zombietide-client.json} 的 {@code hud} 段 */
     private static void save(ZombietideConfig.HudConfig hud) {
-        Properties p = new Properties();
-        p.setProperty("hudEnabled", String.valueOf(hud.hudEnabled()));
-        p.setProperty("showVillagerHorde", String.valueOf(hud.showVillagerHorde()));
-        p.setProperty("hudPosition", hud.hudPosition() == null ? "top_left" : hud.hudPosition());
-        p.setProperty("hudX", String.valueOf(hud.hudX()));
-        p.setProperty("hudY", String.valueOf(hud.hudY()));
-        p.setProperty("villagerHordeX", String.valueOf(hud.villagerHordeX()));
-        p.setProperty("villagerHordeY", String.valueOf(hud.villagerHordeY()));
-        p.setProperty("hudScale", String.valueOf(hud.hudScale()));
-        p.setProperty("villagerHordeScale", String.valueOf(hud.villagerHordeScale()));
-        p.setProperty("hudBold", String.valueOf(hud.hudBold()));
-        p.setProperty("villagerHordeBold", String.valueOf(hud.villagerHordeBold()));
-        p.setProperty("villagerHordeDisplayRange", String.valueOf(hud.villagerHordeDisplayRange()));
-        p.setProperty("villagerHordeMaxEntries", String.valueOf(hud.villagerHordeMaxEntries()));
-        p.setProperty("zombieFaceX", String.valueOf(hud.zombieFaceX()));
-        p.setProperty("zombieFaceY", String.valueOf(hud.zombieFaceY()));
-        p.setProperty("zombieFaceSize", String.valueOf(hud.zombieFaceSize()));
-        p.setProperty("dayGradientRed", String.valueOf(dayGradientRed));
-        p.setProperty("showDebt", String.valueOf(showDebt));
-        p.setProperty("showAliveCount", String.valueOf(showAliveCount));
-        try {
-            Files.createDirectories(FILE.getParent());
-            try (OutputStream out = Files.newOutputStream(FILE)) {
-                p.store(out, "Zombietide client HUD settings (global, not per-world)");
-            }
-        } catch (IOException e) {
-            ModLog.warn("[Zombietide] 保存本机 HUD 配置失败: {}", e.toString());
-        }
+        JsonObject o = new JsonObject();
+        o.addProperty("hudEnabled", hud.hudEnabled());
+        o.addProperty("showVillagerHorde", hud.showVillagerHorde());
+        o.addProperty("hudPosition", hud.hudPosition());
+        o.addProperty("hudX", hud.hudX());
+        o.addProperty("hudY", hud.hudY());
+        o.addProperty("villagerHordeX", hud.villagerHordeX());
+        o.addProperty("villagerHordeY", hud.villagerHordeY());
+        o.addProperty("hudScale", hud.hudScale());
+        o.addProperty("villagerHordeScale", hud.villagerHordeScale());
+        o.addProperty("hudBold", hud.hudBold());
+        o.addProperty("villagerHordeBold", hud.villagerHordeBold());
+        o.addProperty("villagerHordeDisplayRange", hud.villagerHordeDisplayRange());
+        o.addProperty("villagerHordeMaxEntries", hud.villagerHordeMaxEntries());
+        o.addProperty("zombieFaceX", hud.zombieFaceX());
+        o.addProperty("zombieFaceY", hud.zombieFaceY());
+        o.addProperty("zombieFaceSize", hud.zombieFaceSize());
+        ClientConfigStore.putSection("hud", o);
+    }
+
+    private static String str(Properties p, String key, String def) {
+        String v = p.getProperty(key);
+        return v == null ? def : v.trim();
     }
 
     private static boolean bool(Properties p, String key, boolean def) {

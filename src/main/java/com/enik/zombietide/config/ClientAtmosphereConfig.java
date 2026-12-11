@@ -3,6 +3,7 @@ package com.enik.zombietide.config;
 import com.enik.zombietide.ModLog;
 
 import com.enik.zombietide.EnikZombietide;
+import com.google.gson.JsonObject;
 import net.neoforged.fml.loading.FMLPaths;
 
 import java.io.IOException;
@@ -143,53 +144,66 @@ public final class ClientAtmosphereConfig {
         save();
     }
 
+    /**
+     * 【v0.2.186】从 {@code enik_zombietide-client.json} 的 {@code atmosphere} 段读取。
+     * <p>段不存在（首次升级）时：从旧的 {@code -atmosphere.properties} 读一次并写进 JSON，
+     * 旧文件保留（不删，防止玩家改过的值丢失）。
+     */
     private static synchronized void ensureLoaded() {
         if (loaded) return;
         loaded = true;
-        if (!Files.exists(FILE)) {
-            save();
+        JsonObject o = ClientConfigStore.section("atmosphere");
+        if (o.size() == 0) {
+            loadLegacyProperties();
+            save();          // 迁移落盘
             return;
         }
+        atmosphereEnabled = ClientConfigStore.bool(o, "atmosphereEnabled", true);
+        fogEnabled = ClientConfigStore.bool(o, "fogEnabled", true);
+        cameraShakeEnabled = ClientConfigStore.bool(o, "cameraShakeEnabled", true);
+        flashEnabled = ClientConfigStore.bool(o, "flashEnabled", true);
+        borderEnabled = ClientConfigStore.bool(o, "borderEnabled", true);
+        bloodMoonEnabled = ClientConfigStore.bool(o, "bloodMoonEnabled", true);
+        intensity = ClientConfigStore.flt(o, "intensity", 1.0F);
+    }
+
+    /** 旧 properties 读取（仅用于一次性迁移） */
+    private static void loadLegacyProperties() {
+        if (!Files.exists(FILE)) return;
         Properties p = new Properties();
         try (InputStream in = Files.newInputStream(FILE)) {
             p.load(in);
         } catch (IOException e) {
-            ModLog.warn("[Zombietide] 读取氛围配置失败，使用默认值: {}", e.toString());
+            ModLog.warn("[Zombietide] 读取旧氛围配置失败，使用默认值: {}", e.toString());
             return;
         }
-        atmosphereEnabled = bool(p, "atmosphereEnabled", true);
-        fogEnabled = bool(p, "fogEnabled", true);
-        cameraShakeEnabled = bool(p, "cameraShakeEnabled", true);
-        flashEnabled = bool(p, "flashEnabled", true);
-        borderEnabled = bool(p, "borderEnabled", true);
-        bloodMoonEnabled = bool(p, "bloodMoonEnabled", true);
-        intensity = floatOf(p, "intensity", 1.0F);
+        atmosphereEnabled = bool(p, "atmosphereEnabled", atmosphereEnabled);
+        fogEnabled = bool(p, "fogEnabled", fogEnabled);
+        cameraShakeEnabled = bool(p, "cameraShakeEnabled", cameraShakeEnabled);
+        flashEnabled = bool(p, "flashEnabled", flashEnabled);
+        borderEnabled = bool(p, "borderEnabled", borderEnabled);
+        bloodMoonEnabled = bool(p, "bloodMoonEnabled", bloodMoonEnabled);
+        intensity = floatOf(p, "intensity", intensity);
     }
 
+    /** 【v0.2.186】写进 {@code enik_zombietide-client.json} 的 {@code atmosphere} 段 */
     private static void save() {
-        Properties p = new Properties();
-        p.setProperty("atmosphereEnabled", String.valueOf(atmosphereEnabled));
-        p.setProperty("fogEnabled", String.valueOf(fogEnabled));
-        p.setProperty("cameraShakeEnabled", String.valueOf(cameraShakeEnabled));
-        p.setProperty("flashEnabled", String.valueOf(flashEnabled));
-        p.setProperty("borderEnabled", String.valueOf(borderEnabled));
-        p.setProperty("bloodMoonEnabled", String.valueOf(bloodMoonEnabled));
-        p.setProperty("intensity", String.valueOf(intensity));
-        try {
-            Files.createDirectories(FILE.getParent());
-            try (OutputStream out = Files.newOutputStream(FILE)) {
-                p.store(out, "Zombietide client atmosphere settings (global, not per-world)");
-            }
-        } catch (IOException e) {
-            ModLog.warn("[Zombietide] 保存氛围配置失败: {}", e.toString());
-        }
+        JsonObject o = new JsonObject();
+        o.addProperty("atmosphereEnabled", atmosphereEnabled);
+        o.addProperty("fogEnabled", fogEnabled);
+        o.addProperty("cameraShakeEnabled", cameraShakeEnabled);
+        o.addProperty("flashEnabled", flashEnabled);
+        o.addProperty("borderEnabled", borderEnabled);
+        o.addProperty("bloodMoonEnabled", bloodMoonEnabled);
+        o.addProperty("intensity", intensity);
+        ClientConfigStore.putSection("atmosphere", o);
     }
 
     // ==================== 草稿（v0.2.174 两阶段提交） ====================
 
     /**
-     * 【v0.2.174】氛围配置的**草稿快照**：设置页打开时 {@link #snapshot()} 取一份，
-     * 改动只改草稿，点「应用/完成」才 {@link #apply(Draft)} 落盘，点「放弃」则从 baseline 重新拷贝。
+     * 氛围配置的**草稿快照**：设置页打开时 {@link #snapshot()} 取一份，
+     * 改动只改草稿，点「应用/完成」才 {@link #apply()} 落盘，点「放弃」则从 baseline 重新拷贝。
      * <p>原先 {@code set} / {@code setIntensity} / {@code setBloodMoon} 是 writer 里直接落盘，
      * 那样「放弃」撤销不了（盘已经写了）。
      */
@@ -200,7 +214,7 @@ public final class ClientAtmosphereConfig {
         public static Draft snapshot() {
             ensureLoaded();
             // 注意：Draft 的记录组件与外部类静态字段同名，在 record 内部必须用「类名.字段」
-            // 显式限定，否则 `intensity` 会被解析成 record 组件（实例成员）导致编译错误。
+            // 显式限定，否则 intensity 会被解析成 record 组件（实例成员）导致编译错误。
             return new Draft(ClientAtmosphereConfig.atmosphereEnabled, ClientAtmosphereConfig.fogEnabled,
                     ClientAtmosphereConfig.cameraShakeEnabled, ClientAtmosphereConfig.flashEnabled,
                     ClientAtmosphereConfig.borderEnabled, ClientAtmosphereConfig.bloodMoonEnabled,
@@ -210,14 +224,11 @@ public final class ClientAtmosphereConfig {
         /** 一次性把整份草稿落盘（设置页「应用/完成」时调用） */
         public void apply() {
             set(atmosphere, fog, shake, flash, border);
-            // 注意：Draft 的记录组件与外部类静态字段同名，必须用「类名.字段」显式限定，
-            // 否则 `intensity = …` 会被解析成对 final 记录组件赋值（编译错误）。
             ClientAtmosphereConfig.bloodMoonEnabled = bloodMoon;
             ClientAtmosphereConfig.intensity = Math.max(0.5F, Math.min(1.5F, intensity));
             ClientAtmosphereConfig.save();
         }
 
-        // ---- 草稿侧的 with*（不落盘） ----
         public Draft withAtmosphere(boolean v) { return new Draft(v, fog, shake, flash, border, bloodMoon, intensity); }
         public Draft withFog(boolean v) { return new Draft(atmosphere, v, shake, flash, border, bloodMoon, intensity); }
         public Draft withShake(boolean v) { return new Draft(atmosphere, fog, v, flash, border, bloodMoon, intensity); }
