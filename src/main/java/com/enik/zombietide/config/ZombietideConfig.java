@@ -232,8 +232,23 @@ public record ZombietideConfig(
                 Codec.BOOL.optionalFieldOf("spawnCallSound", true).forGetter(WarningConfig::spawnCallSound)
         ).apply(instance, WarningConfig::new));
 
+        /**
+         * 默认值 —— 按 2026-12-12 实机测试存档「新的世界」的警告提示开关状态对齐：
+         * 总开关开 / 标题关 / 触发音效关 / 屏蔽自然生成开 / 背景音乐关，
+         * 清晨提醒、四散音效、出生叫声保持开启（这三项在老存档里无键，缺省即 true）。
+         * <p>只影响**新存档**与缺失配置的读取；已有存档不会被覆盖。
+         */
         public static WarningConfig defaults() {
-            return new WarningConfig(true, true, true, true, true, true, true, true);
+            return new WarningConfig(
+                    true,    // warningEnabled    总开关：开
+                    false,   // warningTitle      触发标题：关
+                    false,   // warningSound      触发音效：关
+                    true,    // blockNaturalSpawn 屏蔽自然生成：开
+                    true,    // morningWarningSound 清晨提醒：开（老存档缺键默认 true）
+                    true,    // scatterSound      四散音效：开（老存档缺键默认 true）
+                    false,   // hordeBgmSound     尸潮背景音乐：关
+                    true     // spawnCallSound    出生叫声：开（老存档缺键默认 true）
+            );
         }
 
         public WarningConfig withWarningEnabled(boolean v) { return new WarningConfig(v, warningTitle, warningSound, blockNaturalSpawn, morningWarningSound, scatterSound, hordeBgmSound, spawnCallSound); }
