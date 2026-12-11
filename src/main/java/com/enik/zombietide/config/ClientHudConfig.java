@@ -89,6 +89,21 @@ public final class ClientHudConfig {
         save(hud);
     }
 
+    /**
+     * 【v0.2.176】只改内存缓存，**不写盘**。
+     * <p>HUD 拖拽编辑时每帧都会改坐标，若走 {@link #set} 会每帧写一次 properties 文件。
+     * 拖动过程用本方法，点「保存」时再 {@link #flush()}。
+     */
+    public static synchronized void setInMemory(ZombietideConfig.HudConfig hud) {
+        if (hud == null) return;
+        cached = hud;
+    }
+
+    /** 【v0.2.176】把当前内存缓存落盘（拖拽编辑「保存」用；「取消」应改用 {@link #set} 恢复） */
+    public static synchronized void flush() {
+        if (cached != null) save(cached);
+    }
+
     private static ZombietideConfig.HudConfig load() {
         ZombietideConfig.HudConfig d = ZombietideConfig.HudConfig.defaults();
         if (!Files.exists(FILE)) {

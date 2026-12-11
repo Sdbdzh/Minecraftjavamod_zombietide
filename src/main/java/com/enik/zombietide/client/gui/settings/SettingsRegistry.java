@@ -462,6 +462,8 @@ public final class SettingsRegistry {
 
     private static final List<SettingRow> HUD_ROWS = List.of(
             note("zombietide.settings.common.text18"),
+            // 【v0.2.176】进入 HUD 拖拽编辑界面（点一下关设置页、进专门的拖动界面）
+            opt(hudLayoutEntry()),
 
             section("zombietide.settings.common.text19"),
             opt(hBool("zombietide.settings.hud.item1.name", HudConfig::hudEnabled, HudConfig::withHudEnabled)),
@@ -590,6 +592,26 @@ public final class SettingsRegistry {
                 (h, v) -> h.setHud(set.apply(h.hud(), v)),
                 null, null,
                 h -> get.applyAsInt(h.baselineHud()));
+    }
+
+    /**
+     * 【v0.2.176】「调整 HUD 位置」入口：点击关闭设置页并打开拖拽编辑界面。
+     * <p>用 CYCLE 类型只是为了复用现有的扁平按钮控件（它需要 onPress 回调）；
+     * 点击不改变任何配置值，所以不会让 hasChanges() 变真。
+     */
+    private static OptionEntry hudLayoutEntry() {
+        return new OptionEntry("zombietide.settings.hud.item17.name", null, ControlType.CYCLE, 0, 0, 0,
+                SaveTarget.CLIENT_HUD,
+                h -> 0,
+                (h, v) -> { },
+                h -> tr("zombietide.settings.hud.item17.action"),
+                h -> {
+                    if (h instanceof net.minecraft.client.gui.screens.Screen screen
+                            && screen instanceof com.enik.zombietide.client.ZombietideSettingsScreen st) {
+                        st.openHudLayout();
+                    }
+                },
+                null);
     }
 
     /** DAY X 渐进红：字段在屏幕/ClientHudConfig 上，不在 HudConfig record 里 */

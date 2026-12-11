@@ -1409,6 +1409,12 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
         this.rebuildWidgets();
     }
 
+    /** 【v0.2.176】打开 HUD 拖拽编辑界面（由 HUD 页「调整位置」入口调用） */
+    public void openHudLayout() {
+        if (this.minecraft == null) return;
+        this.minecraft.setScreen(new com.enik.zombietide.client.gui.HudLayoutScreen(this));
+    }
+
     /** 【v0.2.174】完成 = 应用 + 关闭 */
     private void onDone() {
         applyAllDrafts();

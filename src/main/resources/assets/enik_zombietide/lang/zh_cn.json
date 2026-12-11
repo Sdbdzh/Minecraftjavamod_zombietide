@@ -367,5 +367,13 @@
   "zombietide.settings.preset.perf.high.name": "高性能",
   "zombietide.settings.preset.perf.high.desc": "批次间隔 150 · 每批 6 只 · 尝试 160 次",
   "zombietide.settings.preset.perf.high.tip": "刷得更快、峰值更高，适合配置好的机器。",
-  "zombietide.settings.banner.server_synced": "服务端的配置已更新，你未应用的改动已被覆盖"
+  "zombietide.settings.banner.server_synced": "服务端的配置已更新，你未应用的改动已被覆盖",
+  "zombietide.settings.hud.item17.name": "调整 HUD 位置",
+  "zombietide.settings.hud.item17.action": "调整位置 »",
+  "zombietide.settings.hud.item17.desc": "进入拖拽界面，用鼠标直接拖动 HUD",
+  "zombietide.settings.hud.item17.tip": "会暂时关闭设置页。拖动后点「保存」生效，点「取消」恢复原样。",
+  "zombietide.hudlayout.title": "调整 HUD 位置",
+  "zombietide.hudlayout.hint": "拖动屏幕上的 HUD 调整位置 · 青色框为可拖动区域 · 保存/取消在屏幕中央",
+  "zombietide.hudlayout.cancel": "取消",
+  "zombietide.hudlayout.save": "保存"
 }

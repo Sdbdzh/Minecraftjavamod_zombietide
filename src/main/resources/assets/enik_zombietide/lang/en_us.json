@@ -367,5 +367,13 @@
   "zombietide.settings.preset.perf.high.name": "High",
   "zombietide.settings.preset.perf.high.desc": "Interval 150 · 6 per batch · 160 attempts",
   "zombietide.settings.preset.perf.high.tip": "Faster spawns and higher peaks; for stronger machines.",
-  "zombietide.settings.banner.server_synced": "Server config was updated; your unapplied changes were overwritten"
+  "zombietide.settings.banner.server_synced": "Server config was updated; your unapplied changes were overwritten",
+  "zombietide.settings.hud.item17.name": "Adjust HUD position",
+  "zombietide.settings.hud.item17.action": "Adjust »",
+  "zombietide.settings.hud.item17.desc": "Open the drag editor and move the HUD with the mouse",
+  "zombietide.settings.hud.item17.tip": "Closes the settings screen temporarily. Click Save to apply, Cancel to revert.",
+  "zombietide.hudlayout.title": "Adjust HUD position",
+  "zombietide.hudlayout.hint": "Drag the HUD to reposition it · cyan boxes are draggable · Save/Cancel in the center",
+  "zombietide.hudlayout.cancel": "Cancel",
+  "zombietide.hudlayout.save": "Save"
 }
