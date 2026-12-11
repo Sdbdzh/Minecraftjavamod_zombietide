@@ -106,9 +106,17 @@ public class HudLayoutScreen extends Screen {
     private static final String SAMPLE_DAY = "DAY 12";
     /** 次行：示例模式下 {@code waveActive=false}，所以只显示「血债 12」（与真实渲染一致） */
     private static final String SAMPLE_SUB = "血债 12";
-    /** 与 ZombietideHud 村民行一致：职业 + DAY + 距离 */
+    /**
+     * 与 {@code ZombietideHud.render} 的村民行**逐字一致**的示例文本。
+     * <p>真实渲染是三段拼接（空格计入前一段）：
+     * {@code 职业 + " " + "DAY N" + " " + "距离M格"}，
+     * 例如「图书管理员 DAY 12 距离40格」。这里必须用同样格式，
+     * 否则包围盒宽度会与实际绘制对不上（v0.2.179 就错写成了 "40m"）。
+     */
     private static final String[] SAMPLE_VILLAGERS = {
-            "农民 DAY 12 12m", "铁匠 DAY 12 25m", "图书管理员 DAY 12 40m"
+            "农民 DAY 12 距离12格",
+            "铁匠 DAY 12 距离25格",
+            "图书管理员 DAY 12 距离40格"
     };
     /** 村民示例固定 3 行：只用来标定位置，不按 maxEntries 撑高（那会把可移动范围挤没） */
     private static final int SAMPLE_VILLAGER_ROWS = 3;
@@ -119,23 +127,34 @@ public class HudLayoutScreen extends Screen {
         return (int) ((w + 2) * this.baseline.hudScale());
     }
 
+    /**
+     * 主 HUD 包围盒高度：主行随 scale 放大，**次行不缩放**（ZombietideHud 次行在 popPose 之后
+     * 直接用屏幕坐标绘制），所以高度 = 次行下移(10*scale) + 次行自身行高(不缩放) + 1px 余量。
+     */
     private int mainH() {
-        // 主行 + 次行（次行下移 10，与 ZombietideHud 的 subY = y + 10*scale 一致）
-        return (int) ((this.font.lineHeight + 10 + 1) * this.baseline.hudScale());
+        int subOffset = Math.round(10 * this.baseline.hudScale());
+        return subOffset + this.font.lineHeight + 1;
     }
 
-    /** 村民列表包围盒：宽度取最长示例行，高度固定 3 行 */
+    /** 村民列表包围盒：宽度取最长示例行（文本已是真实格式） */
     private int villagerW() {
         int w = 0;
         for (String line : SAMPLE_VILLAGERS) {
             w = Math.max(w, this.font.width(line));
         }
-        return (int) ((w + 4) * this.baseline.villagerHordeScale());
+        return (int) ((w + 2) * this.baseline.villagerHordeScale());
     }
 
+    /**
+     * 村民列表包围盒高度。
+     * <p>注意真实渲染的 rowOffset 与首行偏移：{@code rowY = villagerY + rowOffset * (rowCount + 1)}，
+     * 即**第 1 行就在 villagerY + rowOffset**（不是 villagerY），所以总高要按 {@code rowOffset * (N + 1)} 算，
+     * 否则框会少一行（v0.2.179 的偏差来源之一）。
+     */
     private int villagerH() {
-        int rowOffset = this.font.lineHeight + 2;
-        return (int) ((SAMPLE_VILLAGER_ROWS * rowOffset + 2) * this.baseline.villagerHordeScale());
+        int rowOffset = (int) Math.ceil(Math.max(1, this.font.lineHeight)
+                * this.baseline.villagerHordeScale()) + 2;
+        return rowOffset * (SAMPLE_VILLAGER_ROWS + 1);
     }
 
     @Override
