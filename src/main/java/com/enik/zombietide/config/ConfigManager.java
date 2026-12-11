@@ -16,6 +16,9 @@ public class ConfigManager {
      * SavedData 通过 computeIfAbsent 加载，首次访问时若不存在则创建默认实例。
      */
     public static ZombietideConfigData getConfigData(ServerLevel level) {
+        // 【v0.2.188】必须在 computeIfAbsent **之前**注入：SavedData 的 load() 就在 computeIfAbsent 内部执行，
+        // 那时要用它拿存档根目录写 TOML。level::getServer 一定非空，比 ServerLifecycleHooks 可靠。
+        ZombietideConfigData.setServerSupplier(level::getServer);
         ZombietideConfigData data = level.getDataStorage().computeIfAbsent(
                 ZombietideConfigData.FACTORY,
                 ZombietideConfigData.ID

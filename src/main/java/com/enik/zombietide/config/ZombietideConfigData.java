@@ -87,10 +87,24 @@ public class ZombietideConfigData extends SavedData {
         }
     }
 
+    /**
+     * 【v0.2.188】服务器实例来源。
+     * <p>优先用 {@code ConfigManager} 注入的 {@code level::getServer}——它一定非空；
+     * 兜底才用 {@code ServerLifecycleHooks}（在某些初始化时机可能为 null，
+     * 那会导致「刚进存档找不到 toml」）。
+     */
+    private static java.util.function.Supplier<net.minecraft.server.MinecraftServer> serverSupplier =
+            net.neoforged.neoforge.server.ServerLifecycleHooks::getCurrentServer;
+
+    /** 【v0.2.188】由 {@code ConfigManager} 在首次取配置时注入（保证拿到非空 Server） */
+    public static void setServerSupplier(
+            java.util.function.Supplier<net.minecraft.server.MinecraftServer> supplier) {
+        if (supplier != null) serverSupplier = supplier;
+    }
+
     /** TOML 镜像路径：{@code <存档根>/enik_zombietide_config.toml}；拿不到服务器时返回 null */
     private static Path tomlMirrorPath() {
-        net.minecraft.server.MinecraftServer server =
-                net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        net.minecraft.server.MinecraftServer server = serverSupplier == null ? null : serverSupplier.get();
         if (server == null) return null;
         return server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)
                 .resolve("enik_zombietide_config.toml");
@@ -141,11 +155,19 @@ public class ZombietideConfigData extends SavedData {
         if (tryLoadTomlMirror()) return;
         // 兼容 v0.2.186 的 JSON 镜像：存在则迁移成 TOML（避免手改值丢失）
         if (tryMigrateLegacyJson()) return;
+
         if (tag == null || tag.isEmpty()) {
             this.config = ZombietideConfig.defaults();
-            return;
+        } else {
+            DataResult<ZombietideConfig> result = ZombietideConfig.CODEC.parse(NbtOps.INSTANCE, tag);
+            result.resultOrPartial(EnikZombietide.LOGGER::error)
+                    .ifPresent(config -> this.config = config);
         }
-        DataResult<ZombietideConfig> result = ZombietideConfig.CODEC.parse(NbtOps.INSTANCE, tag);
-        result.resultOrPartial(EnikZombietide.LOGGER::error).ifPresent(config -> this.config = config);
+        // 【v0.2.188】关键修复：从 .dat / 默认值加载后**立刻生成 TOML**。
+        // 原先只在 save() 里写，而 save() 要等 MC 自动保存（默认 5 分钟）或退出存档，
+        // 玩家刚进存档时根本找不到文件。
+        // 注意：若服务器实例尚未就绪（tomlMirrorPath 返回 null），这里会跳过，
+        // 后续 save() 仍会补写，不影响正确性。
+        writeTomlMirror();
     }
 }
