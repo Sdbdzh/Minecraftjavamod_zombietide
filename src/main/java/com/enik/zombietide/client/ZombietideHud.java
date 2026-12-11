@@ -68,6 +68,9 @@ public class ZombietideHud {
         syncedModDays.put(playerUuid, 12);
         syncedHordeDayToday.put(playerUuid, true);   // 让 DAY 12 显示为尸潮日红
         syncedDebt.put(playerUuid, 12);              // 次行：血债 12
+        // 【v0.2.182】僵尸脸下方的「剩余僵尸：N」也走同步表，示例值 8，
+        // 否则编辑界面会显示 0（看起来像没数据）。
+        syncedOwnAliveZombies.put(playerUuid, 8);
         syncedHordeProgress.put(playerUuid, 1.0F);
 
         // 【v0.2.181】先备份并清空**真实**村民数据——否则真实村民会留在列表里，
@@ -139,6 +142,60 @@ public class ZombietideHud {
         }
         // 主 HUD 的假值（modDay / hordeDayToday / debt / progress）不清：
         // 服务端每秒同步一次，下一次下发就会覆盖回真实值；清了反而会短暂显示「DAY --」。
+    }
+
+    /**
+     * 【v0.2.182】绘制僵尸脸 + 下方「剩余僵尸：N」。
+     * <p>贴图是 64×64 的僵尸皮肤：脸部前脸 UV (8,8) 8×8，帽子/头发层 UV (40,8) 8×8，
+     * 两层叠起来才是完整脸。用 {@code pose().scale(size/8)} 放大到配置的边长。
+     * <p>{@code zombieFaceX == -1} 表示水平居中（屏幕宽度变化时仍居中）。
+     */
+    private static void renderZombieFace(GuiGraphics guiGraphics, Minecraft minecraft,
+                                         ZombietideConfig.HudConfig hud, int aliveCount) {
+        net.minecraft.resources.ResourceLocation tex = zombieFaceTexture(minecraft);
+        if (tex == null) return;
+
+        int size = Math.max(8, hud.zombieFaceSize());
+        int faceX = hud.zombieFaceX() < 0
+                ? (minecraft.getWindow().getGuiScaledWidth() - size) / 2
+                : hud.zombieFaceX();
+        int faceY = hud.zombieFaceY();
+
+        guiGraphics.pose().pushPose();
+        guiGraphics.pose().translate(faceX, faceY, 0);
+        float sc = size / 8.0F;
+        guiGraphics.pose().scale(sc, sc, 1.0F);
+        // base layer（脸）+ hat layer（眼睛/嘴/头发）
+        guiGraphics.blit(tex, 0, 0, 8, 8, 8, 8, 64, 64);
+        guiGraphics.blit(tex, 0, 0, 40, 8, 8, 8, 64, 64);
+        guiGraphics.pose().popPose();
+
+        // 脸下方的剩余数量：与脸的水平中心对齐
+        String text = "§c剩余僵尸：" + aliveCount;
+        int tw = minecraft.font.width(text);
+        guiGraphics.drawString(minecraft.font, text,
+                faceX + (size - tw) / 2, faceY + size + 2, 0xFFFFFF, true);
+    }
+
+    /**
+     * 【v0.2.182】僵尸脸贴图探针：只缓存**实体**，贴图路径每次现取。
+     * <p>贴图路径是 {@code textures/entity/zombie/zombie.png} 这类**资源路径**，
+     * 实际内容由资源管理器按材质包优先级解析——所以玩家装了僵尸材质包，
+     * 这里画出来的就是材质包的脸，无需特殊处理。
+     */
+    private static net.minecraft.world.entity.monster.Zombie faceProbe;
+
+    /** 取僵尸脸的贴图路径（失败返回 null）；实体只构造一次 */
+    private static net.minecraft.resources.ResourceLocation zombieFaceTexture(
+            net.minecraft.client.Minecraft mc) {
+        if (mc.level == null) return null;
+        if (faceProbe == null) {
+            faceProbe = new net.minecraft.world.entity.monster.Zombie(
+                    net.minecraft.world.entity.EntityType.ZOMBIE, mc.level);
+        }
+        var renderer = mc.getEntityRenderDispatcher().getRenderer(faceProbe);
+        if (renderer == null) return null;
+        return renderer.getTextureLocation(faceProbe);
     }
 
     /** 【v0.2.179】当前是否处于 HUD 位置编辑的示例模式（氛围系统据此暂停） */
@@ -420,7 +477,8 @@ public class ZombietideHud {
         int alive = aliveHordeZombiesFor(playerUuid);
         boolean waveActive = Boolean.TRUE.equals(syncedWaveActive.get(playerUuid));
         boolean showDebt = ClientHudConfig.showDebt() && debt > 0;
-        boolean showAlive = ClientHudConfig.showAliveCount() && waveActive && alive > 0;
+        // 【v0.2.182】僵尸数已移到僵尸脸下方显示（「剩余僵尸：N」），次行不再重复
+        boolean showAlive = false;
         // 【v0.2.172 阶段 3】波次进行中标记：即使血债为 0、附近没僵尸，也明确告诉玩家「尸潮正在发生」。
         // 解决「触发后看不出现在是不是尸潮中」——此前只能靠 DAY X 红字猜。
         boolean showWaveTag = waveActive;
@@ -440,6 +498,13 @@ public class ZombietideHud {
             }
             int subY = y + Math.round(10 * dayScale);
             guiGraphics.drawString(minecraft.font, sub.toString(), x, subY, 0xFFFFFF, false);
+        }
+
+        // ==================== 僵尸脸部件（v0.2.182） ====================
+        // 常驻，但只在该玩家尸潮波次期间显示；位置 -1 = 水平自动居中。
+        boolean faceVisible = (waveActive || layoutPreview) && ClientHudConfig.showAliveCount();
+        if (faceVisible) {
+            renderZombieFace(guiGraphics, minecraft, hud, alive);
         }
 
         // HUD 最多同时显示配置数量的村民条目：按距离从近到远排序

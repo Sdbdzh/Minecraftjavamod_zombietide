@@ -471,6 +471,9 @@ public final class SettingsRegistry {
             opt(dayGradientRedEntry(), HUD_ON),
             opt(showDebtEntry(), HUD_ON),
             opt(showAliveCountEntry(), HUD_ON),
+            // 【v0.2.182】僵尸脸大小（20~80 像素）
+            opt(hInt("zombietide.settings.hud.item18.name", 20, 80,
+                    HudConfig::zombieFaceSize, HudConfig::withZombieFaceSize), HUD_ON),
             // 【v0.2.157】村民粗体属纯 UI 偏好：列表开启后普通玩家可自行调整
             opt(hBool("zombietide.settings.hud.item4.name", HudConfig::villagerHordeBold, HudConfig::withVillagerHordeBold),
                     HUD_LIST_ON),

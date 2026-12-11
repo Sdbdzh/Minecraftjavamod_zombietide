@@ -521,7 +521,10 @@ public class ModMessages {
                         new ZombietideConfig.HudConfig(
                                 hudEnabled, showVillagerHorde, hudPosition, hudX, hudY,
                                 villagerHordeX, villagerHordeY, hudScale, villagerHordeScale,
-                                hudBold, villagerHordeBold, villagerHordeDisplayRange, villagerHordeMaxEntries
+                                hudBold, villagerHordeBold, villagerHordeDisplayRange, villagerHordeMaxEntries,
+                                // 【v0.2.182】僵尸脸位置/大小是**纯本机**配置（ClientHudConfig 独立落盘），
+                                // 不参与网络同步；这里填默认值即可，避免改动协议字段。
+                                -1, 4, 40
                         )
                 );
             }

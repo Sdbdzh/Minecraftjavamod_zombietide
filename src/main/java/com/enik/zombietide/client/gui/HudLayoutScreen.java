@@ -35,6 +35,9 @@ public class HudLayoutScreen extends Screen {
     private int hudY;
     private int villagerX;
     private int villagerY;
+    /** 【v0.2.182】僵尸脸位置（配置里 -1 表示居中，这里先换算成实际坐标再拖） */
+    private int faceX;
+    private int faceY;
 
     /** 正在拖动的部件：0=无，1=主 HUD，2=村民列表 */
     private int dragging = 0;
@@ -53,6 +56,10 @@ public class HudLayoutScreen extends Screen {
         this.hudY = baseline.hudY();
         this.villagerX = baseline.villagerHordeX();
         this.villagerY = baseline.villagerHordeY();
+        // -1 = 自动居中，换算成当前屏幕下的实际坐标
+        int fs = Math.max(8, baseline.zombieFaceSize());
+        this.faceX = baseline.zombieFaceX() < 0 ? (this.width - fs) / 2 : baseline.zombieFaceX();
+        this.faceY = baseline.zombieFaceY();
     }
 
     @Override
@@ -88,6 +95,7 @@ public class HudLayoutScreen extends Screen {
         // 可拖动区域描边（淡青），尺寸按示例内容实测
         drawDragBox(g, this.hudX, this.hudY, mainW(), mainH(), 0x6600FFFF);
         drawDragBox(g, this.villagerX, this.villagerY, villagerW(), villagerH(), 0x6600FFFF);
+        drawDragBox(g, this.faceX, this.faceY, faceSize(), faceBoxH(), 0x6600FFFF);
 
         this.cancelBtn.render(g, mouseX, mouseY, partialTick);
         this.saveBtn.render(g, mouseX, mouseY, partialTick);
@@ -157,6 +165,16 @@ public class HudLayoutScreen extends Screen {
         return rowOffset * (SAMPLE_VILLAGER_ROWS + 1);
     }
 
+    /** 僵尸脸边长 */
+    private int faceSize() {
+        return Math.max(8, this.baseline.zombieFaceSize());
+    }
+
+    /** 僵尸脸包围盒高度：脸 + 2px 间距 + 下方「剩余僵尸：N」一行 */
+    private int faceBoxH() {
+        return faceSize() + 2 + this.font.lineHeight;
+    }
+
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button != 0) return super.mouseClicked(mouseX, mouseY, button);
@@ -186,6 +204,14 @@ public class HudLayoutScreen extends Screen {
             this.grabDy = (int) mouseY - this.villagerY;
             return true;
         }
+        // 命中僵尸脸
+        if (inside(mouseX, mouseY, this.faceX - 3, this.faceY - 3,
+                faceSize() + 6, faceBoxH() + 6)) {
+            this.dragging = 3;
+            this.grabDx = (int) mouseX - this.faceX;
+            this.grabDy = (int) mouseY - this.faceY;
+            return true;
+        }
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
@@ -201,11 +227,17 @@ public class HudLayoutScreen extends Screen {
             this.hudY = clampY(ny, mainH());
             // 只写内存：HUD 立即在新位置重绘，但不落盘
             ClientHudConfig.setInMemory(ClientHudConfig.get().withHudX(this.hudX).withHudY(this.hudY));
-        } else {
+        } else if (this.dragging == 2) {
             this.villagerX = clampX(nx, villagerW());
             this.villagerY = clampY(ny, villagerH());
             ClientHudConfig.setInMemory(ClientHudConfig.get()
                     .withVillagerHordeX(this.villagerX).withVillagerHordeY(this.villagerY));
+        } else {
+            // 拖动后写具体坐标（不再是 -1 居中）
+            this.faceX = clampX(nx, faceSize());
+            this.faceY = clampY(ny, faceBoxH());
+            ClientHudConfig.setInMemory(ClientHudConfig.get()
+                    .withZombieFaceX(this.faceX).withZombieFaceY(this.faceY));
         }
         return true;
     }

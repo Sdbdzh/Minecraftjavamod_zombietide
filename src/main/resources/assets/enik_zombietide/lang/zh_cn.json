@@ -302,9 +302,9 @@
   "zombietide.settings.hud.item15.name": "DAY X 显示血债",
   "zombietide.settings.hud.item15.desc": "在天数下方显示当前血债",
   "zombietide.settings.hud.item15.tip": "仅本机显示偏好。血债为 0 时该行自动隐藏。",
-  "zombietide.settings.hud.item16.name": "DAY X 显示僵尸数",
-  "zombietide.settings.hud.item16.desc": "波次中在天数下方显示存活的尸潮僵尸数",
-  "zombietide.settings.hud.item16.tip": "仅本机显示偏好。非波次时该行自动隐藏。",
+  "zombietide.settings.hud.item16.name": "僵尸脸与剩余数量",
+  "zombietide.settings.hud.item16.desc": "波次中在顶部显示僵尸脸，脸下方显示「剩余僵尸：N」",
+  "zombietide.settings.hud.item16.tip": "只在你自己的尸潮波次期间显示。位置与大小见下两项，也可在「调整 HUD 位置」里拖动。",
   "zombietide.settings.warning.item8.name": "僵尸出生叫声",
   "zombietide.settings.warning.item8.desc": "尸潮僵尸出生时随机发出的叫声",
   "zombietide.settings.warning.item8.tip": "独立于背景音乐。默认开启；关闭后僵尸出生不再发声。",
@@ -375,5 +375,8 @@
   "zombietide.hudlayout.title": "调整 HUD 位置",
   "zombietide.hudlayout.hint": "拖动屏幕上的 HUD 调整位置 · 青色框为可拖动区域 · 保存/取消在屏幕中央",
   "zombietide.hudlayout.cancel": "取消",
-  "zombietide.hudlayout.save": "保存"
+  "zombietide.hudlayout.save": "保存",
+  "zombietide.settings.hud.item18.name": "僵尸脸大小",
+  "zombietide.settings.hud.item18.desc": "顶部僵尸脸的显示边长（像素）",
+  "zombietide.settings.hud.item18.tip": "只在该玩家的尸潮波次期间显示；脸下方会显示「剩余僵尸：N」。位置可在「调整 HUD 位置」里拖动。"
 }

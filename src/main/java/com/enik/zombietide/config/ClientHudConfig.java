@@ -133,7 +133,10 @@ public final class ClientHudConfig {
                 bool(p, "hudBold", d.hudBold()),
                 bool(p, "villagerHordeBold", d.villagerHordeBold()),
                 intVal(p, "villagerHordeDisplayRange", d.villagerHordeDisplayRange()),
-                intVal(p, "villagerHordeMaxEntries", d.villagerHordeMaxEntries())
+                intVal(p, "villagerHordeMaxEntries", d.villagerHordeMaxEntries()),
+                intVal(p, "zombieFaceX", d.zombieFaceX()),
+                intVal(p, "zombieFaceY", d.zombieFaceY()),
+                intVal(p, "zombieFaceSize", d.zombieFaceSize())
         );
     }
 
@@ -152,6 +155,9 @@ public final class ClientHudConfig {
         p.setProperty("villagerHordeBold", String.valueOf(hud.villagerHordeBold()));
         p.setProperty("villagerHordeDisplayRange", String.valueOf(hud.villagerHordeDisplayRange()));
         p.setProperty("villagerHordeMaxEntries", String.valueOf(hud.villagerHordeMaxEntries()));
+        p.setProperty("zombieFaceX", String.valueOf(hud.zombieFaceX()));
+        p.setProperty("zombieFaceY", String.valueOf(hud.zombieFaceY()));
+        p.setProperty("zombieFaceSize", String.valueOf(hud.zombieFaceSize()));
         p.setProperty("dayGradientRed", String.valueOf(dayGradientRed));
         p.setProperty("showDebt", String.valueOf(showDebt));
         p.setProperty("showAliveCount", String.valueOf(showAliveCount));

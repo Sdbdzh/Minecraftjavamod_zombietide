@@ -302,9 +302,9 @@
   "zombietide.settings.hud.item15.name": "Show Debt on DAY X",
   "zombietide.settings.hud.item15.desc": "Show current blood debt below the day counter",
   "zombietide.settings.hud.item15.tip": "Client-side only. The line hides itself when debt is 0.",
-  "zombietide.settings.hud.item16.name": "Show Zombie Count on DAY X",
-  "zombietide.settings.hud.item16.desc": "Show alive horde zombies below the day counter during waves",
-  "zombietide.settings.hud.item16.tip": "Client-side only. The line hides itself outside waves.",
+  "zombietide.settings.hud.item16.name": "Zombie face & count",
+  "zombietide.settings.hud.item16.desc": "Shows a zombie face at the top during waves, with \"Zombies left: N\" below",
+  "zombietide.settings.hud.item16.tip": "Only shown during your own horde wave. Size is below; drag it in Adjust HUD position.",
   "zombietide.settings.warning.item8.name": "Zombie Spawn Call",
   "zombietide.settings.warning.item8.desc": "Random scream when a horde zombie spawns",
   "zombietide.settings.warning.item8.tip": "Independent of background music. On by default; turning off silences spawn calls.",
@@ -375,5 +375,8 @@
   "zombietide.hudlayout.title": "Adjust HUD position",
   "zombietide.hudlayout.hint": "Drag the HUD to reposition it · cyan boxes are draggable · Save/Cancel in the center",
   "zombietide.hudlayout.cancel": "Cancel",
-  "zombietide.hudlayout.save": "Save"
+  "zombietide.hudlayout.save": "Save",
+  "zombietide.settings.hud.item18.name": "Zombie face size",
+  "zombietide.settings.hud.item18.desc": "Display size of the zombie face at the top (pixels)",
+  "zombietide.settings.hud.item18.tip": "Only shown during your own horde wave; \"Zombies left: N\" appears below it. Drag it in Adjust HUD position."
 }

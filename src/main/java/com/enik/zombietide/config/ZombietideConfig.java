@@ -261,7 +261,13 @@ public record ZombietideConfig(
             boolean hudBold,
             boolean villagerHordeBold,
             int villagerHordeDisplayRange,
-            int villagerHordeMaxEntries
+            int villagerHordeMaxEntries,
+            /** 【v0.2.182】僵尸脸 X。-1 = 水平自动居中（屏幕宽度变化时仍居中）；拖动后变为具体坐标 */
+            int zombieFaceX,
+            /** 【v0.2.182】僵尸脸 Y（顶部偏移） */
+            int zombieFaceY,
+            /** 【v0.2.182】僵尸脸显示边长（正方形，像素） */
+            int zombieFaceSize
     ) {
         public static final Codec<HudConfig> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.BOOL.fieldOf("hudEnabled").forGetter(HudConfig::hudEnabled),
@@ -276,26 +282,33 @@ public record ZombietideConfig(
                 Codec.BOOL.fieldOf("hudBold").forGetter(HudConfig::hudBold),
                 Codec.BOOL.fieldOf("villagerHordeBold").forGetter(HudConfig::villagerHordeBold),
                 Codec.INT.fieldOf("villagerHordeDisplayRange").forGetter(HudConfig::villagerHordeDisplayRange),
-                Codec.INT.fieldOf("villagerHordeMaxEntries").forGetter(HudConfig::villagerHordeMaxEntries)
+                Codec.INT.fieldOf("villagerHordeMaxEntries").forGetter(HudConfig::villagerHordeMaxEntries),
+                Codec.INT.optionalFieldOf("zombieFaceX", -1).forGetter(HudConfig::zombieFaceX),
+                Codec.INT.optionalFieldOf("zombieFaceY", 4).forGetter(HudConfig::zombieFaceY),
+                Codec.INT.optionalFieldOf("zombieFaceSize", 40).forGetter(HudConfig::zombieFaceSize)
         ).apply(instance, HudConfig::new));
 
         public static HudConfig defaults() {
             // 村民列表默认关闭：大多数玩家只关心自己的 DAY X，开着反而挡视线
-            return new HudConfig(true, false, "top_left", 5, 4, 4, 50, 5.0f, 1.0f, true, false, 16, 5);
+            return new HudConfig(true, false, "top_left", 5, 4, 4, 50, 5.0f, 1.0f, true, false, 16, 5, -1, 4, 40);
         }
 
-        public HudConfig withHudEnabled(boolean v) { return new HudConfig(v, showVillagerHorde, hudPosition, hudX, hudY, villagerHordeX, villagerHordeY, hudScale, villagerHordeScale, hudBold, villagerHordeBold, villagerHordeDisplayRange, villagerHordeMaxEntries); }
-        public HudConfig withShowVillagerHorde(boolean v) { return new HudConfig(hudEnabled, v, hudPosition, hudX, hudY, villagerHordeX, villagerHordeY, hudScale, villagerHordeScale, hudBold, villagerHordeBold, villagerHordeDisplayRange, villagerHordeMaxEntries); }
-        public HudConfig withHudX(int v) { return new HudConfig(hudEnabled, showVillagerHorde, hudPosition, v, hudY, villagerHordeX, villagerHordeY, hudScale, villagerHordeScale, hudBold, villagerHordeBold, villagerHordeDisplayRange, villagerHordeMaxEntries); }
-        public HudConfig withHudY(int v) { return new HudConfig(hudEnabled, showVillagerHorde, hudPosition, hudX, v, villagerHordeX, villagerHordeY, hudScale, villagerHordeScale, hudBold, villagerHordeBold, villagerHordeDisplayRange, villagerHordeMaxEntries); }
-        public HudConfig withVillagerHordeX(int v) { return new HudConfig(hudEnabled, showVillagerHorde, hudPosition, hudX, hudY, v, villagerHordeY, hudScale, villagerHordeScale, hudBold, villagerHordeBold, villagerHordeDisplayRange, villagerHordeMaxEntries); }
-        public HudConfig withVillagerHordeY(int v) { return new HudConfig(hudEnabled, showVillagerHorde, hudPosition, hudX, hudY, villagerHordeX, v, hudScale, villagerHordeScale, hudBold, villagerHordeBold, villagerHordeDisplayRange, villagerHordeMaxEntries); }
-        public HudConfig withHudScale(float v) { return new HudConfig(hudEnabled, showVillagerHorde, hudPosition, hudX, hudY, villagerHordeX, villagerHordeY, v, villagerHordeScale, hudBold, villagerHordeBold, villagerHordeDisplayRange, villagerHordeMaxEntries); }
-        public HudConfig withVillagerHordeScale(float v) { return new HudConfig(hudEnabled, showVillagerHorde, hudPosition, hudX, hudY, villagerHordeX, villagerHordeY, hudScale, v, hudBold, villagerHordeBold, villagerHordeDisplayRange, villagerHordeMaxEntries); }
-        public HudConfig withHudBold(boolean v) { return new HudConfig(hudEnabled, showVillagerHorde, hudPosition, hudX, hudY, villagerHordeX, villagerHordeY, hudScale, villagerHordeScale, v, villagerHordeBold, villagerHordeDisplayRange, villagerHordeMaxEntries); }
-        public HudConfig withVillagerHordeBold(boolean v) { return new HudConfig(hudEnabled, showVillagerHorde, hudPosition, hudX, hudY, villagerHordeX, villagerHordeY, hudScale, villagerHordeScale, hudBold, v, villagerHordeDisplayRange, villagerHordeMaxEntries); }
-        public HudConfig withVillagerHordeDisplayRange(int v) { return new HudConfig(hudEnabled, showVillagerHorde, hudPosition, hudX, hudY, villagerHordeX, villagerHordeY, hudScale, villagerHordeScale, hudBold, villagerHordeBold, v, villagerHordeMaxEntries); }
-        public HudConfig withVillagerHordeMaxEntries(int v) { return new HudConfig(hudEnabled, showVillagerHorde, hudPosition, hudX, hudY, villagerHordeX, villagerHordeY, hudScale, villagerHordeScale, hudBold, villagerHordeBold, villagerHordeDisplayRange, v); }
+        public HudConfig withHudEnabled(boolean v) { return new HudConfig(v, showVillagerHorde, hudPosition, hudX, hudY, villagerHordeX, villagerHordeY, hudScale, villagerHordeScale, hudBold, villagerHordeBold, villagerHordeDisplayRange, villagerHordeMaxEntries, zombieFaceX, zombieFaceY, zombieFaceSize); }
+        public HudConfig withShowVillagerHorde(boolean v) { return new HudConfig(hudEnabled, v, hudPosition, hudX, hudY, villagerHordeX, villagerHordeY, hudScale, villagerHordeScale, hudBold, villagerHordeBold, villagerHordeDisplayRange, villagerHordeMaxEntries, zombieFaceX, zombieFaceY, zombieFaceSize); }
+        public HudConfig withHudPosition(String v) { return new HudConfig(hudEnabled, showVillagerHorde, v, hudX, hudY, villagerHordeX, villagerHordeY, hudScale, villagerHordeScale, hudBold, villagerHordeBold, villagerHordeDisplayRange, villagerHordeMaxEntries, zombieFaceX, zombieFaceY, zombieFaceSize); }
+        public HudConfig withHudX(int v) { return new HudConfig(hudEnabled, showVillagerHorde, hudPosition, v, hudY, villagerHordeX, villagerHordeY, hudScale, villagerHordeScale, hudBold, villagerHordeBold, villagerHordeDisplayRange, villagerHordeMaxEntries, zombieFaceX, zombieFaceY, zombieFaceSize); }
+        public HudConfig withHudY(int v) { return new HudConfig(hudEnabled, showVillagerHorde, hudPosition, hudX, v, villagerHordeX, villagerHordeY, hudScale, villagerHordeScale, hudBold, villagerHordeBold, villagerHordeDisplayRange, villagerHordeMaxEntries, zombieFaceX, zombieFaceY, zombieFaceSize); }
+        public HudConfig withVillagerHordeX(int v) { return new HudConfig(hudEnabled, showVillagerHorde, hudPosition, hudX, hudY, v, villagerHordeY, hudScale, villagerHordeScale, hudBold, villagerHordeBold, villagerHordeDisplayRange, villagerHordeMaxEntries, zombieFaceX, zombieFaceY, zombieFaceSize); }
+        public HudConfig withVillagerHordeY(int v) { return new HudConfig(hudEnabled, showVillagerHorde, hudPosition, hudX, hudY, villagerHordeX, v, hudScale, villagerHordeScale, hudBold, villagerHordeBold, villagerHordeDisplayRange, villagerHordeMaxEntries, zombieFaceX, zombieFaceY, zombieFaceSize); }
+        public HudConfig withHudScale(float v) { return new HudConfig(hudEnabled, showVillagerHorde, hudPosition, hudX, hudY, villagerHordeX, villagerHordeY, v, villagerHordeScale, hudBold, villagerHordeBold, villagerHordeDisplayRange, villagerHordeMaxEntries, zombieFaceX, zombieFaceY, zombieFaceSize); }
+        public HudConfig withVillagerHordeScale(float v) { return new HudConfig(hudEnabled, showVillagerHorde, hudPosition, hudX, hudY, villagerHordeX, villagerHordeY, hudScale, v, hudBold, villagerHordeBold, villagerHordeDisplayRange, villagerHordeMaxEntries, zombieFaceX, zombieFaceY, zombieFaceSize); }
+        public HudConfig withHudBold(boolean v) { return new HudConfig(hudEnabled, showVillagerHorde, hudPosition, hudX, hudY, villagerHordeX, villagerHordeY, hudScale, villagerHordeScale, v, villagerHordeBold, villagerHordeDisplayRange, villagerHordeMaxEntries, zombieFaceX, zombieFaceY, zombieFaceSize); }
+        public HudConfig withVillagerHordeBold(boolean v) { return new HudConfig(hudEnabled, showVillagerHorde, hudPosition, hudX, hudY, villagerHordeX, villagerHordeY, hudScale, villagerHordeScale, hudBold, v, villagerHordeDisplayRange, villagerHordeMaxEntries, zombieFaceX, zombieFaceY, zombieFaceSize); }
+        public HudConfig withVillagerHordeDisplayRange(int v) { return new HudConfig(hudEnabled, showVillagerHorde, hudPosition, hudX, hudY, villagerHordeX, villagerHordeY, hudScale, villagerHordeScale, hudBold, villagerHordeBold, v, villagerHordeMaxEntries, zombieFaceX, zombieFaceY, zombieFaceSize); }
+        public HudConfig withVillagerHordeMaxEntries(int v) { return new HudConfig(hudEnabled, showVillagerHorde, hudPosition, hudX, hudY, villagerHordeX, villagerHordeY, hudScale, villagerHordeScale, hudBold, villagerHordeBold, villagerHordeDisplayRange, v, zombieFaceX, zombieFaceY, zombieFaceSize); }
+        public HudConfig withZombieFaceX(int v) { return new HudConfig(hudEnabled, showVillagerHorde, hudPosition, hudX, hudY, villagerHordeX, villagerHordeY, hudScale, villagerHordeScale, hudBold, villagerHordeBold, villagerHordeDisplayRange, villagerHordeMaxEntries, v, zombieFaceY, zombieFaceSize); }
+        public HudConfig withZombieFaceY(int v) { return new HudConfig(hudEnabled, showVillagerHorde, hudPosition, hudX, hudY, villagerHordeX, villagerHordeY, hudScale, villagerHordeScale, hudBold, villagerHordeBold, villagerHordeDisplayRange, villagerHordeMaxEntries, zombieFaceX, v, zombieFaceSize); }
+        public HudConfig withZombieFaceSize(int v) { return new HudConfig(hudEnabled, showVillagerHorde, hudPosition, hudX, hudY, villagerHordeX, villagerHordeY, hudScale, villagerHordeScale, hudBold, villagerHordeBold, villagerHordeDisplayRange, villagerHordeMaxEntries, zombieFaceX, zombieFaceY, v); }
     }
 
     // ========== 访问器（兼容旧的 flat 字段访问） ==========
