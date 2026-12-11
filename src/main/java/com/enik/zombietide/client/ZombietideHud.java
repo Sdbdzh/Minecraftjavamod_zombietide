@@ -161,20 +161,73 @@ public class ZombietideHud {
                 : hud.zombieFaceX();
         int faceY = hud.zombieFaceY();
 
+        // ---- 脸脉冲：增加时放大、减少时缩小，两者都变红（350ms 内 sin 曲线往返） ----
+        long nowMs = net.minecraft.Util.getMillis();
+        float pulse = 1.0F;
+        float red = 0.0F;
+        if (facePulseStartMs > 0L) {
+            long elapsed = nowMs - facePulseStartMs;
+            if (elapsed >= FACE_PULSE_MS) {
+                facePulseStartMs = 0L;
+            } else {
+                float t = elapsed / (float) FACE_PULSE_MS;          // 0 → 1
+                float s = (float) Math.sin(t * Math.PI);            // 0 → 1 → 0
+                pulse = 1.0F + (facePulseDir > 0 ? 0.30F : -0.20F) * s;
+                red = s;
+            }
+        }
+
+        float cx = faceX + size / 2.0F;
+        float cy = faceY + size / 2.0F;
+        float scl = (size / 8.0F) * pulse;
+
         guiGraphics.pose().pushPose();
-        guiGraphics.pose().translate(faceX, faceY, 0);
-        float sc = size / 8.0F;
-        guiGraphics.pose().scale(sc, sc, 1.0F);
-        // base layer（脸）+ hat layer（眼睛/嘴/头发）
-        guiGraphics.blit(tex, 0, 0, 8, 8, 8, 8, 64, 64);
-        guiGraphics.blit(tex, 0, 0, 40, 8, 8, 8, 64, 64);
+        guiGraphics.pose().translate(cx, cy, 0);
+        guiGraphics.pose().scale(scl, scl, 1.0F);
+        guiGraphics.pose().translate(-4.0F, -4.0F, 0);   // 8×8 皮肤区域中心
+        if (red > 0.0F) {
+            // 只压绿/蓝通道 → 偏红；alpha 不变
+            guiGraphics.setColor(1.0F, 1.0F - 0.65F * red, 1.0F - 0.65F * red, 1.0F);
+        }
+        guiGraphics.blit(tex, 0, 0, 8, 8, 8, 8, 64, 64);    // base layer（脸）
+        guiGraphics.blit(tex, 0, 0, 40, 8, 8, 8, 64, 64);   // hat layer（眼睛/嘴/头发）
+        if (red > 0.0F) {
+            guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);   // 必须重置，否则后续绘制全被染色
+        }
         guiGraphics.pose().popPose();
 
-        // 脸下方的剩余数量：与脸的水平中心对齐
+        // ---- 剩余数量（与脸水平居中） ----
         String text = "§c剩余僵尸：" + aliveCount;
         int tw = minecraft.font.width(text);
-        guiGraphics.drawString(minecraft.font, text,
-                faceX + (size - tw) / 2, faceY + size + 2, 0xFFFFFF, true);
+        int textX = faceX + (size - tw) / 2;
+        int textY = faceY + size + 2;
+        guiGraphics.drawString(minecraft.font, text, textX, textY, 0xFFFFFF, true);
+
+        // ---- +/- 符号：出现时最大最亮，随后缩小 + 下坠（先快后慢）+ 变淡，共 1 秒 ----
+        if (signStartMs > 0L) {
+            long elapsed = nowMs - signStartMs;
+            if (elapsed >= SIGN_ANIM_MS) {
+                signStartMs = 0L;
+            } else {
+                float t = elapsed / (float) SIGN_ANIM_MS;                 // 0 → 1
+                float ease = 1.0F - (1.0F - t) * (1.0F - t);              // ease-out（先快后慢）
+                float scale = 1.8F - 1.2F * ease;                          // 1.8 → 0.6
+                float fallY = 22.0F * ease;                                // 0 → 22px 下坠
+                float alpha = 1.0F - 0.8F * ease;                          // 1 → 0.2
+                String sign = signDir > 0 ? "+" : "-";
+                int rgb = signDir > 0 ? 0xFFFF55 : 0x55FF55;               // 增加黄 / 减少绿
+                int color = ((int) (alpha * 255.0F) & 0xFF) << 24 | rgb;
+                int sw = minecraft.font.width(sign);
+                float ax = textX + tw + 3 + sw / 2.0F;
+                float ay = textY + minecraft.font.lineHeight / 2.0F;
+                guiGraphics.pose().pushPose();
+                guiGraphics.pose().translate(ax, ay + fallY, 0);
+                guiGraphics.pose().scale(scale, scale, 1.0F);
+                guiGraphics.drawString(minecraft.font, sign,
+                        (int) (-sw / 2.0F), (int) (-minecraft.font.lineHeight / 2.0F), color, true);
+                guiGraphics.pose().popPose();
+            }
+        }
     }
 
     /**
@@ -184,6 +237,34 @@ public class ZombietideHud {
      * 这里画出来的就是材质包的脸，无需特殊处理。
      */
     private static net.minecraft.world.entity.monster.Zombie faceProbe;
+
+    // ==================== 僵尸数量变化动画（v0.2.183） ====================
+
+    /** 脸缩放 + 变红的总时长 */
+    private static final long FACE_PULSE_MS = 350L;
+    /** +/- 符号的下坠动画时长 */
+    private static final long SIGN_ANIM_MS = 1000L;
+
+    /** 上一帧的剩余僵尸数（-1 = 无基准） */
+    private static int lastAliveCount = -1;
+    /** 上一帧的玩家 UUID：换玩家必须重置基准，否则会误判成一次巨大增减 */
+    private static java.util.UUID lastAliveUuid;
+    /** 脸脉冲开始时刻（0 = 无动画）；方向 +1 增加 / -1 减少 */
+    private static long facePulseStartMs = 0L;
+    private static int facePulseDir = 0;
+    /** 符号动画开始时刻（0 = 无动画） */
+    private static long signStartMs = 0L;
+    private static int signDir = 0;
+
+    /** 【v0.2.183】重置动画与基准（波次结束 / 断线 / 换玩家时调用） */
+    private static void resetFaceAnimation() {
+        lastAliveCount = -1;
+        lastAliveUuid = null;
+        facePulseStartMs = 0L;
+        signStartMs = 0L;
+        facePulseDir = 0;
+        signDir = 0;
+    }
 
     /** 取僵尸脸的贴图路径（失败返回 null）；实体只构造一次 */
     private static net.minecraft.resources.ResourceLocation zombieFaceTexture(
@@ -345,6 +426,8 @@ public class ZombietideHud {
      * 左上角会继续显示上一局的 `DAY X`（`hudEnabled` 默认 true，没有别的东西拦住它）。
      */
     public static void clearAllSynced() {
+        // 【v0.2.183】断线时动画状态一并清掉
+        resetFaceAnimation();
         clearAllSynced(true);
     }
 
@@ -502,6 +585,31 @@ public class ZombietideHud {
 
         // ==================== 僵尸脸部件（v0.2.182） ====================
         // 常驻，但只在该玩家尸潮波次期间显示；位置 -1 = 水平自动居中。
+        // 【v0.2.183】检测剩余僵尸数变化 → 触发脸脉冲与 +/- 符号动画
+        boolean newPlayer = !playerUuid.equals(lastAliveUuid);
+        if (layoutPreview) {
+            // 编辑界面数据固定，不播放动效（否则进界面那一刻会误触发一次）
+            lastAliveCount = alive;
+            lastAliveUuid = playerUuid;
+            facePulseStartMs = 0L;
+            signStartMs = 0L;
+        } else if (!waveActive) {
+            // 波次结束：清基准，避免下次开波第一帧被当成「大量增加」
+            resetFaceAnimation();
+        } else if (newPlayer) {
+            lastAliveUuid = playerUuid;
+            lastAliveCount = alive;
+        } else if (lastAliveCount >= 0 && alive != lastAliveCount) {
+            long nowMs = net.minecraft.Util.getMillis();
+            facePulseStartMs = nowMs;
+            signStartMs = nowMs;
+            facePulseDir = alive > lastAliveCount ? 1 : -1;
+            signDir = facePulseDir;
+            lastAliveCount = alive;
+        } else {
+            lastAliveCount = alive;
+        }
+
         boolean faceVisible = (waveActive || layoutPreview) && ClientHudConfig.showAliveCount();
         if (faceVisible) {
             renderZombieFace(guiGraphics, minecraft, hud, alive);
