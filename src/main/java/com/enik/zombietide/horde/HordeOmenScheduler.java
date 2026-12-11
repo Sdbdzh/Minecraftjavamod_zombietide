@@ -61,9 +61,13 @@ public final class HordeOmenScheduler {
         // 预兆窗口内强度从 0.30 线性升到 1.0（暗红→亮红 + 雾色渐变 + drone 铺垫）。
         // 0.30 起点是有意的：预兆一开始就要能被感知到，若从 0 起开头几乎无效果。
         // v0.2.81 起白天基础强度改为 0（DAYTIME_BASE_STRENGTH=0.0）：白天黄色观感差，用户反馈后回退。
+        // 【v0.2.171】13000~14000「该触发但还没触发」的空窗保持 1.0：
+        // 原来这里直接归零，预兆期积累的雾会在触发窗口起点突然消失、再由威胁态重新爬升 → 雾有跳变。
+        // 波次一旦触发（waveActive），eligible 变 false → effectiveStep 归零，由事件层接管，数值连续。
+        boolean inHoldWindow = phase >= OMEN_END_PHASE && phase < 14000L;
         float rawStrength = inWindow
                 ? 0.30F + 0.70F * (float) (phase - OMEN_START_PHASE) / (float) (OMEN_END_PHASE - OMEN_START_PHASE)
-                : DAYTIME_BASE_STRENGTH;
+                : (inHoldWindow ? 1.0F : DAYTIME_BASE_STRENGTH);
         int step = Math.round(rawStrength * STRENGTH_STEPS);
         boolean inDuskWindow = inWindow;
 

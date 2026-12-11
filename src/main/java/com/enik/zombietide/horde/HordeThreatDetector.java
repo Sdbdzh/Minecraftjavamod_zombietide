@@ -90,22 +90,15 @@ public final class HordeThreatDetector {
             LAST_STRENGTH.put(id, strength);
             ModMessages.sendThreat(player, next ? strength : 0.0F);
 
-            // 【v0.2.142 修 #226】音频只绑状态翻转边沿：
-            // 之前强度漂移（僵尸数变化≥0.05）也会走这里重播 drone，
-            // 而 playToPlayer 不停止旧实例 → 叠音；且起播时未登记 DRONE_REPLAY_TICK，
-            // HordeBgmScheduler 随后看到 null 又播一次 → 激活瞬间双播。
+            // 【v0.2.142 修 #226】音频只绑状态翻转边沿（强度漂移不重播，避免叠音）。
+            // 【v0.2.171】起播/停止/音量全部移交 HordeBgmScheduler 统一管理：
+            // 原来这里起播 + 登记、BgmScheduler 看到 null 又起播 → 双播；
+            // 且事件层（波次进行中、僵尸还在远处）需要 BgmScheduler 独立判定，这里不该再插手音频。
             if (!flipped) continue;
             if (next) {
-                if (config.hordeBgmSound()) {
-                    ModSounds.playDroneForPlayer(player, 0.35F);   // 【v0.2.162 修 #305】绑定玩家，跟随移动
-                    // 登记给调度器，避免它立刻再起播一次
-                    HordeBgmScheduler.markDroneStarted(id, overworld.getGameTime());
-                }
-                ModSounds.stopVanillaMusic(player);
                 ModLog.debug("[威胁] 玩家 {} 附近有 {} 只活跃尸潮僵尸，氛围激活",
                         player.getScoreboardName(), nearby);
             } else {
-                ModSounds.stopAllHordeAudio(player);
                 ModLog.debug("[威胁] 玩家 {} 威胁解除，氛围关闭", player.getScoreboardName());
             }
         }

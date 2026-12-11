@@ -29,8 +29,8 @@ public final class ClientAtmosphereConfig {
     private static boolean atmosphereEnabled = true;
     /** 尸潮日/波次中的雾色与视距变化 */
     private static boolean fogEnabled = true;
-    /** 触发瞬间的镜头轻微下沉（默认关：3D 敏感玩家较多） */
-    private static boolean cameraShakeEnabled = false;
+    /** 触发瞬间的镜头轻微下沉（【v0.2.171】默认开：幅度仅 4 度、1 秒回位；晕动敏感玩家可在设置页关） */
+    private static boolean cameraShakeEnabled = true;
     /** 【v0.2.121】触发瞬间的全屏暗红闪烁 */
     private static boolean flashEnabled = true;
     /** 【v0.2.121】波次中常驻的红色边框 */

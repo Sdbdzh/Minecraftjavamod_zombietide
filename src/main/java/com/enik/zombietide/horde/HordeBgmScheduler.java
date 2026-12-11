@@ -32,8 +32,10 @@ import java.util.UUID;
  */
 public final class HordeBgmScheduler {
 
-    /** drone 是底噪，音量压低，避免盖住叫声与游戏音效 */
-    private static final float DRONE_VOLUME = 0.35F;
+    /** drone 是底噪，音量压低，避免盖住叫声与游戏音效。
+     *  <p>【v0.2.171】分两档：事件层（波次进行中、僵尸还在远处）0.25；威胁态（僵尸贴近）0.55。 */
+    private static final float DRONE_VOLUME_EVENT = 0.25F;
+    private static final float DRONE_VOLUME_THREAT = 0.55F;
     /** drone 素材实际 221.786 秒，重播周期取 223 秒（留约 1.2 秒静音间隙）。
      *  <p>历史：v0.2.71 用 221-2=219 秒重播 → 与尾部重叠 2.8 秒发浑；
      *  v0.2.72 改成 222-1=221 秒 → 仍重叠 0.786 秒（注释却写"不重叠"，失实）。
@@ -44,6 +46,9 @@ public final class HordeBgmScheduler {
 
     /** 玩家 UUID -> drone 下一次重播的服务端 tick */
     private static final Map<UUID, Long> DRONE_REPLAY_TICK = new HashMap<>();
+
+    /** 【v0.2.171】玩家 UUID -> 当前 drone 音量档位；档位变化时停旧实例并按新音量重播 */
+    private static final Map<UUID, Float> LAST_DRONE_VOLUME = new HashMap<>();
 
     /**
      * 【v0.2.142 修 #226】ThreatDetector 起播 drone 后登记到期时间，
@@ -73,33 +78,42 @@ public final class HordeBgmScheduler {
             // 【v0.2.169 修 #342】主世界守卫：与视觉侧 ZombietideAtmosphere.inOverworld 同口径。
             // 威胁态有 3 秒去抖，玩家切到下界/末地后 ACTIVE 仍为 true 最多 3 秒，
             // 期间这里会继续在异维度播放 drone / 静默原版音乐（文档一直声称有守卫，实际没有）。
-            boolean threatened = player.level().dimension() == net.minecraft.world.level.Level.OVERWORLD
-                    && HordeThreatDetector.isThreatened(id);
+            boolean inOverworld = player.level().dimension() == net.minecraft.world.level.Level.OVERWORLD;
+            boolean threatened = inOverworld && HordeThreatDetector.isThreatened(id);
+            // 【v0.2.171】事件层：波次进行中（waveActive）即起播，不再等僵尸走进 64 格。
+            // 原来只认威胁态 → 触发后僵尸还在 60~150 格外时整晚前半段完全没有低鸣。
+            boolean waveActive = inOverworld
+                    && com.enik.zombietide.attachments.ModAttachments.getPlayerHordeData(player).waveActive();
+            boolean active = threatened || waveActive;
 
-            if (!threatened) {
-                if (DRONE_REPLAY_TICK.remove(id) != null) {
+            if (!active || !config.hordeBgmSound()) {
+                if (DRONE_REPLAY_TICK.remove(id) != null || LAST_DRONE_VOLUME.remove(id) != null) {
                     ModSounds.stopDroneForPlayer(player);
                 }
                 continue;
             }
 
-            // 威胁态：drone 到点重播（首次播放在 ThreatDetector 激活时已做）。
-            // 原版音乐由 ThreatDetector 激活时静默一次；这里每 20 tick 补停，
-            // 防止 MusicManager 在 nextSongDelay 到期后自己起播。
+            // 原版音乐静默：每 20 tick 补停，防止 MusicManager 在 nextSongDelay 到期后自己起播。
             if (now % 20L == 0L) {
                 ModSounds.stopVanillaMusic(player);
             }
-            if (config.hordeBgmSound()) {
-                Long droneNext = DRONE_REPLAY_TICK.get(id);
-                if (droneNext == null) {
-                    ModSounds.playDroneForPlayer(player, DRONE_VOLUME);   // 【v0.2.162 修 #305】绑定玩家，跟随移动
-                    DRONE_REPLAY_TICK.put(id, now + DRONE_DURATION_TICKS - DRONE_REPLAY_LEAD_TICKS);
-                } else if (now >= droneNext) {
-                    ModSounds.playDroneForPlayer(player, DRONE_VOLUME);   // 【v0.2.162 修 #305】绑定玩家，跟随移动
-                    DRONE_REPLAY_TICK.put(id, now + DRONE_DURATION_TICKS - DRONE_REPLAY_LEAD_TICKS);
+
+            // 音量分档：威胁态 0.55 / 事件层 0.25。档位变化时停旧实例并重播，让压迫感即时生效
+            // （否则要等 223 秒后的自然重播才换音量）。
+            float volume = threatened ? DRONE_VOLUME_THREAT : DRONE_VOLUME_EVENT;
+            Float lastVolume = LAST_DRONE_VOLUME.get(id);
+            boolean volumeChanged = lastVolume == null || Math.abs(lastVolume - volume) > 0.01F;
+            Long droneNext = DRONE_REPLAY_TICK.get(id);
+            if (volumeChanged) {
+                if (droneNext != null) {
+                    ModSounds.stopDroneForPlayer(player);   // 停掉旧音量的实例
                 }
-            } else if (DRONE_REPLAY_TICK.remove(id) != null) {
-                ModSounds.stopDroneForPlayer(player);
+                LAST_DRONE_VOLUME.put(id, volume);
+                droneNext = null;                            // 强制按新音量重播
+            }
+            if (droneNext == null || now >= droneNext) {
+                ModSounds.playDroneForPlayer(player, volume);   // 【v0.2.162 修 #305】绑定玩家，跟随移动
+                DRONE_REPLAY_TICK.put(id, now + DRONE_DURATION_TICKS - DRONE_REPLAY_LEAD_TICKS);
             }
         }
     }
@@ -117,12 +131,14 @@ public final class HordeBgmScheduler {
             }
         }
         DRONE_REPLAY_TICK.clear();
+        LAST_DRONE_VOLUME.clear();
     }
 
     /** 玩家退出时清掉该玩家的调度条目，避免 UUID 残留（内存泄漏）。
      *  <p>音频本身会随客户端断开自然停止；这里只清服务端状态。 */
     public static void onPlayerLogout(java.util.UUID playerId) {
         DRONE_REPLAY_TICK.remove(playerId);
+        LAST_DRONE_VOLUME.remove(playerId);
     }
 
     /** 【兼容重载，保留备查】拿不到 MinecraftServer 时退化为只清调度状态，不下发停止包。 */

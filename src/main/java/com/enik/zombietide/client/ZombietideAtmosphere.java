@@ -18,20 +18,20 @@ import java.util.UUID;
  * <p>
  * 状态来源全部是服务端已同步的权威值，客户端不自行推算：
  * <ul>
- *   <li>{@link ZombietideHud#isHordeDayFor} —— **窗口版**（仅 {@code dayPhase 13000~14000} 或波次中为 true）</li>
- *   <li>{@code threatStrength}（{@code ThreatPayload}）—— 附近活跃尸潮僵尸数换算的威胁强度，取代波次态判定</li>
- *   <li>{@code omenStrength}（{@code OmenPayload}）—— 黄昏前 1 小时的预兆渐变</li>
+ *   <li>{@code omenStrength}（{@code OmenPayload}）—— 黄昏前 1 小时的预兆渐变，**驱动雾气从远及近**</li>
+ *   <li>{@link ZombietideHud#isWaveActiveFor} —— **事件层**：波次进行中即给出氛围基线（v0.2.171 起启用）</li>
+ *   <li>{@code threatStrength}（{@code ThreatPayload}）—— 附近活跃尸潮僵尸数换算的威胁强度，叠加压迫</li>
  * </ul>
- * **本类不使用** {@code ZombietideHud#isWaveActiveFor}：v0.2.121 起波次态改由威胁强度驱动（带淡入淡出）。
  * <p>
- * 设计取向（压抑恐怖）：
+ * <b>三层驱动（v0.2.171）</b>：雾/视距统一由 {@code fogDrive = max(预兆, 事件, 强化威胁)} 驱动，
+ * 保证预兆期→触发→僵尸逼近**数值连续、没有跳变**：
  * <ul>
- *   <li><b>尸潮日黄昏窗口（13000~14000）</b>：雾色轻微偏冷，天空"不对劲"但说不出哪里不对</li>
- *   <li><b>波次中（威胁强度 &gt; 0）</b>：雾色更冷更暗 + 视距压到 96 格——看不见远处，大脑自己补最坏的东西</li>
- *   <li><b>镜头下沉</b>：触发瞬间 1 秒内轻微下沉再回位，默认关</li>
+ *   <li><b>预兆期（12000~13000）</b>：视距从正常渐进压到 160、雾色同步变冷——雾从远处缓缓逼近</li>
+ *   <li><b>波次中</b>：事件层基线保持 160 / 0.78；僵尸贴近时强化威胁叠加到 96 / 0.62</li>
+ *   <li><b>红边</b>：只用原始 {@code threatStrength}，**不参与三层驱动**（作为「周围僵尸数」的指示器）</li>
  * </ul>
- * 注：尸潮日**白天（0~13000）不做常驻偏冷**——只有 12000~13000 的 omen 预兆渐变。
- * （类注释旧版写「尸潮日白天」，与实际判定不符，v0.2.163 修 #318。）
+ * 注：尸潮日**白天（0~12000）不做常驻偏冷**。
+ * （v0.2.163 修 #318 / v0.2.171 引入三层驱动与预兆渐进雾气。）
  * 所有效果都可通过 {@link ClientAtmosphereConfig} 关闭；总开关关闭后一律不生效。
  * <p><b>注意</b>：本类只能通过 {@code @EventBusSubscriber(value = Dist.CLIENT)} 注册，
  * 绝不能在主类里引用（专用服务器会因加载客户端类而崩溃）。
@@ -57,6 +57,34 @@ public final class ZombietideAtmosphere {
     private static float threatStrength = 0.0F;
     /** 威胁淡入淡出速度：每 tick 变化量（20 tick = 1 秒完成过渡） */
     private static final float THREAT_LERP_STEP = 0.05F;
+
+    // ==================== 三层驱动（v0.2.171） ====================
+
+    /** 事件层基线起点：波次刚开始时（触发瞬间）的雾驱动值 */
+    private static final float EVENT_BASE_START = 0.35F;
+    /** 事件层基线终点：夜深时（接近日出）略微加重 */
+    private static final float EVENT_BASE_END = 0.50F;
+    /** 事件层起止相位：触发窗口起点 ~ 起火时刻 */
+    private static final long EVENT_PHASE_START = 13000L;
+    private static final long EVENT_PHASE_END = 23460L;
+    /** 预兆强度起点（服务端固定 0.30），映射到驱动值时按 0→1 归一 */
+    private static final float OMEN_RAW_START = 0.30F;
+    /** 强化威胁倍率：20 只（0.38）→ 0.50，让逼近的压迫感更明显 */
+    private static final float THREAT_BOOST = 1.3F;
+    /** 雾驱动值：上升步长（10 tick 完成）与下降步长（40 tick ≈ 2 秒，任何来源的下降都不硬切） */
+    private static final float DRIVE_RISE_STEP = 0.10F;
+    private static final float DRIVE_FALL_STEP = 0.025F;
+
+    /** 驱动值关键点 → 视距 / 雾色（分段线性） */
+    private static final float DRIVE_KEY_EVENT = 0.35F;
+    private static final float DRIVE_KEY_THREAT = 0.50F;
+    private static final float FAR_AT_EVENT = 160.0F;
+    private static final float FAR_AT_THREAT = 96.0F;
+    private static final float COLOR_AT_EVENT = 0.78F;
+    private static final float COLOR_AT_THREAT = 0.62F;
+
+    /** 统一雾驱动值（0~1，已平滑）：雾色与视距都用它 */
+    private static float fogDrive = 0.0F;
     /** 闪光总时长（tick）：v0.2.116 由 12（0.6s）延长到 24（1.2s），短促但不至于一闪而过 */
     private static final int FLASH_TICKS = 24;
 
@@ -96,6 +124,7 @@ public final class ZombietideAtmosphere {
         omenStrength = 0.0F;
         threatTarget = 0.0F;
         threatStrength = 0.0F;
+        fogDrive = 0.0F;
     }
 
     /** 每客户端 tick 插值威胁强度（淡入淡出），并记录「威胁刚出现」供镜头下沉。 */
@@ -113,15 +142,82 @@ public final class ZombietideAtmosphere {
             lastWaveActive = false;
             return;
         }
-        // 镜头下沉的第二条触发源：威胁强度越过阈值。
-        // 【v0.2.169 修 #401】阈值 threatTarget > 0.5F 对应 nearby/(nearby+32) > 0.5，
-        // 即**附近 33 只以上活跃尸潮僵尸**——不是注释旧写的「威胁从无到有」（1 只约 0.03）。
-        // 与 onHordeFlash 的触发包互补——玩家主动走进大规模尸潮（非触发瞬间）时也能下沉。
-        boolean active = threatTarget > 0.5F;
+        // 镜头下沉的第二条触发源：进入尸潮事件层（v0.2.171 改）。
+        // 旧阈值 threatTarget > 0.5F 需要附近 33 只以上僵尸，普通尸潮（20 只）永远触发不了；
+        // 现在「波次进行中」即算，用于「进存档时尸潮已在进行」的补触发。
+        boolean active = ZombietideHud.isWaveActiveFor(mc.player.getUUID());
         if (active && !lastWaveActive) {
             waveStartTick = clientTicks;
         }
         lastWaveActive = active;
+
+        updateFogDrive(mc);
+    }
+
+    /**
+     * 【v0.2.171】计算统一雾驱动值：预兆 / 事件 / 强化威胁三者取 max，并做快升慢降平滑。
+     * <p>预兆期（12000~13000）由服务端预兆强度驱动，雾从远处缓缓压向玩家；
+     * 预兆结束时驱动值正好等于事件层基线（0.35），触发后由事件层接管——**数值连续，无跳变**。
+     * <p>下降用 2 秒慢速衰减（40 tick），任何来源的下降（预兆归零 / 威胁解除 / 日出）都不硬切。
+     */
+    private static void updateFogDrive(Minecraft mc) {
+        float target = 0.0F;
+
+        // ① 预兆层：服务端 0.30~1.0 → 归一到 0~1 → 映射到事件层基线量纲
+        float omenNorm = (omenStrength - OMEN_RAW_START) / (1.0F - OMEN_RAW_START);
+        omenNorm = Math.max(0.0F, Math.min(1.0F, omenNorm));
+        target = Math.max(target, omenNorm * EVENT_BASE_START);
+
+        if (mc.player != null && mc.level != null) {
+            // ② 事件层：波次进行中 → 0.35 起，随夜深线性加重到 0.50
+            if (ZombietideHud.isWaveActiveFor(mc.player.getUUID())) {
+                long phase = Math.floorMod(mc.level.getDayTime(), 24000L);
+                float t = (phase - EVENT_PHASE_START) / (float) (EVENT_PHASE_END - EVENT_PHASE_START);
+                t = Math.max(0.0F, Math.min(1.0F, t));
+                target = Math.max(target, EVENT_BASE_START + (EVENT_BASE_END - EVENT_BASE_START) * t);
+            }
+        }
+
+        // ③ 强化威胁层：原始威胁值 × 1.3（20 只 0.38 → 0.50），上限 1.0
+        target = Math.max(target, Math.min(1.0F, threatStrength * THREAT_BOOST));
+
+        // 快升慢降：上升 10 tick、下降 40 tick（2 秒）
+        if (fogDrive < target) {
+            fogDrive = Math.min(target, fogDrive + DRIVE_RISE_STEP);
+        } else if (fogDrive > target) {
+            fogDrive = Math.max(target, fogDrive - DRIVE_FALL_STEP);
+        }
+    }
+
+    /** 【v0.2.171】驱动值 → 视距 far（分段线性：0→正常，0.35→160，0.5→96）；不会比正常视距更远 */
+    private static float farForDrive(float drive, float normalFar) {
+        if (drive <= 0.0F) return normalFar;
+        float farEvent = Math.min(FAR_AT_EVENT, normalFar);
+        float farThreat = Math.min(FAR_AT_THREAT, normalFar);
+        if (drive <= DRIVE_KEY_EVENT) {
+            return normalFar + (farEvent - normalFar) * (drive / DRIVE_KEY_EVENT);
+        }
+        if (drive <= DRIVE_KEY_THREAT) {
+            return farEvent + (farThreat - farEvent)
+                    * ((drive - DRIVE_KEY_EVENT) / (DRIVE_KEY_THREAT - DRIVE_KEY_EVENT));
+        }
+        return farThreat;
+    }
+
+    /** 【v0.2.171】驱动值 → 雾色系数（红绿蓝；蓝略高保留「脏冷灰」而不是纯灰） */
+    private static float colorForDrive(float drive, float blueBias) {
+        float base;
+        if (drive <= 0.0F) {
+            base = 1.0F;
+        } else if (drive <= DRIVE_KEY_EVENT) {
+            base = 1.0F + (COLOR_AT_EVENT - 1.0F) * (drive / DRIVE_KEY_EVENT);
+        } else if (drive <= DRIVE_KEY_THREAT) {
+            base = COLOR_AT_EVENT + (COLOR_AT_THREAT - COLOR_AT_EVENT)
+                    * ((drive - DRIVE_KEY_EVENT) / (DRIVE_KEY_THREAT - DRIVE_KEY_EVENT));
+        } else {
+            base = COLOR_AT_THREAT;
+        }
+        return base + (drive > 0.0F ? blueBias * Math.min(1.0F, drive / DRIVE_KEY_THREAT) : 0.0F);
     }
 
     /**
@@ -143,31 +239,13 @@ public final class ZombietideAtmosphere {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;
         if (!inOverworld(mc)) return;
-        UUID id = mc.player.getUUID();
-        boolean hordeDay = ZombietideHud.isHordeDayFor(id);
-        // v0.2.121：波次判定改为「附近活跃尸潮僵尸数」换算的插值强度（带淡入淡出）
-        float threat = threatStrength;
-        if (threat <= 0.0F && !hordeDay && omenStrength <= 0.0F) return;
-
-        // 压蓝绿、留一点红，偏"脏"的冷灰；锁定中压得更狠
-        float r = event.getRed();
-        float g = event.getGreen();
-        float b = event.getBlue();
-        if (threat > 0.0F) {
-            // 预兆/尸潮日（0.90）→ 锁定（0.70）按 threat 插值
-            event.setRed(r * (0.90F - 0.20F * threat));
-            event.setGreen(g * (0.90F - 0.18F * threat));
-            event.setBlue(b * (0.93F - 0.13F * threat));
-        } else if (hordeDay) {
-            event.setRed(r * 0.90F);
-            event.setGreen(g * 0.90F);
-            event.setBlue(b * 0.93F);
-        } else {
-            // 预兆强度 0~1：从几乎无变化（1.0）渐变到尸潮日的偏冷（0.90/0.93）
-            event.setRed(r * (1.0F - 0.10F * omenStrength));
-            event.setGreen(g * (1.0F - 0.10F * omenStrength));
-            event.setBlue(b * (1.0F - 0.07F * omenStrength));
-        }
+        // 【v0.2.171】雾色统一由 fogDrive 驱动（预兆/事件/强化威胁取 max 并平滑），
+        // 不再区分 hordeDay / threat / omen 三个分支——三者本来就该连续而不是跳变。
+        if (fogDrive <= 0.0F) return;
+        // 压蓝绿、留一点红，偏"脏"的冷灰；驱动值越高压得越狠
+        event.setRed(event.getRed() * colorForDrive(fogDrive, 0.0F));
+        event.setGreen(event.getGreen() * colorForDrive(fogDrive, 0.0F));
+        event.setBlue(event.getBlue() * colorForDrive(fogDrive, 0.06F));
     }
 
     /** 视距压缩：波次中把地形雾拉到 96 格，制造"看不见远处"的压迫。 */
@@ -178,12 +256,13 @@ public final class ZombietideAtmosphere {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
         if (!inOverworld(mc)) return;
-        if (threatStrength <= 0.0F) return;
+        // 【v0.2.171】预兆期也压视距（原来只判 threatStrength > 0，所以雾是触发后「啪」一下出现的）。
+        // far 随驱动值减小 → 远处地形先被雾吞没，雾的边界从远及近向玩家推移。
+        if (fogDrive <= 0.0F) return;
 
-        // 视距随威胁强度渐变：正常视距 → 96 格（逐帧插值，淡入淡出免费）
         float originalFar = event.getFarPlaneDistance();
         event.setNearPlaneDistance(8.0F);
-        event.setFarPlaneDistance(originalFar + (96.0F - originalFar) * threatStrength);
+        event.setFarPlaneDistance(farForDrive(fogDrive, originalFar));
         event.setCanceled(true);
     }
 
@@ -241,7 +320,10 @@ public final class ZombietideAtmosphere {
         if (flashUntilTick > clientTicks && ClientAtmosphereConfig.flashEnabled()) {
             int remain = flashUntilTick - clientTicks;
             float progress = remain / (float) FLASH_TICKS;   // 1 → 0
-            int flashAlpha = ((int) (progress * 170.0F) & 0xFF) << 24;  // 峰值 67%
+            // 【v0.2.171】改成「双脉冲」：1.2 秒内两次起伏（像心跳），比单次线性衰减更有冲击。
+            // 脉冲 = |sin| 在 FLASH_TICKS 内走完两个半波；整体仍随 progress 衰减到 0。
+            float pulse = Math.abs((float) Math.sin(remain * Math.PI / (FLASH_TICKS / 2.0F)));
+            int flashAlpha = ((int) (progress * (0.45F + 0.55F * pulse) * 170.0F) & 0xFF) << 24;  // 峰值 67%
             g.fill(0, 0, w, h, flashAlpha | 0x3C0000);
         }
     }
