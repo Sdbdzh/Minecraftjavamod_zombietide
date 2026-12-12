@@ -239,6 +239,6 @@ tasks.withType(JavaCompile).configureEach {
 // 源码目录当模组时没有 manifest，Mixin 读不到 MixinConfigs，refmap 也就完全不被使用。
 // 想验证打包后的行为：
 //   1) ./gradlew jar -x reobfJar        （必须是未 reobf 的 dev jar，userdev 运行期是官方名）
-//   2) cp build/libs/enik_zombietide-1.20.1-*.jar run1201/mods/
+//   2) cp build/libs/enik_zombietide-forge-1.20.1-*.jar run1201/mods/
 //   3) ./gradlew runServer -PnoDirMod
 // 日志里出现 "Mixing DaylightBurnMixin ... into net.minecraft.world.entity.monster.Zombie" 即成功。
