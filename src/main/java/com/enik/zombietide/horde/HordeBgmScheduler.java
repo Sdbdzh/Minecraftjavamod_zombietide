@@ -53,8 +53,9 @@ public final class HordeBgmScheduler {
     private static final Map<UUID, Float> LAST_DRONE_VOLUME = new HashMap<>();
 
     /**
-     * 【v0.2.142 修 #226】ThreatDetector 起播 drone 后登记到期时间，
+     * 【当前无调用点，保留备查】原 v0.2.142 修 #226 时由 ThreatDetector 起播 drone 后登记到期时间，
      * 避免本调度器在同一 tick 看到 null 又起播一次（激活瞬间双播）。
+     * v0.2.171 把起播/停止/音量全部移交本调度器后，ThreatDetector 不再起播，该入口随之失效。
      */
     public static void markDroneStarted(UUID playerId, long now) {
         DRONE_REPLAY_TICK.put(playerId, now + DRONE_DURATION_TICKS - DRONE_REPLAY_LEAD_TICKS);
