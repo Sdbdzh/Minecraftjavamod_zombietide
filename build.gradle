@@ -9,7 +9,9 @@ version = mod_version
 group = mod_group_id
 
 base {
-    archivesName = mod_id
+    // 产物名带 MC 版本号，与 1.20.1 分支（ForgeGradle 自动加前缀）保持一致，
+    // 避免两个版本的同名 jar 混淆
+    archivesName = "${mod_id}-${minecraft_version}"
 }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)

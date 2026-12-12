@@ -26,7 +26,7 @@
 
 | 分支 | Minecraft | 加载器 | Java | 产物文件名 |
 |------|-----------|--------|------|------------|
-| `main` | 1.21.1 | NeoForge 21.1.265（21.1.x） | 21 | `enik_zombietide-<版本号>.jar` |
+| `main` | 1.21.1 | NeoForge 21.1.265（21.1.x） | 21 | `enik_zombietide-1.21.1-<版本号>.jar` |
 | `1.20.1-forge` | 1.20.1 | Forge 47.3.0（47.x） | 17 | `enik_zombietide-1.20.1-<版本号>.jar` |
 
 ## 安装
@@ -34,7 +34,7 @@
 从 [Releases](https://github.com/Sdbdzh/Minecraftjavamod_zombietide/releases) 下载最新 jar，或自行构建。
 
 1. 按版本安装加载器：**1.21.1 + NeoForge 21.1.x**，或 **1.20.1 + Forge 47.x**（两版功能一致，各自独立分支构建）；
-2. 把对应 jar 放进 `.minecraft/mods/`（1.20.1 的产物带 `-1.20.1-` 前缀，别混用）；
+2. 把对应 jar 放进 `.minecraft/mods/`（1.21.1 是 `enik_zombietide-1.21.1-<版本号>.jar`，1.20.1 是 `enik_zombietide-1.20.1-<版本号>.jar`，**别混用**）；
 3. 启动游戏。先到 **选项 → 控制 → 按键绑定 → 「尸潮」分类**，给「打开尸潮设置」绑定一个按键（**默认未绑定**）；进入存档后按该键打开设置界面。
 
 ## 构建
@@ -52,7 +52,7 @@ gradlew.bat build
 ./gradlew build
 ```
 
-产物：`build/libs/enik_zombietide-<版本号>.jar`
+产物：`build/libs/enik_zombietide-1.21.1-<版本号>.jar`（两个分支都带 MC 版本号，避免同名混淆）
 
 > 版本号只有一个来源：`gradle.properties` 的 `mod_version`。它同时决定 jar 文件名、`neoforge.mods.toml` 的 version 和设置页左下角显示的「版本号」，**不要在别处手写版本号**。
 
