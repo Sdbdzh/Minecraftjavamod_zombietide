@@ -307,7 +307,10 @@ public class HordeSpawner {
 
                 // 根据尸潮类型决定本批刷多少
                 boolean isVillager = villagerHordeRadii.containsKey(targetId);
-                int batchSize = isVillager ? config.villagerBatchSize() : config.batchSize();
+                // 【v0.2.197 修 #472】钳制下限为 1：batchSize 来自 Codec.INT 无范围校验，
+                // 配成 0 会让 toSpawn=0 → 循环不跑 → else 分支 remaining-0 不变 → 整波永不刷出；
+                // 配成负数则 remaining 反而增长。
+                int batchSize = Math.max(1, isVillager ? config.villagerBatchSize() : config.batchSize());
                 int toSpawn = Math.min(batchSize, remaining);
 
                 // 全局上限协调：当前已存活的尸潮僵尸数
