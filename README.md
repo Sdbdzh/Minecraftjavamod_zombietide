@@ -26,15 +26,15 @@
 
 | 分支 | Minecraft | 加载器 | Java | 产物文件名 |
 |------|-----------|--------|------|------------|
-| `main` | 1.21.1 | NeoForge 21.1.265（21.1.x） | 21 | `enik_zombietide-1.21.1-<版本号>.jar` |
-| `1.20.1-forge` | 1.20.1 | Forge 47.3.0（47.x） | 17 | `enik_zombietide-1.20.1-<版本号>.jar` |
+| `main` | 1.21.1 | NeoForge 21.1.265（21.1.x） | 21 | `enik_zombietide-neoforge-1.21.1-<版本号>.jar` |
+| `1.20.1-forge` | 1.20.1 | Forge 47.3.0（47.x） | 17 | `enik_zombietide-forge-1.20.1-<版本号>.jar` |
 
 ## 安装
 
 从 [Releases](https://github.com/Sdbdzh/Minecraftjavamod_zombietide/releases) 下载最新 jar，或自行构建。
 
 1. 按版本安装加载器：**1.21.1 + NeoForge 21.1.x**，或 **1.20.1 + Forge 47.x**（两版功能一致，各自独立分支构建）；
-2. 把对应 jar 放进 `.minecraft/mods/`（1.21.1 是 `enik_zombietide-1.21.1-<版本号>.jar`，1.20.1 是 `enik_zombietide-1.20.1-<版本号>.jar`，**别混用**）；
+2. 把对应 jar 放进 `.minecraft/mods/`（1.21.1 是 `enik_zombietide-neoforge-1.21.1-<版本号>.jar`，1.20.1 是 `enik_zombietide-forge-1.20.1-<版本号>.jar`，**别混用**）；
 3. 启动游戏。先到 **选项 → 控制 → 按键绑定 → 「尸潮」分类**，给「打开尸潮设置」绑定一个按键（**默认未绑定**）；进入存档后按该键打开设置界面。
 
 ## 构建
@@ -83,7 +83,7 @@ export JAVA_HOME=/path/to/jdk-17        # 1.20.1 的 Java 要求是 17
 ./gradlew build -Porg.gradle.java.installations.paths=/path/to/jdk-17
 ```
 
-产物：`build/libs/enik_zombietide-1.20.1-<版本号>.jar`（ForgeGradle 的 `reobfJar` 会自动加 MC 版本前缀）。
+产物：`build/libs/enik_zombietide-forge-1.20.1-<版本号>.jar`（ForgeGradle 的 `reobfJar` 会自动加 MC 版本前缀）。
 
 > 少数网络环境下 `maven.minecraftforge.net` 的证书校验会失败，此时加 `-Dnet.minecraftforge.gradle.check.certs=false`（仅本机临时，不要写进仓库）。
 
@@ -167,15 +167,16 @@ git push origin 1.20.1-forge
 ### 发包（仅在明确需要发布时）
 
 ```bash
-# 版本号先改为 <同步时 main 版本>-forge1，再构建
+# jar_suffix 留空 = 常规同步版；-fN = 1.20.1 独有补丁版（见下方「版本号」）
 ./gradlew build --no-daemon -Dnet.minecraftforge.gradle.check.certs=false \
   -Porg.gradle.java.installations.paths=/path/to/jdk-17
 
-git tag -a v0.2.220-forge1 -m "Minecraft 1.20.1 移植版"
-GIT_SSL_NO_VERIFY=1 git push origin v0.2.220-forge1
+# 示例：0.2.220 常规同步
+git tag -a v0.2.220-forge -m "Minecraft 1.20.1 移植版"
+GIT_SSL_NO_VERIFY=1 git push origin v0.2.220-forge
 
-gh release create v0.2.220-forge1 build/libs/enik_zombietide-1.20.1-0.2.220-forge1.jar \
-  --title "v0.2.220-forge1 — Minecraft 1.20.1 移植（Forge 47.x）" \
+gh release create v0.2.220-forge build/libs/enik_zombietide-forge-1.20.1-0.2.220.jar \
+  --title "v0.2.220-forge — Minecraft 1.20.1 移植（Forge 47.x）" \
   --notes-file <说明.md> \
   --latest=false        # Latest 只留给 main
 ```
@@ -190,14 +191,13 @@ gh release create v0.2.220-forge1 build/libs/enik_zombietide-1.20.1-0.2.220-forg
 
 ### 版本号
 
-1.20.1 用**里程碑号**，不跟 main 的小版本：
+1.20.1 的 `mod_version` **与 main 同号且纯数字**（如 `0.2.197`）。
 
-```
-<同步时 main 的版本号>-forge<序号>
-例：main 在 0.2.220 时首次同步 → 0.2.220-forge1
-```
+- **1.20.1 独有 bug** 修复 → `gradle.properties` 设 `jar_suffix=-f1`（再补递增 `-f2`），
+  **只改文件名，不改版本号**；
+- main 发新版后同步 → `jar_suffix` 归零。
 
-这样玩家能看出「我这个 1.20.1 基于 main 的哪个版本」，也不必维护两套版本节奏。
+产物区分靠文件名里的 `loader` 段与 `-fN`，玩家看到的版本号始终与 main 一致。
 
 ### 紧急修复的移植
 
@@ -210,7 +210,7 @@ git cherry-pick <hash>       # 纯逻辑改动通常零冲突
 
 ### 部署
 
-两个分支的 jar 名都带 MC 版本号（`enik_zombietide-1.21.1-<版本号>.jar` / `enik_zombietide-1.20.1-<版本号>.jar`）。
+两个分支的 jar 名都带 MC 版本号（`enik_zombietide-neoforge-1.21.1-<版本号>.jar` / `enik_zombietide-forge-1.20.1-<版本号>.jar`）。
 
 **换 jar 时必须先删 mods 目录里的旧 jar** —— mod id 相同，同时存在会 Duplicate mod 崩溃。
 
