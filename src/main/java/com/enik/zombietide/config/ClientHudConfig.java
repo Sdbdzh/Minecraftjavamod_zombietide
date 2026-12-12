@@ -21,7 +21,6 @@ import java.util.Properties;
  */
 public final class ClientHudConfig {
 
-    private static final Path FILE = FMLPaths.CONFIGDIR.get().resolve("enik_zombietide-hud.properties");
 
     private static ZombietideConfig.HudConfig cached = null;
 
@@ -117,6 +116,7 @@ public final class ClientHudConfig {
             return migrated;
         }
         java.util.Map<String, String> m = ClientConfigStore.values("hud");
+        loadLocalToggles(m);   // 【v0.2.196 修 #442】
         return new ZombietideConfig.HudConfig(
                 TomlFile.bool(m, "hudEnabled", d.hudEnabled()),
                 TomlFile.bool(m, "showVillagerHorde", d.showVillagerHorde()),
@@ -135,6 +135,13 @@ public final class ClientHudConfig {
                 TomlFile.integer(m, "zombieFaceY", d.zombieFaceY()),
                 TomlFile.integer(m, "zombieFaceSize", d.zombieFaceSize())
         );
+    }
+
+    /** 【v0.2.196 修 #442】读回三个类内静态字段（不在 HudConfig record 里，不能走上面的构造） */
+    private static void loadLocalToggles(java.util.Map<String, String> m) {
+        dayGradientRed = TomlFile.bool(m, "dayGradientRed", true);
+        showDebt = TomlFile.bool(m, "showDebt", true);
+        showAliveCount = TomlFile.bool(m, "showAliveCount", true);
     }
 
     /** 旧 properties 读取（仅用于一次性迁移） */
@@ -204,6 +211,14 @@ public final class ClientHudConfig {
         lines.add("zombieFaceY = " + hud.zombieFaceY());
         lines.add("# 僵尸脸边长（像素，20~80）");
         lines.add("zombieFaceSize = " + hud.zombieFaceSize());
+        // 【v0.2.196 修 #442】这三个是**类内静态字段**（不在 HudConfig record 里），
+        // 原先 save() 只写 record 字段，每次重启都退回默认值（玩家关了 HUD 次行也没用）。
+        lines.add("# DAY X 渐进红：按距下次尸潮的进度由白渐变到红（关闭则只在尸潮日整红）");
+        lines.add("dayGradientRed = " + dayGradientRed);
+        lines.add("# DAY X 次行显示血债（仅非波次时）");
+        lines.add("showDebt = " + showDebt);
+        lines.add("# 显示僵尸脸与剩余数量");
+        lines.add("showAliveCount = " + showAliveCount);
         ClientConfigStore.putSection("hud", lines);
     }
 
