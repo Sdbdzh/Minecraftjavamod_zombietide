@@ -1,0 +1,15 @@
+fix(1.20.1): ServerTick 每 tick 触发两次导致刷怪/计时全部 2 倍速；刷怪落点优先避开水面
+
+1) ServerTickEvent 未挡 START 阶段
+   1.20.1 的 TickEvent.ServerTickEvent 每 tick 发两次（START/END），
+   1.21 的 ServerTickEvent.Post 只有一次。原实现直接照搬，导致：
+   - HordeSpawner 的 batchTimer 每 tick 扣 2 → 批次间隔 200t 变 100t
+     （实测日志确实是每 5 秒一批，而默认 batchTick=200）；
+   - HordeTimer 的黄昏窗口/预兆/四散计时、HordeThreatDetector 的 3 秒去抖、
+     HordeBgmScheduler / HordeOmenScheduler 调度、村民天数广播全部 2 倍速。
+2) 刷怪落点避开水面
+   MOTION_BLOCKING_NO_LEAVES 把水也算阻挡方块，海/湖/河正上方返回的是
+   「水面之上第一格空气」，空气检查能过 → 僵尸站在水面、掉进去、眼睛浸水
+   900 tick 后变成溺尸（玩家实测一整波 46 只全成溺尸）。
+   改为：水面落点不参与正常评分，只作最终兜底（避免孤岛玩家环带内无陆地时
+   每批都失败、remaining 被硬扣导致尸潮静默空转）。

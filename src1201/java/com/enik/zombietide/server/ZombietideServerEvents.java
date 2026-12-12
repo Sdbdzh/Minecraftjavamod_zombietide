@@ -307,6 +307,9 @@ public class ZombietideServerEvents {
 
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent event) {
+        // 1.20.1 的 ServerTickEvent 每 tick 触发两次（START/END）；1.21 的 ServerTickEvent.Post 只有一次。
+        // 不挡 START 会让下面所有逻辑（刷怪批次、计时、威胁去抖、BGM 调度、广播）都跑 2 倍速。
+        if (event.phase != TickEvent.Phase.END) return;
         net.minecraft.server.MinecraftServer server = event.getServer();
         if (server == null) return;
         ServerLevel overworld = server.getLevel(Level.OVERWORLD);

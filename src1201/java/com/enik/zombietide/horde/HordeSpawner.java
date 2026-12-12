@@ -1820,6 +1820,8 @@ public class HordeSpawner {
         double bestBehindScore = -1.0;
         BlockPos bestAny = null;      // 兜底：任意安全点
         double bestAnyScore = -1.0;
+        BlockPos bestWater = null;    // 最终兜底：水面（孤岛/全水环带时才会用到，见下方 onWater 说明）
+        double bestWaterScore = -1.0;
 
         double targetYaw = target.getYRot();
         double forwardX = -Math.sin(Math.toRadians(targetYaw));
@@ -1877,6 +1879,22 @@ public class HordeSpawner {
                 score = (distanceWeight * distNorm + darkWeight * darkNorm) / weightSum;
             }
 
+            // 【1.20.1 移植修】水面落点降级为「最后兜底」，不参与正常评分。
+            // 原因：MOTION_BLOCKING_NO_LEAVES 把水也算阻挡方块，海/湖/河上方返回的是
+            // 「水面之上第一格空气」，空气检查能过 → 僵尸站在水面上、掉进去、眼睛浸水
+            // 900 tick 后变成溺尸（玩家实测：一整波 46 只全变溺尸，等于白刷）。
+            // 注意**不能直接丢掉**：玩家若住在孤岛，环带内可能一个陆地列都没有，
+            // 直接 continue 会让每批都生成失败、remaining 被硬扣，尸潮静默空转。
+            boolean onWater = !level.getFluidState(feetPos).isEmpty()
+                    || !level.getFluidState(feetPos.below()).isEmpty();
+            if (onWater) {
+                if (score > bestWaterScore) {
+                    bestWaterScore = score;
+                    bestWater = surfacePos;
+                }
+                continue;
+            }
+
             // 计算点积：判断是否在目标背后
             double toTargetX = surfacePos.getX() - target.getX();
             double toTargetZ = surfacePos.getZ() - target.getZ();
@@ -1893,9 +1911,13 @@ public class HordeSpawner {
             }
         }
 
-        // 优先返回背后点，否则返回任意安全点，绝不返回 null
+        // 优先返回背后点，否则返回任意安全点；实在没有陆地才回退到水面，绝不返回 null
         if (bestBehind != null) return bestBehind;
         if (bestAny != null) return bestAny;
+        if (bestWater != null) {
+            ModLog.debug("刷怪环带内无陆地落点（孤岛/全水地形），回退到水面生成");
+            return bestWater;
+        }
 
         // 最终兜底：直接在目标脚下的地表位置（由 spawnZombie 做最终空气校验）
         return level.getHeightmapPos(
