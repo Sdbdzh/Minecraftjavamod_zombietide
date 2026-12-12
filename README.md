@@ -83,7 +83,7 @@ export JAVA_HOME=/path/to/jdk-17        # 1.20.1 的 Java 要求是 17
 ./gradlew build -Porg.gradle.java.installations.paths=/path/to/jdk-17
 ```
 
-产物：`build/libs/enik_zombietide-forge-1.20.1-<版本号>.jar`（ForgeGradle 的 `reobfJar` 会自动加 MC 版本前缀）。
+产物：`build/libs/enik_zombietide-forge-1.20.1-<版本号>.jar`（MC 版本段来自 `build.gradle` 的 `archivesName = mod_id-forge-minecraft_version`，不是 reobfJar 自动加的）。
 
 > 少数网络环境下 `maven.minecraftforge.net` 的证书校验会失败，此时加 `-Dnet.minecraftforge.gradle.check.certs=false`（仅本机临时，不要写进仓库）。
 
