@@ -281,8 +281,11 @@ public class HordeTimer {
                 config, false) || data.waveActive();
         // 【v0.2.141】DAY X 次行的僵尸数必须是「当前玩家自己的」，不是全局统计。
         // 全局数仍保留给 debug overlay 的「全局统计」区。
+        // 【v0.2.197 修 #471】维度必须用 overworld 而不是 player.serverLevel()：
+        // 尸潮僵尸只在主世界生成，玩家进下界/末地后按当前维度扫实体表恒得 0，
+        // 而 HUD 的 waveActive 仍为 true → 显示「剩余僵尸：0」但主世界还有僵尸在追。
         int ownAliveZombies = HordeSpawner.countAliveHordeZombiesFor(
-                player.serverLevel(), player.getUUID());
+                overworld, player.getUUID());
         ModMessages.sendModDay(player, data.modDay(),
                 playerHordeDay,
                 data.waveActive(), debt,
