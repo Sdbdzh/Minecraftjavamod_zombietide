@@ -9,6 +9,7 @@
   python tools/sync_shared.py            # 同步
   python tools/sync_shared.py --dry-run  # 只看会改哪些，不动文件
 """
+import datetime
 import io
 import os
 import subprocess
