@@ -78,6 +78,79 @@ export JAVA_HOME=/path/to/jdk-17        # 1.20.1 的 Java 要求是 17
 
 > ⚠️ **不要**把 `org.gradle.java.home` 写进仓库的 `gradle.properties` —— 那是本机绝对路径，会让别人 clone 后构建直接失败。
 
+## 双版本维护
+
+本仓库同时维护两个 Minecraft 版本，策略是**一条开发线 + 一个里程碑分支**：
+
+| 分支 | 角色 | 更新方式 |
+|------|------|----------|
+| `main` | **唯一开发线**：新功能、重构、修复都在这里 | 高频小步提交 |
+| `1.20.1-forge` | **里程碑分支**：定期从 main 同步，不单独开发新功能 | 月度同步 + 紧急热修 |
+
+1.20.1 的定位是「玩法稳定、与 main 对齐的长期支持版」，**不追 main 的每个小版本** —— main 一天可能发 3~4 版，双版本逐个跟进不可持续。
+
+### 同步节奏
+
+| 触发条件 | 动作 | 预计耗时 |
+|----------|------|----------|
+| **常规**：每 3~4 周（约 100 个提交） | 全量同步 | 20 分钟 |
+| **紧急**：崩溃 / 存档损坏 / 玩法硬伤 | 单个提交手动移植 | 10 分钟 |
+| **新功能** | 不同步 | — |
+
+### 同步流程
+
+```bash
+git checkout 1.20.1-forge
+
+# 1. 共享实现从 main 自动取（清单外的文件）
+python tools/sync_shared.py --dry-run   # 先看会改哪些
+python tools/sync_shared.py             # 实际同步
+
+# 2. 编译验证
+./gradlew build --no-daemon \
+  -Dnet.minecraftforge.gradle.check.certs=false \
+  -Porg.gradle.java.installations.paths=/path/to/jdk-17
+
+# 3. 编译报错 = 某个共享文件里混入了平台 API 调用
+#    → 手动改那几行
+#    → 把该文件加入 tools/platform_diff.txt
+#    → python tools/gen_diff_list.py 可重新生成清单
+
+# 4. 构建产物，手动冒烟
+```
+
+### 平台差异文件
+
+`tools/platform_diff.txt` 列出**有 API 差异、需要独立维护的文件**（附件、网络、事件注册、渲染等）。
+
+清单之外的文件是**共享实现**，同步时直接从 main 覆盖。改动平台差异文件时，**两个分支要同时改** —— 这是双版本维护的主要人工成本。
+
+### 版本号
+
+1.20.1 用**里程碑号**，不跟 main 的小版本：
+
+```
+<同步时 main 的版本号>-forge<序号>
+例：main 在 0.2.220 时首次同步 → 0.2.220-forge1
+```
+
+这样玩家能看出「我这个 1.20.1 基于 main 的哪个版本」，也不必维护两套版本节奏。
+
+### 紧急修复的移植
+
+```bash
+git checkout main            # 先在 main 修好、提交、推送
+git checkout 1.20.1-forge
+git cherry-pick <hash>       # 纯逻辑改动通常零冲突
+# 冲突 → 只改 API 适配那几行
+```
+
+### 部署
+
+两个分支的 jar 名都带 MC 版本号（`enik_zombietide-1.21.1-<版本号>.jar` / `enik_zombietide-1.20.1-<版本号>.jar`）。
+
+**换 jar 时必须先删 mods 目录里的旧 jar** —— mod id 相同，同时存在会 Duplicate mod 崩溃。
+
 ## 文档
 
 - [玩法说明](玩法说明.md) —— 面向玩家：玩法、设置、常见问题
