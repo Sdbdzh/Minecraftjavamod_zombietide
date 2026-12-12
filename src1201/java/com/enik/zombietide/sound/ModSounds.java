@@ -80,7 +80,7 @@ public final class ModSounds {
     }
 
     /** 只给指定玩家播放声音，不广播给附近玩家（用于私人提示与 BGM）。 */
-    public static void playToPlayer(ServerPlayer player, Holder<SoundEvent> sound,
+    public static void playToPlayer(ServerPlayer player, SoundEvent sound,
                                     SoundSource source, float volume, float pitch) {
         player.connection.send(new ClientboundSoundPacket(
                 sound, source,

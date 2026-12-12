@@ -313,7 +313,7 @@ public class HordeTimer {
                 // 要等 modDay 重新涨回旧值才会再触发（可能几十天）；进度起点也落在未来，DAY X 显示错乱。
                 // 夹成 -1（视为从未触发）：走 overdue 分支从「昨天」重新起算，下一个黄昏就能补一波。
                 int lastTrigger = data.lastTriggerDay() > newModDay ? -1 : data.lastTriggerDay();
-                player.setData(ModAttachments.PLAYER_HORDE.get(),
+                com.enik.zombietide.attachments.ModAttachments.setPlayerHordeData(player,
                         new PlayerHordeData(
                                 newModDay, lastTrigger,
                                 data.waveCount(), data.waveActive()
@@ -355,7 +355,7 @@ public class HordeTimer {
             if (villager != null) {
                 // 确实看到实体 → 刷新「最后见到日」，供 pruneStaleEntries 判定陈旧条目
                 schedule.touch(villagerUuid, newModDay);
-                villager.setData(ModAttachments.VILLAGER_HORDE.get(),
+                com.enik.zombietide.attachments.ModAttachments.setVillagerHordeData(villager,
                         new VillagerHordeData(
                                 newModDay, vLastTrigger, oldEntry.waveCount(),
                                 oldEntry.waveActive()
@@ -578,7 +578,7 @@ public class HordeTimer {
             // 若以它为基数，newWaveSeq 恒为 1 → 所有波次 wave_id 相同 → last_only 退化为 cumulative。
             int newWaveSeq = Math.max(0, debtData.getWaveSeq(player.getUUID())) + 1;
             debtData.setWaveSeq(player.getUUID(), newWaveSeq);
-            player.setData(ModAttachments.PLAYER_HORDE.get(),
+            com.enik.zombietide.attachments.ModAttachments.setPlayerHordeData(player,
                     new PlayerHordeData(hordeData.modDay(), modDay,
                             hordeData.waveCount() + 1, true, newWaveSeq));
 
@@ -639,7 +639,7 @@ public class HordeTimer {
             schedule.put(villagerUuid, newSched);
 
             // 更新实体附件
-            villager.setData(ModAttachments.VILLAGER_HORDE.get(),
+            com.enik.zombietide.attachments.ModAttachments.setVillagerHordeData(villager,
                     new VillagerHordeData(
                             sched.modDay(), modDay, sched.waveCount() + 1, true, sched.waveSeq() + 1));
 
@@ -727,7 +727,7 @@ public class HordeTimer {
             // 若以它为基数，newWaveSeq 恒为 1 → 所有波次 wave_id 相同 → last_only 退化为 cumulative。
             int newWaveSeq = Math.max(0, debtData.getWaveSeq(player.getUUID())) + 1;
             debtData.setWaveSeq(player.getUUID(), newWaveSeq);
-            player.setData(ModAttachments.PLAYER_HORDE.get(),
+            com.enik.zombietide.attachments.ModAttachments.setPlayerHordeData(player,
                     new PlayerHordeData(hordeData.modDay(), targetModDay,
                             hordeData.waveCount() + 1, true, newWaveSeq));
 
@@ -774,7 +774,7 @@ public class HordeTimer {
                     sched.modDay(), targetModDay, sched.waveCount() + 1, true, sched.lastSeenDay(), sched.waveSeq() + 1);
             schedule.put(villagerUuid, newSched);
 
-            villager.setData(ModAttachments.VILLAGER_HORDE.get(),
+            com.enik.zombietide.attachments.ModAttachments.setVillagerHordeData(villager,
                     new VillagerHordeData(
                             sched.modDay(), targetModDay, sched.waveCount() + 1, true, sched.waveSeq() + 1));
 
@@ -826,7 +826,7 @@ public class HordeTimer {
             // 若以它为基数，newWaveSeq 恒为 1 → 所有波次 wave_id 相同 → last_only 退化为 cumulative。
             int newWaveSeq = Math.max(0, debtData.getWaveSeq(player.getUUID())) + 1;
             debtData.setWaveSeq(player.getUUID(), newWaveSeq);
-            player.setData(ModAttachments.PLAYER_HORDE.get(),
+            com.enik.zombietide.attachments.ModAttachments.setPlayerHordeData(player,
                     new PlayerHordeData(hordeData.modDay(), modDay,
                             hordeData.waveCount() + 1, true, newWaveSeq));
 
@@ -868,7 +868,7 @@ public class HordeTimer {
                     sched.modDay(), modDay, sched.waveCount() + 1, true, sched.lastSeenDay(), sched.waveSeq() + 1);
             schedule.put(villagerUuid, newSched);
 
-            villager.setData(ModAttachments.VILLAGER_HORDE.get(),
+            com.enik.zombietide.attachments.ModAttachments.setVillagerHordeData(villager,
                     new VillagerHordeData(
                             sched.modDay(), modDay, sched.waveCount() + 1, true, sched.waveSeq() + 1));
 

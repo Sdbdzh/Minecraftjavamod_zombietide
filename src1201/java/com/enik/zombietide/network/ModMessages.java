@@ -11,8 +11,6 @@ import com.enik.zombietide.config.ZombietideConfig;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -20,7 +18,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.network.PacketDistributor;
-import net.minecraftforge.network.event.RegisterPayloadHandlersEvent;
 import net.minecraftforge.server.ServerLifecycleHooks;
 import java.util.UUID;
 
@@ -47,28 +44,32 @@ public class ModMessages {
             "enik_zombietide", "permission");
 
     /** 客户端 -> 服务端：请求同步配置 */
-    public record ConfigToServerPayload(ZombietideConfig config) implements CustomPacketPayload {
-        public static final Type<ConfigToServerPayload> TYPE = new Type<>(CONFIG_TO_SERVER_ID);
+    public record ConfigToServerPayload(ZombietideConfig config) {
+        public CompoundTag toTag() {
+            CompoundTag tag = new CompoundTag();
+            tag.put("config", ZombietideConfig.CODEC.encodeStart(NbtOps.INSTANCE, config).getOrThrow());
+            return tag;
+        }
 
-        public static final StreamCodec<FriendlyByteBuf, ConfigToServerPayload> STREAM_CODEC =
-                ConfigCodec.STREAM_CODEC.map(ConfigToServerPayload::new, ConfigToServerPayload::config);
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
+        public static ConfigToServerPayload fromTag(CompoundTag tag) {
+            return new ConfigToServerPayload(
+                ZombietideConfig.CODEC.parse(NbtOps.INSTANCE, tag.get("config")).getOrThrow()
+            );
         }
     }
 
     /** 服务端 -> 客户端：广播配置 */
-    public record ConfigToClientPayload(ZombietideConfig config) implements CustomPacketPayload {
-        public static final Type<ConfigToClientPayload> TYPE = new Type<>(CONFIG_TO_CLIENT_ID);
+    public record ConfigToClientPayload(ZombietideConfig config) {
+        public CompoundTag toTag() {
+            CompoundTag tag = new CompoundTag();
+            tag.put("config", ZombietideConfig.CODEC.encodeStart(NbtOps.INSTANCE, config).getOrThrow());
+            return tag;
+        }
 
-        public static final StreamCodec<FriendlyByteBuf, ConfigToClientPayload> STREAM_CODEC =
-                ConfigCodec.STREAM_CODEC.map(ConfigToClientPayload::new, ConfigToClientPayload::config);
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
+        public static ConfigToClientPayload fromTag(CompoundTag tag) {
+            return new ConfigToClientPayload(
+                ZombietideConfig.CODEC.parse(NbtOps.INSTANCE, tag.get("config")).getOrThrow()
+            );
         }
     }
 
@@ -77,18 +78,19 @@ public class ModMessages {
      * <p>{@code level} = 0~4；{@code host} = 单机房主。
      * <p>单独发给每个玩家——配置广播是全员相同的，权限却是每人不同的。
      */
-    public record PermissionPayload(int level, boolean host) implements CustomPacketPayload {
-        public static final Type<PermissionPayload> TYPE = new Type<>(PERMISSION_ID);
+    public record PermissionPayload(int level, boolean host) {
+        public CompoundTag toTag() {
+            CompoundTag tag = new CompoundTag();
+            tag.putInt("level", level);
+            tag.putBoolean("host", host);
+            return tag;
+        }
 
-        public static final StreamCodec<FriendlyByteBuf, PermissionPayload> STREAM_CODEC =
-                StreamCodec.composite(
-                        net.minecraft.network.codec.ByteBufCodecs.VAR_INT, PermissionPayload::level,
-                        net.minecraft.network.codec.ByteBufCodecs.BOOL, PermissionPayload::host,
-                        PermissionPayload::new);
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
+        public static PermissionPayload fromTag(CompoundTag tag) {
+            return new PermissionPayload(
+                tag.getInt("level"),
+                tag.getBoolean("host")
+            );
         }
     }
 
@@ -103,51 +105,37 @@ public class ModMessages {
      *  hordeDayToday（v0.2.94：整天版尸潮日，二态模式用）/
      *  ownAliveHordeZombies（v0.2.141：当前玩家**自己的**存活尸潮僵尸数，DAY X 次行用）。
      *  <p>客户端没有 attachment 与 SavedData，这些值只能由服务端下发。 */
-    public record PlayerModDayPayload(UUID playerUuid, int modDay, boolean hordeDay,
-                                      boolean waveActive, int bloodDebt,
-                                      int activePlayerHordes, int activeVillagerHordes,
-                                      int aliveHordeZombies, float hordeProgress,
-                                      boolean hordeDayToday, int ownAliveHordeZombies) implements CustomPacketPayload {
-        public static final Type<PlayerModDayPayload> TYPE = new Type<>(PLAYER_MOD_DAY_ID);
+    public record PlayerModDayPayload(UUID playerUuid, int modDay, boolean hordeDay, boolean waveActive, int bloodDebt, int activePlayerHordes, int activeVillagerHordes, int aliveHordeZombies, float hordeProgress, boolean hordeDayToday, int ownAliveHordeZombies) {
+        public CompoundTag toTag() {
+            CompoundTag tag = new CompoundTag();
+            tag.putUUID("playerUuid", playerUuid);
+            tag.putInt("modDay", modDay);
+            tag.putBoolean("hordeDay", hordeDay);
+            tag.putBoolean("waveActive", waveActive);
+            tag.putInt("bloodDebt", bloodDebt);
+            tag.putInt("activePlayerHordes", activePlayerHordes);
+            tag.putInt("activeVillagerHordes", activeVillagerHordes);
+            tag.putInt("aliveHordeZombies", aliveHordeZombies);
+            tag.putFloat("hordeProgress", hordeProgress);
+            tag.putBoolean("hordeDayToday", hordeDayToday);
+            tag.putInt("ownAliveHordeZombies", ownAliveHordeZombies);
+            return tag;
+        }
 
-        public static final StreamCodec<FriendlyByteBuf, PlayerModDayPayload> STREAM_CODEC = new StreamCodec<>() {
-            @Override
-            public void encode(FriendlyByteBuf buf, PlayerModDayPayload payload) {
-                buf.writeUUID(payload.playerUuid);
-                buf.writeInt(payload.modDay);
-                buf.writeBoolean(payload.hordeDay);
-                buf.writeBoolean(payload.waveActive);
-                buf.writeInt(payload.bloodDebt);
-                buf.writeInt(payload.activePlayerHordes);
-                buf.writeInt(payload.activeVillagerHordes);
-                buf.writeInt(payload.aliveHordeZombies);
-                buf.writeFloat(payload.hordeProgress);
-                buf.writeBoolean(payload.hordeDayToday());
-                buf.writeInt(payload.ownAliveHordeZombies);
-            }
-
-            @Override
-            public PlayerModDayPayload decode(FriendlyByteBuf buf) {
-                UUID uuid = buf.readUUID();
-                int modDay = buf.readInt();
-                boolean hordeDay = buf.readBoolean();
-                boolean waveActive = buf.readBoolean();
-                int bloodDebt = buf.readInt();
-                int activePlayerHordes = buf.readInt();
-                int activeVillagerHordes = buf.readInt();
-                int aliveHordeZombies = buf.readInt();
-                float hordeProgress = buf.readFloat();
-                boolean hordeDayToday = buf.readBoolean();
-                int ownAliveHordeZombies = buf.readInt();
-                return new PlayerModDayPayload(uuid, modDay, hordeDay, waveActive, bloodDebt,
-                        activePlayerHordes, activeVillagerHordes, aliveHordeZombies, hordeProgress,
-                        hordeDayToday, ownAliveHordeZombies);
-            }
-        };
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
+        public static PlayerModDayPayload fromTag(CompoundTag tag) {
+            return new PlayerModDayPayload(
+                tag.getUUID("playerUuid"),
+                tag.getInt("modDay"),
+                tag.getBoolean("hordeDay"),
+                tag.getBoolean("waveActive"),
+                tag.getInt("bloodDebt"),
+                tag.getInt("activePlayerHordes"),
+                tag.getInt("activeVillagerHordes"),
+                tag.getInt("aliveHordeZombies"),
+                tag.getFloat("hordeProgress"),
+                tag.getBoolean("hordeDayToday"),
+                tag.getInt("ownAliveHordeZombies")
+            );
         }
     }
 
@@ -183,167 +171,121 @@ public class ModMessages {
                                     net.minecraft.world.entity.Entity entity) {
     }
 
-    public record VillagerModDayPayload(UUID villagerUuid, String registryKey, int modDay, double x, double y, double z, boolean waveActive, boolean hordeDay, float hordeProgress, boolean hordeDayToday) implements CustomPacketPayload {
-        public static final Type<VillagerModDayPayload> TYPE = new Type<>(VILLAGER_MOD_DAY_ID);
+    public record VillagerModDayPayload(UUID villagerUuid, String registryKey, int modDay, double x, double y, double z, boolean waveActive, boolean hordeDay, float hordeProgress, boolean hordeDayToday) {
+        public CompoundTag toTag() {
+            CompoundTag tag = new CompoundTag();
+            tag.putUUID("villagerUuid", villagerUuid);
+            tag.putString("registryKey", registryKey);
+            tag.putInt("modDay", modDay);
+            tag.putDouble("x", x);
+            tag.putDouble("y", y);
+            tag.putDouble("z", z);
+            tag.putBoolean("waveActive", waveActive);
+            tag.putBoolean("hordeDay", hordeDay);
+            tag.putFloat("hordeProgress", hordeProgress);
+            tag.putBoolean("hordeDayToday", hordeDayToday);
+            return tag;
+        }
 
-        public static final StreamCodec<FriendlyByteBuf, VillagerModDayPayload> STREAM_CODEC = new StreamCodec<>() {
-            @Override
-            public void encode(FriendlyByteBuf buf, VillagerModDayPayload payload) {
-                buf.writeUUID(payload.villagerUuid);
-                // 编解码上限必须一致：解码侧 readUtf(MAX_PROFESSION_KEY_LEN)，
-                // 编码侧若无上限，超长键会在客户端解码时抛 DecoderException。
-                String profKey = payload.registryKey();
-                if (profKey.length() > MAX_PROFESSION_KEY_LEN) {
-                    profKey = profKey.substring(0, MAX_PROFESSION_KEY_LEN);
-                }
-                buf.writeUtf(profKey, MAX_PROFESSION_KEY_LEN);
-                buf.writeInt(payload.modDay());
-                buf.writeDouble(payload.x());
-                buf.writeDouble(payload.y());
-                buf.writeDouble(payload.z());
-                buf.writeBoolean(payload.waveActive());
-                buf.writeBoolean(payload.hordeDay());
-                buf.writeFloat(payload.hordeProgress());
-                buf.writeBoolean(payload.hordeDayToday());
-            }
-
-            @Override
-            public VillagerModDayPayload decode(FriendlyByteBuf buf) {
-                UUID uuid = buf.readUUID();
-                String registryKey = buf.readUtf(MAX_PROFESSION_KEY_LEN);
-                int modDay = buf.readInt();
-                double x = buf.readDouble();
-                double y = buf.readDouble();
-                double z = buf.readDouble();
-                boolean waveActive = buf.readBoolean();
-                boolean hordeDay = buf.readBoolean();
-                float hordeProgress = buf.readFloat();
-                boolean hordeDayToday = buf.readBoolean();
-                return new VillagerModDayPayload(uuid, registryKey, modDay, x, y, z, waveActive, hordeDay, hordeProgress, hordeDayToday);
-            }
-        };
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
+        public static VillagerModDayPayload fromTag(CompoundTag tag) {
+            return new VillagerModDayPayload(
+                tag.getUUID("villagerUuid"),
+                tag.getString("registryKey"),
+                tag.getInt("modDay"),
+                tag.getDouble("x"),
+                tag.getDouble("y"),
+                tag.getDouble("z"),
+                tag.getBoolean("waveActive"),
+                tag.getBoolean("hordeDay"),
+                tag.getFloat("hordeProgress"),
+                tag.getBoolean("hordeDayToday")
+            );
         }
     }
 
     /** 服务端 -> 客户端：mod info 常驻显示开关 */
-    public record InfoOverlayPayload(boolean enabled) implements CustomPacketPayload {
-        public static final Type<InfoOverlayPayload> TYPE = new Type<>(INFO_OVERLAY_ID);
+    public record InfoOverlayPayload(boolean enabled) {
+        public CompoundTag toTag() {
+            CompoundTag tag = new CompoundTag();
+            tag.putBoolean("enabled", enabled);
+            return tag;
+        }
 
-        public static final StreamCodec<FriendlyByteBuf, InfoOverlayPayload> STREAM_CODEC = new StreamCodec<>() {
-            @Override
-            public void encode(FriendlyByteBuf buf, InfoOverlayPayload payload) {
-                buf.writeBoolean(payload.enabled);
-            }
-
-            @Override
-            public InfoOverlayPayload decode(FriendlyByteBuf buf) {
-                return new InfoOverlayPayload(buf.readBoolean());
-            }
-        };
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
+        public static InfoOverlayPayload fromTag(CompoundTag tag) {
+            return new InfoOverlayPayload(
+                tag.getBoolean("enabled")
+            );
         }
     }
 
     /** 服务端 -> 客户端：尸潮触发瞬间的一次性视觉冲击（无字段，收到即闪一次） */
-    public record HordeFlashPayload() implements CustomPacketPayload {
-        public static final Type<HordeFlashPayload> TYPE = new Type<>(HORDE_FLASH_ID);
-        public static final HordeFlashPayload INSTANCE = new HordeFlashPayload();
+    public record HordeFlashPayload() {
+        public CompoundTag toTag() {
+            CompoundTag tag = new CompoundTag();
+            return tag;
+        }
 
-        public static final StreamCodec<FriendlyByteBuf, HordeFlashPayload> STREAM_CODEC = new StreamCodec<>() {
-            @Override
-            public void encode(FriendlyByteBuf buf, HordeFlashPayload payload) {
-                // 无字段
-            }
-
-            @Override
-            public HordeFlashPayload decode(FriendlyByteBuf buf) {
-                return INSTANCE;
-            }
-        };
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
+        public static HordeFlashPayload fromTag(CompoundTag tag) {
+            return new HordeFlashPayload();
         }
     }
 
     /** 服务端 -> 客户端：尸潮预兆强度（0=无，越大越接近黄昏）。 */
-    public record OmenPayload(float strength) implements CustomPacketPayload {
-        public static final Type<OmenPayload> TYPE = new Type<>(OMEN_ID);
+    public record OmenPayload(float strength) {
+        public CompoundTag toTag() {
+            CompoundTag tag = new CompoundTag();
+            tag.putFloat("strength", strength);
+            return tag;
+        }
 
-        public static final StreamCodec<FriendlyByteBuf, OmenPayload> STREAM_CODEC = new StreamCodec<>() {
-            @Override
-            public void encode(FriendlyByteBuf buf, OmenPayload payload) {
-                buf.writeFloat(payload.strength);
-            }
-
-            @Override
-            public OmenPayload decode(FriendlyByteBuf buf) {
-                return new OmenPayload(buf.readFloat());
-            }
-        };
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
+        public static OmenPayload fromTag(CompoundTag tag) {
+            return new OmenPayload(
+                tag.getFloat("strength")
+            );
         }
     }
 
     /** 服务端 -> 客户端：尸潮威胁强度（0~1 连续值 = count/(count+32)，渐近不封顶；0 = 附近无活跃尸潮僵尸） */
-    public record ThreatPayload(float strength) implements CustomPacketPayload {
-        public static final Type<ThreatPayload> TYPE = new Type<>(THREAT_ID);
+    public record ThreatPayload(float strength) {
+        public CompoundTag toTag() {
+            CompoundTag tag = new CompoundTag();
+            tag.putFloat("strength", strength);
+            return tag;
+        }
 
-        public static final StreamCodec<FriendlyByteBuf, ThreatPayload> STREAM_CODEC = new StreamCodec<>() {
-            @Override
-            public void encode(FriendlyByteBuf buf, ThreatPayload payload) {
-                buf.writeFloat(payload.strength);
-            }
-
-            @Override
-            public ThreatPayload decode(FriendlyByteBuf buf) {
-                return new ThreatPayload(buf.readFloat());
-            }
-        };
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
+        public static ThreatPayload fromTag(CompoundTag tag) {
+            return new ThreatPayload(
+                tag.getFloat("strength")
+            );
         }
     }
 
     /** 服务端 -> 客户端：村民广播批次开始（清理旧缓存） */
     public static final ResourceLocation VILLAGER_BROADCAST_START_ID = ResourceLocation.fromNamespaceAndPath(
             "enik_zombietide", "villager_broadcast_start");
-    public record VillagerBroadcastStartPayload() implements CustomPacketPayload {
-        public static final Type<VillagerBroadcastStartPayload> TYPE = new Type<>(VILLAGER_BROADCAST_START_ID);
-        public static final StreamCodec<FriendlyByteBuf, VillagerBroadcastStartPayload> STREAM_CODEC = new StreamCodec<>() {
-            @Override
-            public void encode(FriendlyByteBuf buf, VillagerBroadcastStartPayload payload) {}
-            @Override
-            public VillagerBroadcastStartPayload decode(FriendlyByteBuf buf) { return new VillagerBroadcastStartPayload(); }
-        };
-        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    public record VillagerBroadcastStartPayload() {
+        public CompoundTag toTag() {
+            CompoundTag tag = new CompoundTag();
+            return tag;
+        }
+
+        public static VillagerBroadcastStartPayload fromTag(CompoundTag tag) {
+            return new VillagerBroadcastStartPayload();
+        }
     }
 
     /** 服务端 -> 客户端：村民广播批次结束（清理不在本批次的村民） */
     public static final ResourceLocation VILLAGER_BROADCAST_END_ID = ResourceLocation.fromNamespaceAndPath(
             "enik_zombietide", "villager_broadcast_end");
-    public record VillagerBroadcastEndPayload() implements CustomPacketPayload {
-        public static final Type<VillagerBroadcastEndPayload> TYPE = new Type<>(VILLAGER_BROADCAST_END_ID);
-        public static final StreamCodec<FriendlyByteBuf, VillagerBroadcastEndPayload> STREAM_CODEC = new StreamCodec<>() {
-            @Override
-            public void encode(FriendlyByteBuf buf, VillagerBroadcastEndPayload payload) {}
-            @Override
-            public VillagerBroadcastEndPayload decode(FriendlyByteBuf buf) { return new VillagerBroadcastEndPayload(); }
-        };
-        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    public record VillagerBroadcastEndPayload() {
+        public CompoundTag toTag() {
+            CompoundTag tag = new CompoundTag();
+            return tag;
+        }
+
+        public static VillagerBroadcastEndPayload fromTag(CompoundTag tag) {
+            return new VillagerBroadcastEndPayload();
+        }
     }
 
     /** 共享的 ZombietideConfig 编解码器 */

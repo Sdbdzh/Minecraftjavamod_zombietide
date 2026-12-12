@@ -232,7 +232,7 @@ public class ZombietideServerEvents {
         if (event.getEntity() instanceof Player player) {
             var data = ModAttachments.getPlayerHordeData(player);
             // 新玩家 modDay 直接 = 当前游戏日
-            player.setData(ModAttachments.PLAYER_HORDE.get(),
+            com.enik.zombietide.attachments.ModAttachments.setPlayerHordeData(player,
                     new PlayerHordeData(currentWorldDay, data.lastTriggerDay(), data.waveCount(), data.waveActive()));
             // 注册到血债表：老存档玩家首次登录时补注册，否则结算时会被当成村民跳过（isKnown=false）
             if (level.getServer() != null) {
@@ -294,7 +294,7 @@ public class ZombietideServerEvents {
                         -1, sched.waveSeq());
                 schedule.put(villager.getUUID(), sched);
             }
-            villager.setData(ModAttachments.VILLAGER_HORDE.get(),
+            com.enik.zombietide.attachments.ModAttachments.setVillagerHordeData(villager,
                     new VillagerHordeData(
                             sched.modDay(), sched.lastTriggerDay(), sched.waveCount(),
                             sched.waveActive(), sched.waveSeq()

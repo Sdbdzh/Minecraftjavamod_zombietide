@@ -872,7 +872,7 @@ public class HordeSpawner {
             for (UUID targetId : scatterTargets) {
                 var target = findTarget(level, targetId);
                 if (target instanceof ServerPlayer player) {
-                    ModSounds.playToPlayer(player, ModSounds.HORDE_SCATTER, SoundSource.HOSTILE, 0.8F, 1.0F);
+                    ModSounds.playToPlayer(player, ModSounds.HORDE_SCATTER.get(), SoundSource.HOSTILE, 0.8F, 1.0F);
                 }
             }
         }

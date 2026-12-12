@@ -60,7 +60,7 @@ public class HordeWarning {
 
         // 定制音频：清晨提醒音效只发给收到提醒的玩家本人
         if (config.morningWarningSound()) {
-            ModSounds.playToPlayer(player, ModSounds.MORNING_WARNING, SoundSource.HOSTILE, 0.8F, 1.0F);
+            ModSounds.playToPlayer(player, ModSounds.MORNING_WARNING.get(), SoundSource.HOSTILE, 0.8F, 1.0F);
         }
 
         ModLog.info("清晨尸潮提醒已发送给玩家 {} (Day {})", player.getScoreboardName(), modDay);
