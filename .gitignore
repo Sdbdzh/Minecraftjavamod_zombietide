@@ -59,3 +59,4 @@ run1201/mods/
 
 # refmap 探针编译输出
 .probeout/
+tools/last_sync.txt

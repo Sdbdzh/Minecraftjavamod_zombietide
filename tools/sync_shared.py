@@ -75,6 +75,24 @@ def main():
     if len(synced) > 20:
         print('  ... 共 %d 个' % len(synced))
     print('平台差异文件跳过: %d 个' % skipped)
+
+    # 写同步锚点（供 check_sync.py 下次比对）
+    if not dry:
+        head = subprocess.check_output(['git', 'rev-parse', 'main'],
+                                       text=True).strip()
+        ver = ''
+        try:
+            for line in io.open('gradle.properties', encoding='utf-8'):
+                if line.startswith('mod_version='):
+                    ver = line.strip().split('=', 1)[1]
+                    break
+        except OSError:
+            pass
+        ts = datetime.datetime.now().strftime('%Y-%m-%dT%H:%M:%S%z')
+        io.open('tools/last_sync.txt', 'w', encoding='utf-8', newline='').write(
+            'main_commit=%s\nsynced_at=%s\nmod_version=%s\n' % (head, ts, ver))
+        print('已记录同步锚点: %s' % head[:7])
+
     print()
     print('下一步：跑编译验证')
     print('  ./gradlew compileJava --no-daemon -Dnet.minecraftforge.gradle.check.certs=false '
