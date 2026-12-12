@@ -158,7 +158,9 @@ public final class ZombietideAtmosphere {
         // 镜头下沉的第二条触发源：进入尸潮事件层（v0.2.171 改）。
         // 旧阈值 threatTarget > 0.5F 需要附近 33 只以上僵尸，普通尸潮（20 只）永远触发不了；
         // 现在「波次进行中」即算，用于「进存档时尸潮已在进行」的补触发。
-        boolean active = ZombietideHud.isWaveActiveFor(mc.player.getUUID());
+        // 【v0.2.198 修 #481】第二道防线：预览态不触发镜头下沉。
+        boolean active = ZombietideHud.isWaveActiveFor(mc.player.getUUID())
+                && !ZombietideHud.isLayoutPreview();
         if (active && !lastWaveActive) {
             waveStartTick = clientTicks;
         }
