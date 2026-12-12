@@ -3,11 +3,12 @@
 # Zombie Tide（尸潮）
 
 [![Build](https://github.com/Sdbdzh/Minecraftjavamod_zombietide/actions/workflows/build.yml/badge.svg)](https://github.com/Sdbdzh/Minecraftjavamod_zombietide/actions/workflows/build.yml)
-![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1-62b47a)
+![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1%20%7C%201.20.1-62b47a)
 ![NeoForge](https://img.shields.io/badge/NeoForge-21.1.x-ea8b1a)
+![Forge](https://img.shields.io/badge/Forge-47.x-f16436)
 ![License](https://img.shields.io/badge/license-Apache--2.0-blue)
 
-> Minecraft 1.21.1 · NeoForge 21.1.265 · Java 21
+> **双版本** ｜ `main`：Minecraft 1.21.1 · NeoForge 21.1.265 · Java 21 ｜ `1.20.1-forge`：Minecraft 1.20.1 · Forge 47.3.0 · Java 17
 
 一个受《7 Days to Die》启发的周期性尸潮模组：每隔一段时间，成群的僵尸会在黄昏锁定你（或村民）穷追不舍；撑到日出它们会退散，没清掉的会变成下一波额外的压力。
 
@@ -23,18 +24,17 @@
 
 ## 环境要求
 
-| 项目 | 版本 |
-|------|------|
-| Minecraft | 1.21.1 |
-| NeoForge | 21.1.265（21.1.x） |
-| Java | 21 |
+| 分支 | Minecraft | 加载器 | Java | 产物文件名 |
+|------|-----------|--------|------|------------|
+| `main` | 1.21.1 | NeoForge 21.1.265（21.1.x） | 21 | `enik_zombietide-<版本号>.jar` |
+| `1.20.1-forge` | 1.20.1 | Forge 47.3.0（47.x） | 17 | `enik_zombietide-1.20.1-<版本号>.jar` |
 
 ## 安装
 
 从 [Releases](https://github.com/Sdbdzh/Minecraftjavamod_zombietide/releases) 下载最新 jar，或自行构建。
 
-1. 安装 Minecraft 1.21.1 + NeoForge 21.1.x；
-2. 把 `enik_zombietide-<版本号>.jar` 放进 `.minecraft/mods/`；
+1. 按版本安装加载器：**1.21.1 + NeoForge 21.1.x**，或 **1.20.1 + Forge 47.x**（两版功能一致，各自独立分支构建）；
+2. 把对应 jar 放进 `.minecraft/mods/`（1.20.1 的产物带 `-1.20.1-` 前缀，别混用）；
 3. 启动游戏。先到 **选项 → 控制 → 按键绑定 → 「尸潮」分类**，给「打开尸潮设置」绑定一个按键（**默认未绑定**）；进入存档后按该键打开设置界面。
 
 ## 构建
@@ -55,6 +55,26 @@ gradlew.bat build
 产物：`build/libs/enik_zombietide-<版本号>.jar`
 
 > 版本号只有一个来源：`gradle.properties` 的 `mod_version`。它同时决定 jar 文件名、`neoforge.mods.toml` 的 version 和设置页左下角显示的「版本号」，**不要在别处手写版本号**。
+
+### 构建 1.20.1（Forge）版本
+
+1.20.1 在独立分支，构建配置与 main 不同，**必须用 JDK 17 + Gradle 8.8**（ForgeGradle 6 不兼容 Gradle 9）：
+
+```bash
+git checkout 1.20.1-forge
+export JAVA_HOME=/path/to/jdk-17        # 1.20.1 的 Java 要求是 17
+./gradlew build
+```
+
+如果 Gradle 自动探测不到 JDK 17，加参数显式指定：
+
+```bash
+./gradlew build -Porg.gradle.java.installations.paths=/path/to/jdk-17
+```
+
+产物：`build/libs/enik_zombietide-1.20.1-<版本号>.jar`（ForgeGradle 的 `reobfJar` 会自动加 MC 版本前缀）。
+
+> 少数网络环境下 `maven.minecraftforge.net` 的证书校验会失败，此时加 `-Dnet.minecraftforge.gradle.check.certs=false`（仅本机临时，不要写进仓库）。
 
 > ⚠️ **不要**把 `org.gradle.java.home` 写进仓库的 `gradle.properties` —— 那是本机绝对路径，会让别人 clone 后构建直接失败。
 
