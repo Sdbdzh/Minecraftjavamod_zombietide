@@ -3,7 +3,7 @@ package com.enik.zombietide.config;
 import com.enik.zombietide.ModLog;
 
 import com.enik.zombietide.EnikZombietide;
-import net.neoforged.fml.loading.FMLPaths;
+import net.minecraftforge.fml.loading.FMLPaths;
 
 import java.io.IOException;
 import java.io.InputStream;

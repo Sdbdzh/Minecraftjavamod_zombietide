@@ -245,7 +245,7 @@ public class ZombietideCommands {
                 debtStore.setDebt(player.getUUID(), 0);
                 int newWaveSeq = Math.max(0, debtStore.getWaveSeq(player.getUUID())) + 1;
                 debtStore.setWaveSeq(player.getUUID(), newWaveSeq);
-                player.setData(ModAttachments.PLAYER_HORDE.get(),
+                com.enik.zombietide.attachments.ModAttachments.setPlayerHordeData(player,
                         new PlayerHordeData(data.modDay(), data.modDay(), data.waveCount() + 1, true, newWaveSeq));
 
                 HordeWarning.triggerPlayerHorde(player.serverLevel(), player, config);
@@ -292,12 +292,12 @@ public class ZombietideCommands {
                 }
                 final int finalHordeSize = actualHordeSize;
 
-                villager.setData(ModAttachments.VILLAGER_HORDE.get(),
+                com.enik.zombietide.attachments.ModAttachments.setVillagerHordeData(villager,
                         new VillagerHordeData(data.modDay(), data.modDay(), data.waveCount() + 1, true, data.waveSeq() + 1));
                 // 同步权威调度表：HUD / 对账 / 区块重载都以调度表为准。
                 // 不写调度表的话，调试触发的村民尸潮会被 reconcileStaleWaves 当成孤儿在 2 秒内清掉。
                 var schedule = villagerLevel.getDataStorage().computeIfAbsent(
-                        com.enik.zombietide.config.VillagerScheduleData.FACTORY,
+                        com.enik.zombietide.config.VillagerScheduleData::load, com.enik.zombietide.config.VillagerScheduleData::new,
                         com.enik.zombietide.config.VillagerScheduleData.ID);
                 schedule.put(villager.getUUID(), new com.enik.zombietide.config.VillagerScheduleData.ScheduleEntry(
                         data.modDay(), data.modDay(), data.waveCount() + 1, true, -1, data.waveSeq() + 1));

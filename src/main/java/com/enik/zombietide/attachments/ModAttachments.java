@@ -1,57 +1,64 @@
 package com.enik.zombietide.attachments;
 
-import com.enik.zombietide.EnikZombietide;
 import com.mojang.serialization.Codec;
-import net.neoforged.neoforge.attachment.AttachmentType;
-import net.neoforged.neoforge.registries.DeferredRegister;
-import net.neoforged.neoforge.registries.NeoForgeRegistries;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.minecraft.core.Holder;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.world.entity.Entity;
 
 /**
- * Data Attachment 注册表。
- * - PLAYER_HORDE：挂在玩家实体上，记录模组天数 / 上次触发日 / 波次数 / 是否进行中，随玩家存档。
- *   <b>不含血债</b>——血债自 v0.1.35 起迁至世界级 {@code PlayerDebtData}（SavedData）。
- * - VILLAGER_HORDE：挂在村民实体上，记录每个村民独立的模组天数，随村民区块保存；
- *   权威数据源是 {@code VillagerScheduleData}，本附件只是运行时镜像。
+ * 尸潮数据挂载点（1.20.1 移植版）。
+ * <p>1.20.1 的 Forge <b>没有</b> {@code AttachmentType}（那是 NeoForge 1.20.2+ 的 API），
+ * 这里改用实体自带的 {@code getPersistentData()}（ForgeData NBT）承载，
+ * 序列化复用两个 record 已有的 {@code CODEC}，随实体 NBT 自动存盘。
+ * <ul>
+ *   <li>{@code PLAYER_HORDE}：模组天数 / 上次触发日 / 波次数 / 是否进行中；<b>不含血债</b>
+ *       （血债自 v0.1.35 起在世界级 {@code PlayerDebtData}）</li>
+ *   <li>{@code VILLAGER_HORDE}：村民独立模组天数；权威源是 {@code VillagerScheduleData}，
+ *       这里只是运行时镜像</li>
+ * </ul>
+ * <b>死亡重生</b>：{@code getPersistentData()} 不会自动跟随玩家重生，
+ * 由 {@code ZombietideServerEvents.onPlayerClone} 手动复制（等价于原 {@code copyOnDeath()}）。
  */
-public class ModAttachments {
+public final class ModAttachments {
 
-    public static final DeferredRegister<AttachmentType<?>> ATTACHMENT_TYPES =
-            DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, EnikZombietide.MODID);
+    private static final String PLAYER_KEY = "enik_player_horde";
+    private static final String VILLAGER_KEY = "enik_villager_horde";
 
-    public static final DeferredHolder<AttachmentType<?>, AttachmentType<PlayerHordeData>> PLAYER_HORDE =
-            ATTACHMENT_TYPES.register("player_horde",
-                    () -> AttachmentType.builder(() -> PlayerHordeData.defaults())
-                            .serialize(PlayerHordeData.CODEC)
-                            // 【v0.1.60 修复 #111】死亡重生保留数据。
-                            // 否则 waveActive 丢失 → 玩家可在尸潮中睡觉（禁睡检查依赖它），
-                            // 且 lastTriggerDay 归零 → 同一黄昏窗口可二次触发。
-                            .copyOnDeath()
-                            .build());
-
-    public static final DeferredHolder<AttachmentType<?>, AttachmentType<VillagerHordeData>> VILLAGER_HORDE =
-            ATTACHMENT_TYPES.register("villager_horde",
-                    () -> AttachmentType.builder(() -> VillagerHordeData.defaults())
-                            .serialize(VillagerHordeData.CODEC)
-                            .build());
-
-    public static void register(net.neoforged.bus.api.IEventBus modBus) {
-        ATTACHMENT_TYPES.register(modBus);
+    private ModAttachments() {
     }
 
-    /**
-     * 从 Entity 上读取玩家尸潮附件（无数据时自动创建默认实例）。
-     */
+    /** 1.20.1 无 Attachment 注册表，保留空实现以兼容主类调用。 */
+    public static void register(net.minecraftforge.eventbus.api.IEventBus modBus) {
+        // no-op
+    }
+
     public static PlayerHordeData getPlayerHordeData(Entity entity) {
-        return entity.getData(PLAYER_HORDE);
+        return read(entity, PLAYER_KEY, PlayerHordeData.CODEC, PlayerHordeData.defaults());
     }
 
-    /**
-     * 从 Entity 上读取村民尸潮附件。
-     */
+    public static void setPlayerHordeData(Entity entity, PlayerHordeData data) {
+        write(entity, PLAYER_KEY, PlayerHordeData.CODEC, data);
+    }
+
     public static VillagerHordeData getVillagerHordeData(Entity entity) {
-        return entity.getData(VILLAGER_HORDE);
+        return read(entity, VILLAGER_KEY, VillagerHordeData.CODEC, VillagerHordeData.defaults());
+    }
+
+    public static void setVillagerHordeData(Entity entity, VillagerHordeData data) {
+        write(entity, VILLAGER_KEY, VillagerHordeData.CODEC, data);
+    }
+
+    private static <T> T read(Entity entity, String key, Codec<T> codec, T fallback) {
+        CompoundTag tag = entity.getPersistentData();
+        if (!tag.contains(key, Tag.TAG_COMPOUND)) {
+            return fallback;
+        }
+        return codec.parse(NbtOps.INSTANCE, tag.getCompound(key)).result().orElse(fallback);
+    }
+
+    private static <T> void write(Entity entity, String key, Codec<T> codec, T data) {
+        codec.encodeStart(NbtOps.INSTANCE, data).result()
+                .ifPresent(encoded -> entity.getPersistentData().put(key, encoded));
     }
 }

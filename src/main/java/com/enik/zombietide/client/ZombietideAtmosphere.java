@@ -4,12 +4,12 @@ import com.enik.zombietide.EnikZombietide;
 import com.enik.zombietide.config.ClientAtmosphereConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.FogRenderer;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RenderGuiEvent;
-import net.neoforged.neoforge.client.event.ViewportEvent;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.client.event.RenderGuiEvent;
+import net.minecraftforge.client.event.ViewportEvent;
 
 import java.util.UUID;
 
@@ -33,10 +33,10 @@ import java.util.UUID;
  * 注：尸潮日**白天（0~12000）不做常驻偏冷**。
  * （v0.2.163 修 #318 / v0.2.171 引入三层驱动与预兆渐进雾气。）
  * 所有效果都可通过 {@link ClientAtmosphereConfig} 关闭；总开关关闭后一律不生效。
- * <p><b>注意</b>：本类只能通过 {@code @EventBusSubscriber(value = Dist.CLIENT)} 注册，
+ * <p><b>注意</b>：本类只能通过 {@code @Mod.EventBusSubscriber(value = Dist.CLIENT)} 注册，
  * 绝不能在主类里引用（专用服务器会因加载客户端类而崩溃）。
  */
-@EventBusSubscriber(modid = EnikZombietide.MODID, value = Dist.CLIENT)
+@Mod.EventBusSubscriber(modid = EnikZombietide.MODID, value = Dist.CLIENT)
 public final class ZombietideAtmosphere {
 
     /** 触发瞬间镜头下沉持续时长（tick） */
@@ -140,7 +140,9 @@ public final class ZombietideAtmosphere {
 
     /** 每客户端 tick 插值威胁强度（淡入淡出），并记录「威胁刚出现」供镜头下沉。 */
     @SubscribeEvent
-    public static void onClientTick(ClientTickEvent.Post event) {
+    public static void onClientTick(TickEvent.ClientTickEvent event) {
+        // 1.20.1 的 ClientTickEvent 每 tick 触发两次（START/END），只取 END 才与原实现（每 tick 一次）等价
+        if (event.phase != TickEvent.Phase.END) return;
         clientTicks++;
         // 威胁强度向目标值线性靠拢（20 tick 完成 0↔1 过渡）
         if (threatStrength < threatTarget) {
@@ -396,9 +398,9 @@ public final class ZombietideAtmosphere {
                                                int leftColor, int rightColor) {
         var vc = g.bufferSource().getBuffer(net.minecraft.client.renderer.RenderType.gui());
         var matrix = g.pose().last().pose();
-        vc.addVertex(matrix, (float) x1, (float) y1, 0.0F).setColor(leftColor);
-        vc.addVertex(matrix, (float) x1, (float) y2, 0.0F).setColor(leftColor);
-        vc.addVertex(matrix, (float) x2, (float) y2, 0.0F).setColor(rightColor);
-        vc.addVertex(matrix, (float) x2, (float) y1, 0.0F).setColor(rightColor);
+        vc.vertex(matrix, (float) x1, (float) y1, 0.0F).color(leftColor);
+        vc.vertex(matrix, (float) x1, (float) y2, 0.0F).color(leftColor);
+        vc.vertex(matrix, (float) x2, (float) y2, 0.0F).color(rightColor);
+        vc.vertex(matrix, (float) x2, (float) y1, 0.0F).color(rightColor);
     }
 }

@@ -8,28 +8,34 @@ import com.enik.zombietide.client.ZombietideHud;
 import com.enik.zombietide.client.ZombietideAtmosphere;
 import com.enik.zombietide.config.ConfigManager;
 import com.enik.zombietide.config.ZombietideConfig;
-import net.minecraft.core.UUIDUtil;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.network.PacketDistributor;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
-import net.neoforged.neoforge.server.ServerLifecycleHooks;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkEvent;
+import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.PacketDistributor;
+import net.minecraftforge.network.simple.SimpleChannel;
+import net.minecraftforge.server.ServerLifecycleHooks;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
  * 客户端 <-> 服务端 自定义网络通道。
  * 主要用途：客户端按键打开的设置界面修改配置后，发送 ConfigToServerPayload 给服务端，
- * 服务端修改 Level Data 并通过 PacketDistributor 广播给所有在线客户端，实现“应用后生效”（v0.2.174 起两阶段提交）。
+ * 服务端修改 Level Data 并通过 SimpleChannel 广播给所有在线客户端，实现“应用后生效”（v0.2.174 起两阶段提交）。
+ * <p>1.20.1 Forge 没有 {@code CustomPacketPayload}/{@code StreamCodec}，
+ * 每个包自带 {@code toTag()}/{@code fromTag()} 走 NBT 载体，注册统一走 {@link SimpleChannel}。
  */
-@EventBusSubscriber(modid = EnikZombietide.MODID, bus = EventBusSubscriber.Bus.MOD)
+@Mod.EventBusSubscriber(modid = EnikZombietide.MODID, bus = Mod.EventBusSubscriber.Bus.MOD)
 public class ModMessages {
 
     /** 【v0.2.137】权限下发缓存：UUID -> "level:host"，只在变化时发包，避免每 tick 刷屏 */
@@ -37,38 +43,46 @@ public class ModMessages {
             new java.util.HashMap<>();
 
     /** 客户端 -> 服务端：请求同步配置（独立 ID，避免与下行方向冲突） */
-    public static final ResourceLocation CONFIG_TO_SERVER_ID = ResourceLocation.fromNamespaceAndPath(
+    public static final ResourceLocation CONFIG_TO_SERVER_ID = new ResourceLocation(
             "enik_zombietide", "config_to_server");
     /** 服务端 -> 客户端：广播配置 */
-    public static final ResourceLocation CONFIG_TO_CLIENT_ID = ResourceLocation.fromNamespaceAndPath(
+    public static final ResourceLocation CONFIG_TO_CLIENT_ID = new ResourceLocation(
             "enik_zombietide", "config_to_client");
     /** 【v0.2.137】服务端 -> 客户端：当前玩家权限（单独发，不能随广播配置） */
-    public static final ResourceLocation PERMISSION_ID = ResourceLocation.fromNamespaceAndPath(
+    public static final ResourceLocation PERMISSION_ID = new ResourceLocation(
             "enik_zombietide", "permission");
 
     /** 客户端 -> 服务端：请求同步配置 */
-    public record ConfigToServerPayload(ZombietideConfig config) implements CustomPacketPayload {
-        public static final Type<ConfigToServerPayload> TYPE = new Type<>(CONFIG_TO_SERVER_ID);
+    public record ConfigToServerPayload(ZombietideConfig config) {
+        public CompoundTag toTag() {
+            CompoundTag tag = new CompoundTag();
+            tag.put("config", ZombietideConfig.CODEC.encodeStart(NbtOps.INSTANCE, config)
+                    .getOrThrow(false, err -> ModLog.warn("配置编码失败：{}", err)));
+            return tag;
+        }
 
-        public static final StreamCodec<FriendlyByteBuf, ConfigToServerPayload> STREAM_CODEC =
-                ConfigCodec.STREAM_CODEC.map(ConfigToServerPayload::new, ConfigToServerPayload::config);
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
+        public static ConfigToServerPayload fromTag(CompoundTag tag) {
+            return new ConfigToServerPayload(
+                ZombietideConfig.CODEC.parse(NbtOps.INSTANCE, tag.get("config"))
+                    .getOrThrow(false, err -> ModLog.warn("配置解码失败：{}", err))
+            );
         }
     }
 
     /** 服务端 -> 客户端：广播配置 */
-    public record ConfigToClientPayload(ZombietideConfig config) implements CustomPacketPayload {
-        public static final Type<ConfigToClientPayload> TYPE = new Type<>(CONFIG_TO_CLIENT_ID);
+    public record ConfigToClientPayload(ZombietideConfig config) {
+        public CompoundTag toTag() {
+            CompoundTag tag = new CompoundTag();
+            tag.put("config", ZombietideConfig.CODEC.encodeStart(NbtOps.INSTANCE, config)
+                    .getOrThrow(false, err -> ModLog.warn("配置编码失败：{}", err)));
+            return tag;
+        }
 
-        public static final StreamCodec<FriendlyByteBuf, ConfigToClientPayload> STREAM_CODEC =
-                ConfigCodec.STREAM_CODEC.map(ConfigToClientPayload::new, ConfigToClientPayload::config);
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
+        public static ConfigToClientPayload fromTag(CompoundTag tag) {
+            return new ConfigToClientPayload(
+                ZombietideConfig.CODEC.parse(NbtOps.INSTANCE, tag.get("config"))
+                    .getOrThrow(false, err -> ModLog.warn("配置解码失败：{}", err))
+            );
         }
     }
 
@@ -77,23 +91,24 @@ public class ModMessages {
      * <p>{@code level} = 0~4；{@code host} = 单机房主。
      * <p>单独发给每个玩家——配置广播是全员相同的，权限却是每人不同的。
      */
-    public record PermissionPayload(int level, boolean host) implements CustomPacketPayload {
-        public static final Type<PermissionPayload> TYPE = new Type<>(PERMISSION_ID);
+    public record PermissionPayload(int level, boolean host) {
+        public CompoundTag toTag() {
+            CompoundTag tag = new CompoundTag();
+            tag.putInt("level", level);
+            tag.putBoolean("host", host);
+            return tag;
+        }
 
-        public static final StreamCodec<FriendlyByteBuf, PermissionPayload> STREAM_CODEC =
-                StreamCodec.composite(
-                        net.minecraft.network.codec.ByteBufCodecs.VAR_INT, PermissionPayload::level,
-                        net.minecraft.network.codec.ByteBufCodecs.BOOL, PermissionPayload::host,
-                        PermissionPayload::new);
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
+        public static PermissionPayload fromTag(CompoundTag tag) {
+            return new PermissionPayload(
+                tag.getInt("level"),
+                tag.getBoolean("host")
+            );
         }
     }
 
     /** 服务端 -> 客户端：同步玩家模组天数 */
-    public static final ResourceLocation PLAYER_MOD_DAY_ID = ResourceLocation.fromNamespaceAndPath(
+    public static final ResourceLocation PLAYER_MOD_DAY_ID = new ResourceLocation(
             "enik_zombietide", "player_mod_day");
 
     /** 玩家 HUD 状态同步（共 11 个字段 = playerUuid + 10 项数据）。
@@ -103,73 +118,59 @@ public class ModMessages {
      *  hordeDayToday（v0.2.94：整天版尸潮日，二态模式用）/
      *  ownAliveHordeZombies（v0.2.141：当前玩家**自己的**存活尸潮僵尸数，DAY X 次行用）。
      *  <p>客户端没有 attachment 与 SavedData，这些值只能由服务端下发。 */
-    public record PlayerModDayPayload(UUID playerUuid, int modDay, boolean hordeDay,
-                                      boolean waveActive, int bloodDebt,
-                                      int activePlayerHordes, int activeVillagerHordes,
-                                      int aliveHordeZombies, float hordeProgress,
-                                      boolean hordeDayToday, int ownAliveHordeZombies) implements CustomPacketPayload {
-        public static final Type<PlayerModDayPayload> TYPE = new Type<>(PLAYER_MOD_DAY_ID);
+    public record PlayerModDayPayload(UUID playerUuid, int modDay, boolean hordeDay, boolean waveActive, int bloodDebt, int activePlayerHordes, int activeVillagerHordes, int aliveHordeZombies, float hordeProgress, boolean hordeDayToday, int ownAliveHordeZombies) {
+        public CompoundTag toTag() {
+            CompoundTag tag = new CompoundTag();
+            tag.putUUID("playerUuid", playerUuid);
+            tag.putInt("modDay", modDay);
+            tag.putBoolean("hordeDay", hordeDay);
+            tag.putBoolean("waveActive", waveActive);
+            tag.putInt("bloodDebt", bloodDebt);
+            tag.putInt("activePlayerHordes", activePlayerHordes);
+            tag.putInt("activeVillagerHordes", activeVillagerHordes);
+            tag.putInt("aliveHordeZombies", aliveHordeZombies);
+            tag.putFloat("hordeProgress", hordeProgress);
+            tag.putBoolean("hordeDayToday", hordeDayToday);
+            tag.putInt("ownAliveHordeZombies", ownAliveHordeZombies);
+            return tag;
+        }
 
-        public static final StreamCodec<FriendlyByteBuf, PlayerModDayPayload> STREAM_CODEC = new StreamCodec<>() {
-            @Override
-            public void encode(FriendlyByteBuf buf, PlayerModDayPayload payload) {
-                buf.writeUUID(payload.playerUuid);
-                buf.writeInt(payload.modDay);
-                buf.writeBoolean(payload.hordeDay);
-                buf.writeBoolean(payload.waveActive);
-                buf.writeInt(payload.bloodDebt);
-                buf.writeInt(payload.activePlayerHordes);
-                buf.writeInt(payload.activeVillagerHordes);
-                buf.writeInt(payload.aliveHordeZombies);
-                buf.writeFloat(payload.hordeProgress);
-                buf.writeBoolean(payload.hordeDayToday());
-                buf.writeInt(payload.ownAliveHordeZombies);
-            }
-
-            @Override
-            public PlayerModDayPayload decode(FriendlyByteBuf buf) {
-                UUID uuid = buf.readUUID();
-                int modDay = buf.readInt();
-                boolean hordeDay = buf.readBoolean();
-                boolean waveActive = buf.readBoolean();
-                int bloodDebt = buf.readInt();
-                int activePlayerHordes = buf.readInt();
-                int activeVillagerHordes = buf.readInt();
-                int aliveHordeZombies = buf.readInt();
-                float hordeProgress = buf.readFloat();
-                boolean hordeDayToday = buf.readBoolean();
-                int ownAliveHordeZombies = buf.readInt();
-                return new PlayerModDayPayload(uuid, modDay, hordeDay, waveActive, bloodDebt,
-                        activePlayerHordes, activeVillagerHordes, aliveHordeZombies, hordeProgress,
-                        hordeDayToday, ownAliveHordeZombies);
-            }
-        };
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
+        public static PlayerModDayPayload fromTag(CompoundTag tag) {
+            return new PlayerModDayPayload(
+                tag.getUUID("playerUuid"),
+                tag.getInt("modDay"),
+                tag.getBoolean("hordeDay"),
+                tag.getBoolean("waveActive"),
+                tag.getInt("bloodDebt"),
+                tag.getInt("activePlayerHordes"),
+                tag.getInt("activeVillagerHordes"),
+                tag.getInt("aliveHordeZombies"),
+                tag.getFloat("hordeProgress"),
+                tag.getBoolean("hordeDayToday"),
+                tag.getInt("ownAliveHordeZombies")
+            );
         }
     }
 
     /** 服务端 -> 客户端：同步村民模组天数 */
-    public static final ResourceLocation VILLAGER_MOD_DAY_ID = ResourceLocation.fromNamespaceAndPath(
+    public static final ResourceLocation VILLAGER_MOD_DAY_ID = new ResourceLocation(
             "enik_zombietide", "villager_mod_day");
 
     /** 服务端 -> 客户端：mod info 常驻显示开关 */
-    public static final ResourceLocation INFO_OVERLAY_ID = ResourceLocation.fromNamespaceAndPath(
+    public static final ResourceLocation INFO_OVERLAY_ID = new ResourceLocation(
             "enik_zombietide", "info_overlay");
 
     /** 服务端 -> 客户端：尸潮触发瞬间的一次性视觉冲击（暗红闪烁/火光抖动，v0.2.73）。
      *  无字段：收到即触发一次。 */
-    public static final ResourceLocation HORDE_FLASH_ID = ResourceLocation.fromNamespaceAndPath(
+    public static final ResourceLocation HORDE_FLASH_ID = new ResourceLocation(
             "enik_zombietide", "horde_flash");
 
     /** 服务端 -> 客户端：尸潮预兆强度（v0.2.78）。0=无预兆，0~1=黄昏前逐渐增强。 */
-    public static final ResourceLocation OMEN_ID = ResourceLocation.fromNamespaceAndPath(
+    public static final ResourceLocation OMEN_ID = new ResourceLocation(
             "enik_zombietide", "omen");
 
     /** 服务端 -> 客户端：尸潮威胁强度（v0.2.121 起为 0~1 连续值，见 ThreatPayload）。 */
-    public static final ResourceLocation THREAT_ID = ResourceLocation.fromNamespaceAndPath(
+    public static final ResourceLocation THREAT_ID = new ResourceLocation(
             "enik_zombietide", "threat");
 
     /** 村民职业 registry key 的编解码长度上限（两侧必须一致）。原版最长约 21 字符，64 留足余量 */
@@ -183,467 +184,263 @@ public class ModMessages {
                                     net.minecraft.world.entity.Entity entity) {
     }
 
-    public record VillagerModDayPayload(UUID villagerUuid, String registryKey, int modDay, double x, double y, double z, boolean waveActive, boolean hordeDay, float hordeProgress, boolean hordeDayToday) implements CustomPacketPayload {
-        public static final Type<VillagerModDayPayload> TYPE = new Type<>(VILLAGER_MOD_DAY_ID);
+    public record VillagerModDayPayload(UUID villagerUuid, String registryKey, int modDay, double x, double y, double z, boolean waveActive, boolean hordeDay, float hordeProgress, boolean hordeDayToday) {
+        public CompoundTag toTag() {
+            CompoundTag tag = new CompoundTag();
+            tag.putUUID("villagerUuid", villagerUuid);
+            tag.putString("registryKey", registryKey);
+            tag.putInt("modDay", modDay);
+            tag.putDouble("x", x);
+            tag.putDouble("y", y);
+            tag.putDouble("z", z);
+            tag.putBoolean("waveActive", waveActive);
+            tag.putBoolean("hordeDay", hordeDay);
+            tag.putFloat("hordeProgress", hordeProgress);
+            tag.putBoolean("hordeDayToday", hordeDayToday);
+            return tag;
+        }
 
-        public static final StreamCodec<FriendlyByteBuf, VillagerModDayPayload> STREAM_CODEC = new StreamCodec<>() {
-            @Override
-            public void encode(FriendlyByteBuf buf, VillagerModDayPayload payload) {
-                buf.writeUUID(payload.villagerUuid);
-                // 编解码上限必须一致：解码侧 readUtf(MAX_PROFESSION_KEY_LEN)，
-                // 编码侧若无上限，超长键会在客户端解码时抛 DecoderException。
-                String profKey = payload.registryKey();
-                if (profKey.length() > MAX_PROFESSION_KEY_LEN) {
-                    profKey = profKey.substring(0, MAX_PROFESSION_KEY_LEN);
-                }
-                buf.writeUtf(profKey, MAX_PROFESSION_KEY_LEN);
-                buf.writeInt(payload.modDay());
-                buf.writeDouble(payload.x());
-                buf.writeDouble(payload.y());
-                buf.writeDouble(payload.z());
-                buf.writeBoolean(payload.waveActive());
-                buf.writeBoolean(payload.hordeDay());
-                buf.writeFloat(payload.hordeProgress());
-                buf.writeBoolean(payload.hordeDayToday());
-            }
-
-            @Override
-            public VillagerModDayPayload decode(FriendlyByteBuf buf) {
-                UUID uuid = buf.readUUID();
-                String registryKey = buf.readUtf(MAX_PROFESSION_KEY_LEN);
-                int modDay = buf.readInt();
-                double x = buf.readDouble();
-                double y = buf.readDouble();
-                double z = buf.readDouble();
-                boolean waveActive = buf.readBoolean();
-                boolean hordeDay = buf.readBoolean();
-                float hordeProgress = buf.readFloat();
-                boolean hordeDayToday = buf.readBoolean();
-                return new VillagerModDayPayload(uuid, registryKey, modDay, x, y, z, waveActive, hordeDay, hordeProgress, hordeDayToday);
-            }
-        };
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
+        public static VillagerModDayPayload fromTag(CompoundTag tag) {
+            return new VillagerModDayPayload(
+                tag.getUUID("villagerUuid"),
+                tag.getString("registryKey"),
+                tag.getInt("modDay"),
+                tag.getDouble("x"),
+                tag.getDouble("y"),
+                tag.getDouble("z"),
+                tag.getBoolean("waveActive"),
+                tag.getBoolean("hordeDay"),
+                tag.getFloat("hordeProgress"),
+                tag.getBoolean("hordeDayToday")
+            );
         }
     }
 
     /** 服务端 -> 客户端：mod info 常驻显示开关 */
-    public record InfoOverlayPayload(boolean enabled) implements CustomPacketPayload {
-        public static final Type<InfoOverlayPayload> TYPE = new Type<>(INFO_OVERLAY_ID);
+    public record InfoOverlayPayload(boolean enabled) {
+        public CompoundTag toTag() {
+            CompoundTag tag = new CompoundTag();
+            tag.putBoolean("enabled", enabled);
+            return tag;
+        }
 
-        public static final StreamCodec<FriendlyByteBuf, InfoOverlayPayload> STREAM_CODEC = new StreamCodec<>() {
-            @Override
-            public void encode(FriendlyByteBuf buf, InfoOverlayPayload payload) {
-                buf.writeBoolean(payload.enabled);
-            }
-
-            @Override
-            public InfoOverlayPayload decode(FriendlyByteBuf buf) {
-                return new InfoOverlayPayload(buf.readBoolean());
-            }
-        };
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
+        public static InfoOverlayPayload fromTag(CompoundTag tag) {
+            return new InfoOverlayPayload(
+                tag.getBoolean("enabled")
+            );
         }
     }
 
     /** 服务端 -> 客户端：尸潮触发瞬间的一次性视觉冲击（无字段，收到即闪一次） */
-    public record HordeFlashPayload() implements CustomPacketPayload {
-        public static final Type<HordeFlashPayload> TYPE = new Type<>(HORDE_FLASH_ID);
+    public record HordeFlashPayload() {
+        /** 无字段包：复用同一实例（通道只调用 toTag()，不持有可变状态）。 */
         public static final HordeFlashPayload INSTANCE = new HordeFlashPayload();
 
-        public static final StreamCodec<FriendlyByteBuf, HordeFlashPayload> STREAM_CODEC = new StreamCodec<>() {
-            @Override
-            public void encode(FriendlyByteBuf buf, HordeFlashPayload payload) {
-                // 无字段
-            }
+        public CompoundTag toTag() {
+            CompoundTag tag = new CompoundTag();
+            return tag;
+        }
 
-            @Override
-            public HordeFlashPayload decode(FriendlyByteBuf buf) {
-                return INSTANCE;
-            }
-        };
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
+        public static HordeFlashPayload fromTag(CompoundTag tag) {
+            return new HordeFlashPayload();
         }
     }
 
     /** 服务端 -> 客户端：尸潮预兆强度（0=无，越大越接近黄昏）。 */
-    public record OmenPayload(float strength) implements CustomPacketPayload {
-        public static final Type<OmenPayload> TYPE = new Type<>(OMEN_ID);
+    public record OmenPayload(float strength) {
+        public CompoundTag toTag() {
+            CompoundTag tag = new CompoundTag();
+            tag.putFloat("strength", strength);
+            return tag;
+        }
 
-        public static final StreamCodec<FriendlyByteBuf, OmenPayload> STREAM_CODEC = new StreamCodec<>() {
-            @Override
-            public void encode(FriendlyByteBuf buf, OmenPayload payload) {
-                buf.writeFloat(payload.strength);
-            }
-
-            @Override
-            public OmenPayload decode(FriendlyByteBuf buf) {
-                return new OmenPayload(buf.readFloat());
-            }
-        };
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
+        public static OmenPayload fromTag(CompoundTag tag) {
+            return new OmenPayload(
+                tag.getFloat("strength")
+            );
         }
     }
 
     /** 服务端 -> 客户端：尸潮威胁强度（0~1 连续值 = count/(count+32)，渐近不封顶；0 = 附近无活跃尸潮僵尸） */
-    public record ThreatPayload(float strength) implements CustomPacketPayload {
-        public static final Type<ThreatPayload> TYPE = new Type<>(THREAT_ID);
+    public record ThreatPayload(float strength) {
+        public CompoundTag toTag() {
+            CompoundTag tag = new CompoundTag();
+            tag.putFloat("strength", strength);
+            return tag;
+        }
 
-        public static final StreamCodec<FriendlyByteBuf, ThreatPayload> STREAM_CODEC = new StreamCodec<>() {
-            @Override
-            public void encode(FriendlyByteBuf buf, ThreatPayload payload) {
-                buf.writeFloat(payload.strength);
-            }
-
-            @Override
-            public ThreatPayload decode(FriendlyByteBuf buf) {
-                return new ThreatPayload(buf.readFloat());
-            }
-        };
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-            return TYPE;
+        public static ThreatPayload fromTag(CompoundTag tag) {
+            return new ThreatPayload(
+                tag.getFloat("strength")
+            );
         }
     }
 
     /** 服务端 -> 客户端：村民广播批次开始（清理旧缓存） */
-    public static final ResourceLocation VILLAGER_BROADCAST_START_ID = ResourceLocation.fromNamespaceAndPath(
+    public static final ResourceLocation VILLAGER_BROADCAST_START_ID = new ResourceLocation(
             "enik_zombietide", "villager_broadcast_start");
-    public record VillagerBroadcastStartPayload() implements CustomPacketPayload {
-        public static final Type<VillagerBroadcastStartPayload> TYPE = new Type<>(VILLAGER_BROADCAST_START_ID);
-        public static final StreamCodec<FriendlyByteBuf, VillagerBroadcastStartPayload> STREAM_CODEC = new StreamCodec<>() {
-            @Override
-            public void encode(FriendlyByteBuf buf, VillagerBroadcastStartPayload payload) {}
-            @Override
-            public VillagerBroadcastStartPayload decode(FriendlyByteBuf buf) { return new VillagerBroadcastStartPayload(); }
-        };
-        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    public record VillagerBroadcastStartPayload() {
+        public CompoundTag toTag() {
+            CompoundTag tag = new CompoundTag();
+            return tag;
+        }
+
+        public static VillagerBroadcastStartPayload fromTag(CompoundTag tag) {
+            return new VillagerBroadcastStartPayload();
+        }
     }
 
     /** 服务端 -> 客户端：村民广播批次结束（清理不在本批次的村民） */
-    public static final ResourceLocation VILLAGER_BROADCAST_END_ID = ResourceLocation.fromNamespaceAndPath(
+    public static final ResourceLocation VILLAGER_BROADCAST_END_ID = new ResourceLocation(
             "enik_zombietide", "villager_broadcast_end");
-    public record VillagerBroadcastEndPayload() implements CustomPacketPayload {
-        public static final Type<VillagerBroadcastEndPayload> TYPE = new Type<>(VILLAGER_BROADCAST_END_ID);
-        public static final StreamCodec<FriendlyByteBuf, VillagerBroadcastEndPayload> STREAM_CODEC = new StreamCodec<>() {
-            @Override
-            public void encode(FriendlyByteBuf buf, VillagerBroadcastEndPayload payload) {}
-            @Override
-            public VillagerBroadcastEndPayload decode(FriendlyByteBuf buf) { return new VillagerBroadcastEndPayload(); }
-        };
-        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    public record VillagerBroadcastEndPayload() {
+        public CompoundTag toTag() {
+            CompoundTag tag = new CompoundTag();
+            return tag;
+        }
+
+        public static VillagerBroadcastEndPayload fromTag(CompoundTag tag) {
+            return new VillagerBroadcastEndPayload();
+        }
     }
 
-    /** 共享的 ZombietideConfig 编解码器 */
-    private static class ConfigCodec {
-        static final StreamCodec<FriendlyByteBuf, ZombietideConfig> STREAM_CODEC = new StreamCodec<>() {
-            @Override
-            public void encode(FriendlyByteBuf buf, ZombietideConfig c) {
-                // 玩家尸潮
-                buf.writeBoolean(c.playerHordeEnabled());
-                buf.writeInt(c.playerIntervalDays());
-                buf.writeBoolean(c.playerIntervalRandom());
-                buf.writeInt(c.playerIntervalMin());
-                buf.writeInt(c.playerIntervalMax());
-                buf.writeInt(c.playerCount());
-                buf.writeBoolean(c.playerCountRandom());
-                buf.writeInt(c.playerCountMin());
-                buf.writeInt(c.playerCountMax());
-                // 村民尸潮
-                buf.writeBoolean(c.villagerHordeEnabled());
-                buf.writeInt(c.villagerIntervalDays());
-                buf.writeBoolean(c.villagerIntervalRandom());
-                buf.writeInt(c.villagerIntervalMin());
-                buf.writeInt(c.villagerIntervalMax());
-                buf.writeInt(c.villagerCount());
-                buf.writeBoolean(c.villagerCountRandom());
-                buf.writeInt(c.villagerCountMin());
-                buf.writeInt(c.villagerCountMax());
-                // 生成配置
-                buf.writeInt(c.batchTick());
-                buf.writeInt(c.batchSize());
-                buf.writeInt(c.villagerBatchSize());
-                buf.writeInt(c.playerRadius());
-                buf.writeInt(c.villagerRadius());
-                buf.writeBoolean(c.spawnByBiome());
-                buf.writeInt(c.minSpawnDist());
-                buf.writeInt(c.spawnAttempts());
-                buf.writeFloat(c.distanceWeight());
-                buf.writeFloat(c.darkWeight());
-                // 全局上限
-                buf.writeInt(c.globalCap());
-                // 世界规则
-                buf.writeBoolean(c.daylightBurn());
-                buf.writeBoolean(c.blockSleep());
-                buf.writeUtf(c.debtMode(), 32);
-                buf.writeInt(c.debtCap());
-                buf.writeInt(c.despawnSeconds());
-                buf.writeInt(c.villagerWarningRange());
-                buf.writeInt(c.villagerSleepBlockRange());
-                buf.writeBoolean(c.villagerListEnabled());
-                buf.writeBoolean(c.logInfo());
-                buf.writeBoolean(c.logWarn());
-                buf.writeBoolean(c.logDebug());
-                // 警告
-                buf.writeBoolean(c.warningEnabled());
-                buf.writeBoolean(c.warningTitle());
-                buf.writeBoolean(c.warningSound());
-                buf.writeBoolean(c.blockNaturalSpawn());
-                // 定制音频开关
-                buf.writeBoolean(c.morningWarningSound());
-                buf.writeBoolean(c.scatterSound());
-                buf.writeBoolean(c.hordeBgmSound());
-                buf.writeBoolean(c.spawnCallSound());
-                // HUD
-                buf.writeBoolean(c.hudEnabled());
-                buf.writeBoolean(c.showVillagerHorde());
-                buf.writeInt(c.villagerHordeDisplayRange());
-                buf.writeInt(c.villagerHordeMaxEntries());
-                buf.writeUtf(c.hudPosition(), 16);
-                buf.writeInt(c.hudX());
-                buf.writeInt(c.hudY());
-                buf.writeInt(c.villagerHordeX());
-                buf.writeInt(c.villagerHordeY());
-                buf.writeFloat(c.hudScale());
-                buf.writeFloat(c.villagerHordeScale());
-                buf.writeBoolean(c.hudBold());
-                buf.writeBoolean(c.villagerHordeBold());
-            }
+    // ======================================================================
+    // 1.20.1 Forge 网络通道（SimpleChannel）
+    // ----------------------------------------------------------------------
+    // NeoForge 的 RegisterPayloadHandlersEvent / CustomPacketPayload 在 1.20.1
+    // 都不存在，等价物是 SimpleChannel：
+    //   注册：CHANNEL.messageBuilder(类, id, 方向).encoder(..).decoder(..).consumerMainThread(..).add()
+    //   发包：CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), msg) / CHANNEL.sendToServer(msg)
+    // 包体不手写字段读写，统一用 record 自带的 toTag()/fromTag()（NBT 载体），
+    // 新增字段只改 record 本身，不会出现编解码两侧字段顺序错位。
+    // ======================================================================
 
-            @Override
-            public ZombietideConfig decode(FriendlyByteBuf buf) {
-                // 玩家尸潮
-                boolean playerHordeEnabled = buf.readBoolean();
-                int playerIntervalDays = buf.readInt();
-                boolean playerIntervalRandom = buf.readBoolean();
-                int playerIntervalMin = buf.readInt();
-                int playerIntervalMax = buf.readInt();
-                int playerCount = buf.readInt();
-                boolean playerCountRandom = buf.readBoolean();
-                int playerCountMin = buf.readInt();
-                int playerCountMax = buf.readInt();
-                // 村民尸潮
-                boolean villagerHordeEnabled = buf.readBoolean();
-                int villagerIntervalDays = buf.readInt();
-                boolean villagerIntervalRandom = buf.readBoolean();
-                int villagerIntervalMin = buf.readInt();
-                int villagerIntervalMax = buf.readInt();
-                int villagerCount = buf.readInt();
-                boolean villagerCountRandom = buf.readBoolean();
-                int villagerCountMin = buf.readInt();
-                int villagerCountMax = buf.readInt();
-                // 生成配置
-                int batchTick = buf.readInt();
-                int batchSize = buf.readInt();
-                int villagerBatchSize = buf.readInt();
-                int playerRadius = buf.readInt();
-                int villagerRadius = buf.readInt();
-                boolean spawnByBiome = buf.readBoolean();
-                int minSpawnDist = buf.readInt();
-                int spawnAttempts = buf.readInt();
-                float distanceWeight = buf.readFloat();
-                float darkWeight = buf.readFloat();
-                // 全局上限
-                int globalCap = buf.readInt();
-                // 世界规则
-                boolean daylightBurn = buf.readBoolean();
-                boolean blockSleep = buf.readBoolean();
-                String debtMode = buf.readUtf(32);
-                int debtCap = buf.readInt();
-                int despawnSeconds = buf.readInt();
-                int villagerWarningRange = buf.readInt();
-                int villagerSleepBlockRange = buf.readInt();
-                boolean villagerListEnabled = buf.readBoolean();
-                boolean logInfo = buf.readBoolean();
-                boolean logWarn = buf.readBoolean();
-                boolean logDebug = buf.readBoolean();
-                // 警告
-                boolean warningEnabled = buf.readBoolean();
-                boolean warningTitle = buf.readBoolean();
-                boolean warningSound = buf.readBoolean();
-                boolean blockNaturalSpawn = buf.readBoolean();
-                // 定制音频开关
-                boolean morningWarningSound = buf.readBoolean();
-                boolean scatterSound = buf.readBoolean();
-                boolean hordeBgmSound = buf.readBoolean();
-                boolean spawnCallSound = buf.readBoolean();
-                // HUD
-                boolean hudEnabled = buf.readBoolean();
-                boolean showVillagerHorde = buf.readBoolean();
-                int villagerHordeDisplayRange = buf.readInt();
-                int villagerHordeMaxEntries = buf.readInt();
-                String hudPosition = buf.readUtf(16);
-                int hudX = buf.readInt();
-                int hudY = buf.readInt();
-                int villagerHordeX = buf.readInt();
-                int villagerHordeY = buf.readInt();
-                float hudScale = buf.readFloat();
-                float villagerHordeScale = buf.readFloat();
-                boolean hudBold = buf.readBoolean();
-                boolean villagerHordeBold = buf.readBoolean();
+    /** 协议版本：两端必须一致，否则握手阶段直接断开。改动任何包的字段都必须同步 +1。 */
+    private static final String PROTOCOL_VERSION = "1";
 
-                return new ZombietideConfig(
-                        new ZombietideConfig.PlayerHordeConfig(
-                                playerHordeEnabled, playerIntervalDays, playerIntervalRandom,
-                                playerIntervalMin, playerIntervalMax, playerCount,
-                                playerCountRandom, playerCountMin, playerCountMax
-                        ),
-                        new ZombietideConfig.VillagerHordeConfig(
-                                villagerHordeEnabled, villagerIntervalDays, villagerIntervalRandom,
-                                villagerIntervalMin, villagerIntervalMax, villagerCount,
-                                villagerCountRandom, villagerCountMin, villagerCountMax
-                        ),
-                        new ZombietideConfig.SpawnConfig(
-                                batchTick, batchSize, villagerBatchSize, playerRadius, villagerRadius, spawnByBiome,
-                                minSpawnDist, spawnAttempts, distanceWeight, darkWeight
-                        ),
-                        new ZombietideConfig.WorldConfig(
-                                globalCap, daylightBurn, blockSleep,
-                                debtMode, debtCap, despawnSeconds, villagerWarningRange, villagerSleepBlockRange,
-                                villagerListEnabled, logInfo, logWarn, logDebug
-                        ),
-                        new ZombietideConfig.WarningConfig(
-                                warningEnabled, warningTitle, warningSound, blockNaturalSpawn,
-                                morningWarningSound, scatterSound, hordeBgmSound, spawnCallSound
-                        ),
-                        new ZombietideConfig.HudConfig(
-                                hudEnabled, showVillagerHorde, hudPosition, hudX, hudY,
-                                villagerHordeX, villagerHordeY, hudScale, villagerHordeScale,
-                                hudBold, villagerHordeBold, villagerHordeDisplayRange, villagerHordeMaxEntries,
-                                // 【v0.2.182】僵尸脸位置/大小是**纯本机**配置（ClientHudConfig 独立落盘），
-                                // 不参与网络同步；这里填默认值即可，避免改动协议字段。
-                                -1, 4, 40
-                        )
-                );
-            }
-        };
+    /** 唯一通道。名字固定 "main"，包 ID 由 register() 按注册顺序自增分配（两侧顺序必须完全一致）。 */
+    public static final SimpleChannel CHANNEL = NetworkRegistry.ChannelBuilder
+            .named(new ResourceLocation(EnikZombietide.MODID, "main"))
+            .networkProtocolVersion(() -> PROTOCOL_VERSION)
+            .clientAcceptedVersions(PROTOCOL_VERSION::equals)
+            .serverAcceptedVersions(PROTOCOL_VERSION::equals)
+            .simpleChannel();
+
+    /** 下一个可用包 ID。上行/下行各自从 0 编号会撞车，全通道统一自增最安全。 */
+    private static int nextPacketId = 0;
+
+    /** 统一的 NBT 载体注册：encoder 写 toTag()，decoder 读 fromTag()，处理体由 Forge 排到主线程执行。 */
+    private static <T> SimpleChannel.MessageBuilder<T> packet(
+            Class<T> type, NetworkDirection direction,
+            java.util.function.Function<T, CompoundTag> toTag,
+            java.util.function.Function<CompoundTag, T> fromTag,
+            java.util.function.BiConsumer<T, java.util.function.Supplier<NetworkEvent.Context>> handler) {
+        return CHANNEL.messageBuilder(type, nextPacketId++, direction)
+                .encoder((msg, buf) -> buf.writeNbt(toTag.apply(msg)))
+                .decoder(buf -> fromTag.apply(Objects.requireNonNull(buf.readNbt(), "zombietide: 空包体")))
+                .consumerMainThread(handler);
     }
 
     @SubscribeEvent
-    public static void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
-        event.registrar("1.0")
-                // 客户端 -> 服务端
-                .playToServer(ConfigToServerPayload.TYPE, ConfigToServerPayload.STREAM_CODEC,
-                        (payload, context) -> {
-                            context.enqueueWork(() -> {
-                                Player player = context.player();
-                                if (player instanceof ServerPlayer serverPlayer) {
-                                    // 权限校验：与 /zombietide 命令保持一致（OP 2）。
-                                    // 单机/局域网仅房主放行（isSingleplayer 对同一进程的所有玩家都为 true，
-                                    // 因此还要比对 UUID，避免局域网访客改全服配置）。
-                                    net.minecraft.server.MinecraftServer server = serverPlayer.server;
-                                    boolean isHost = server.isSingleplayer()
-                                            && server.getSingleplayerProfile() != null
-                                            && serverPlayer.getUUID().equals(server.getSingleplayerProfile().getId());
-                                    if (!isHost && !serverPlayer.hasPermissions(2)) {
-                                        ModLog.warn("拒绝 {} 的配置修改请求：权限不足（需要 OP 2 或单机房主）",
-                                                serverPlayer.getScoreboardName());
-                                        serverPlayer.sendSystemMessage(
-                                                net.minecraft.network.chat.Component.translatable("zombietide.settings.no_permission")
-                                                        .withStyle(net.minecraft.ChatFormatting.RED));
-                                        return;
-                                    }
-                                    // 【v0.1.59 修复 #96】配置是「世界级」的，但所有读取方
-                                    // （HordeTimer / ZombietideServerEvents / 命令）都固定用主世界。
-                                    // 之前这里用 serverLevel()，在下界/末地改设置会写到该维度的
-                                    // SavedData，主世界玩法参数不变；客户端却回显新值（点了没效果）。
-                                    ServerLevel overworld = serverPlayer.server.getLevel(
-                                            net.minecraft.world.level.Level.OVERWORLD);
-                                    ServerLevel level = overworld != null ? overworld : serverPlayer.serverLevel();
-                                    ConfigManager.applyRemoteConfig(payload.config(), level);
-                                    // 广播给所有在线客户端
-                                    PacketDistributor.sendToAllPlayers(
-                                            new ConfigToClientPayload(payload.config()));
-                                }
-                            });
-                        })
-                // 服务端 -> 客户端
-                .playToClient(ConfigToClientPayload.TYPE, ConfigToClientPayload.STREAM_CODEC,
-                        (payload, context) -> {
-                            context.enqueueWork(() -> {
-                                ConfigManager.applyClientConfig(payload.config());
-                                // 同步给客户端 HUD（位置/开关/天数判定参数）
-                                ZombietideHud.onConfigReceived(payload.config());
-                            });
-                        })
-                // 【v0.2.137】服务端 -> 客户端：当前玩家权限
-                .playToClient(PermissionPayload.TYPE, PermissionPayload.STREAM_CODEC,
-                        (payload, context) -> {
-                            context.enqueueWork(() -> {
-                                ClientPermission.set(payload.level(), payload.host());
-                            });
-                        })
-                // 服务端 -> 客户端：玩家模组天数同步
-                .playToClient(PlayerModDayPayload.TYPE, PlayerModDayPayload.STREAM_CODEC,
-                        (payload, context) -> {
-                            context.enqueueWork(() -> {
-                                ZombietideHud.onModDayReceived(payload.playerUuid(), payload.modDay(), payload.hordeDay(), payload.waveActive(), payload.bloodDebt(), payload.activePlayerHordes(), payload.activeVillagerHordes(), payload.aliveHordeZombies(), payload.hordeProgress(), payload.hordeDayToday(), payload.ownAliveHordeZombies());
-                            });
-                        })
-                // 服务端 -> 客户端：村民模组天数同步
-                .playToClient(VillagerModDayPayload.TYPE, VillagerModDayPayload.STREAM_CODEC,
-                        (payload, context) -> {
-                            context.enqueueWork(() -> {
-                                ZombietideHud.onVillagerModDayReceived(payload.villagerUuid(), payload.registryKey(),
-                                        payload.modDay(), payload.x(), payload.y(), payload.z(),
-                                        payload.waveActive(), payload.hordeDay(), payload.hordeProgress(),
-                                        payload.hordeDayToday());
-                            });
-                        })
-                // 服务端 -> 客户端：mod info 常驻显示开关
-                .playToClient(InfoOverlayPayload.TYPE, InfoOverlayPayload.STREAM_CODEC,
-                        (payload, context) -> {
-                            context.enqueueWork(() -> {
-                                ZombietideHud.onInfoOverlayReceived(payload.enabled());
-                            });
-                        })
-                // 服务端 -> 客户端：尸潮触发瞬间的一次性视觉冲击
-                .playToClient(HordeFlashPayload.TYPE, HordeFlashPayload.STREAM_CODEC,
-                        (payload, context) -> {
-                            context.enqueueWork(() -> {
-                                ZombietideAtmosphere.onHordeFlash();
-                            });
-                        })
-                // 服务端 -> 客户端：尸潮预兆强度
-                .playToClient(OmenPayload.TYPE, OmenPayload.STREAM_CODEC,
-                        (payload, context) -> {
-                            context.enqueueWork(() -> {
-                                ZombietideAtmosphere.onOmenReceived(payload.strength());
-                            });
-                        })
-                // 服务端 -> 客户端：尸潮威胁强度
-                .playToClient(ThreatPayload.TYPE, ThreatPayload.STREAM_CODEC,
-                        (payload, context) -> {
-                            context.enqueueWork(() -> {
-                                ZombietideAtmosphere.onThreatReceived(payload.strength());
-                            });
-                        })
-                // 服务端 -> 客户端：村民广播批次开始
-                .playToClient(VillagerBroadcastStartPayload.TYPE, VillagerBroadcastStartPayload.STREAM_CODEC,
-                        (payload, context) -> {
-                            context.enqueueWork(() -> {
-                                ZombietideHud.onVillagerBroadcastStart();
-                            });
-                        })
-                // 服务端 -> 客户端：村民广播批次结束
-                .playToClient(VillagerBroadcastEndPayload.TYPE, VillagerBroadcastEndPayload.STREAM_CODEC,
-                        (payload, context) -> {
-                            context.enqueueWork(() -> {
-                                ZombietideHud.onVillagerBroadcastEnd();
-                            });
-                        });
+    public static void onCommonSetup(FMLCommonSetupEvent event) {
+        // 通道注册属于 mod 加载期工作：FMLCommonSetupEvent 并行分发，必须 enqueueWork 回主线程
+        event.enqueueWork(ModMessages::register);
+    }
+
+    public static void register() {
+        // 客户端 -> 服务端：提交设置页配置
+        packet(ConfigToServerPayload.class, NetworkDirection.PLAY_TO_SERVER,
+                ConfigToServerPayload::toTag, ConfigToServerPayload::fromTag,
+                (payload, ctx) -> {
+                    Player player = ctx.get().getSender();
+                    if (!(player instanceof ServerPlayer serverPlayer)) return;
+                    net.minecraft.server.MinecraftServer server = serverPlayer.getServer();
+                    if (server == null) return;
+                    // 权限校验：与 /zombietide 命令保持一致（OP 2）。
+                    // 单机/局域网仅房主放行（isSingleplayer 对同一进程的所有玩家都为 true，
+                    // 因此还要比对 UUID，避免局域网访客改全服配置）。
+                    boolean isHost = server.isSingleplayer()
+                            && server.getSingleplayerProfile() != null
+                            && serverPlayer.getUUID().equals(server.getSingleplayerProfile().getId());
+                    if (!isHost && !serverPlayer.hasPermissions(2)) {
+                        ModLog.warn("拒绝 {} 的配置修改请求：权限不足（需要 OP 2 或单机房主）",
+                                serverPlayer.getScoreboardName());
+                        serverPlayer.sendSystemMessage(
+                                Component.translatable("zombietide.settings.no_permission")
+                                        .withStyle(net.minecraft.ChatFormatting.RED));
+                        return;
+                    }
+                    // 【v0.1.59 修复 #96】配置是「世界级」的，但所有读取方
+                    // （HordeTimer / ZombietideServerEvents / 命令）都固定用主世界。
+                    // 之前这里用 serverLevel()，在下界/末地改设置会写到该维度的
+                    // SavedData，主世界玩法参数不变；客户端却回显新值（点了没效果）。
+                    ServerLevel overworld = server.getLevel(net.minecraft.world.level.Level.OVERWORLD);
+                    ServerLevel level = overworld != null ? overworld : serverPlayer.serverLevel();
+                    ConfigManager.applyRemoteConfig(payload.config(), level);
+                    // 广播给所有在线客户端
+                    CHANNEL.send(PacketDistributor.ALL.noArg(), new ConfigToClientPayload(payload.config()));
+                }).add();
+
+        // 服务端 -> 客户端：广播配置
+        packet(ConfigToClientPayload.class, NetworkDirection.PLAY_TO_CLIENT,
+                ConfigToClientPayload::toTag, ConfigToClientPayload::fromTag,
+                (payload, ctx) -> {
+                    ConfigManager.applyClientConfig(payload.config());
+                    // 同步给客户端 HUD（位置/开关/天数判定参数）
+                    ZombietideHud.onConfigReceived(payload.config());
+                }).add();
+
+        // 【v0.2.137】服务端 -> 客户端：当前玩家权限
+        packet(PermissionPayload.class, NetworkDirection.PLAY_TO_CLIENT,
+                PermissionPayload::toTag, PermissionPayload::fromTag,
+                (payload, ctx) -> ClientPermission.set(payload.level(), payload.host())).add();
+
+        // 服务端 -> 客户端：玩家模组天数同步
+        packet(PlayerModDayPayload.class, NetworkDirection.PLAY_TO_CLIENT,
+                PlayerModDayPayload::toTag, PlayerModDayPayload::fromTag,
+                (payload, ctx) -> ZombietideHud.onModDayReceived(payload.playerUuid(), payload.modDay(),
+                        payload.hordeDay(), payload.waveActive(), payload.bloodDebt(),
+                        payload.activePlayerHordes(), payload.activeVillagerHordes(),
+                        payload.aliveHordeZombies(), payload.hordeProgress(), payload.hordeDayToday(),
+                        payload.ownAliveHordeZombies())).add();
+
+        // 服务端 -> 客户端：村民模组天数同步
+        packet(VillagerModDayPayload.class, NetworkDirection.PLAY_TO_CLIENT,
+                VillagerModDayPayload::toTag, VillagerModDayPayload::fromTag,
+                (payload, ctx) -> ZombietideHud.onVillagerModDayReceived(payload.villagerUuid(),
+                        payload.registryKey(), payload.modDay(), payload.x(), payload.y(), payload.z(),
+                        payload.waveActive(), payload.hordeDay(), payload.hordeProgress(),
+                        payload.hordeDayToday())).add();
+
+        // 服务端 -> 客户端：mod info 常驻显示开关
+        packet(InfoOverlayPayload.class, NetworkDirection.PLAY_TO_CLIENT,
+                InfoOverlayPayload::toTag, InfoOverlayPayload::fromTag,
+                (payload, ctx) -> ZombietideHud.onInfoOverlayReceived(payload.enabled())).add();
+
+        // 服务端 -> 客户端：尸潮触发瞬间的一次性视觉冲击
+        packet(HordeFlashPayload.class, NetworkDirection.PLAY_TO_CLIENT,
+                HordeFlashPayload::toTag, HordeFlashPayload::fromTag,
+                (payload, ctx) -> ZombietideAtmosphere.onHordeFlash()).add();
+
+        // 服务端 -> 客户端：尸潮预兆强度
+        packet(OmenPayload.class, NetworkDirection.PLAY_TO_CLIENT,
+                OmenPayload::toTag, OmenPayload::fromTag,
+                (payload, ctx) -> ZombietideAtmosphere.onOmenReceived(payload.strength())).add();
+
+        // 服务端 -> 客户端：尸潮威胁强度
+        packet(ThreatPayload.class, NetworkDirection.PLAY_TO_CLIENT,
+                ThreatPayload::toTag, ThreatPayload::fromTag,
+                (payload, ctx) -> ZombietideAtmosphere.onThreatReceived(payload.strength())).add();
+
+        // 服务端 -> 客户端：村民广播批次开始
+        packet(VillagerBroadcastStartPayload.class, NetworkDirection.PLAY_TO_CLIENT,
+                VillagerBroadcastStartPayload::toTag, VillagerBroadcastStartPayload::fromTag,
+                (payload, ctx) -> ZombietideHud.onVillagerBroadcastStart()).add();
+
+        // 服务端 -> 客户端：村民广播批次结束
+        packet(VillagerBroadcastEndPayload.class, NetworkDirection.PLAY_TO_CLIENT,
+                VillagerBroadcastEndPayload::toTag, VillagerBroadcastEndPayload::fromTag,
+                (payload, ctx) -> ZombietideHud.onVillagerBroadcastEnd()).add();
     }
 
     /**
@@ -681,7 +478,7 @@ public class ModMessages {
         String key = level + ":" + isHost;
         if (!force && key.equals(LAST_PERMISSION_SENT.get(player.getUUID()))) return;
         LAST_PERMISSION_SENT.put(player.getUUID(), key);
-        PacketDistributor.sendToPlayer(player, new PermissionPayload(level, isHost));
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new PermissionPayload(level, isHost));
     }
 
     /** 玩家登出时清缓存 */
@@ -691,29 +488,29 @@ public class ModMessages {
 
     public static void broadcastConfig(ZombietideConfig config) {
         if (ServerLifecycleHooks.getCurrentServer() != null) {
-            PacketDistributor.sendToAllPlayers(new ConfigToClientPayload(config));
+            CHANNEL.send(PacketDistributor.ALL.noArg(), new ConfigToClientPayload(config));
         }
     }
 
     /** 客户端 -> 服务端：发送配置修改（设置页点「应用 / 完成」后提交）。
      * 客户端没有 ServerLifecycleHooks（无服务端实例），故不做 null 检查，
-     * 始终通过 PacketDistributor.sendToServer() 将配置发给服务端处理。 */
+     * 始终通过 CHANNEL.sendToServer() 将配置发给服务端处理。 */
     public static void sendConfigToServer(ZombietideConfig config) {
-        PacketDistributor.sendToServer(new ConfigToServerPayload(config));
+        CHANNEL.sendToServer(new ConfigToServerPayload(config));
     }
 
     /** 发送玩家模组天数给特定玩家 */
     public static void sendModDay(ServerPlayer player, int modDay, boolean hordeDay, boolean waveActive, int bloodDebt,
                                   int activePlayerHordes, int activeVillagerHordes, int aliveHordeZombies,
                                   float hordeProgress, boolean hordeDayToday, int ownAliveHordeZombies) {
-        PacketDistributor.sendToPlayer(player, new PlayerModDayPayload(player.getUUID(), modDay, hordeDay,
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new PlayerModDayPayload(player.getUUID(), modDay, hordeDay,
                 waveActive, bloodDebt, activePlayerHordes, activeVillagerHordes, aliveHordeZombies,
                 hordeProgress, hordeDayToday, ownAliveHordeZombies));
     }
 
     /** 发送村民模组天数给特定玩家（用于 HUD 显示附近村民） */
     public static void sendVillagerModDay(ServerPlayer player, UUID villagerUuid, String registryKey, int modDay, double x, double y, double z, boolean waveActive, boolean hordeDay, float hordeProgress, boolean hordeDayToday) {
-        PacketDistributor.sendToPlayer(player, new VillagerModDayPayload(villagerUuid, registryKey, modDay, x, y, z, waveActive, hordeDay, hordeProgress, hordeDayToday));
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new VillagerModDayPayload(villagerUuid, registryKey, modDay, x, y, z, waveActive, hordeDay, hordeProgress, hordeDayToday));
     }
 
     /** 广播所有村民的模组天数给范围内的在线客户端（≤128 格，避免全服广播风暴）
@@ -725,11 +522,11 @@ public class ModMessages {
         if (overworld == null) return;
 
         // 广播批次开始：通知客户端清理旧缓存
-        PacketDistributor.sendToAllPlayers(new VillagerBroadcastStartPayload());
+        CHANNEL.send(PacketDistributor.ALL.noArg(), new VillagerBroadcastStartPayload());
 
         // 权威数据：调度表
         com.enik.zombietide.config.VillagerScheduleData schedule = overworld.getDataStorage().computeIfAbsent(
-                com.enik.zombietide.config.VillagerScheduleData.FACTORY,
+                com.enik.zombietide.config.VillagerScheduleData::load, com.enik.zombietide.config.VillagerScheduleData::new,
                 com.enik.zombietide.config.VillagerScheduleData.ID);
 
         // 收集主世界所有村民实体（仅一次遍历实体列表）
@@ -741,7 +538,7 @@ public class ModMessages {
             }
         }
         if (villagers.isEmpty()) {
-            PacketDistributor.sendToAllPlayers(new VillagerBroadcastEndPayload());
+            CHANNEL.send(PacketDistributor.ALL.noArg(), new VillagerBroadcastEndPayload());
             return;
         }
 
@@ -780,27 +577,27 @@ public class ModMessages {
         }
 
         // 广播批次结束：通知客户端清理不在本批次的村民
-        PacketDistributor.sendToAllPlayers(new VillagerBroadcastEndPayload());
+        CHANNEL.send(PacketDistributor.ALL.noArg(), new VillagerBroadcastEndPayload());
     }
 
     /** 发送 mod info 常驻显示开关给特定玩家 */
     public static void sendInfoOverlay(ServerPlayer player, boolean enabled) {
-        PacketDistributor.sendToPlayer(player, new InfoOverlayPayload(enabled));
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new InfoOverlayPayload(enabled));
     }
 
     /** 尸潮触发瞬间的一次性视觉冲击（暗红闪烁），只发给指定玩家 */
     public static void sendHordeFlash(ServerPlayer player) {
-        PacketDistributor.sendToPlayer(player, HordeFlashPayload.INSTANCE);
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), HordeFlashPayload.INSTANCE);
     }
 
     /** 发送尸潮预兆强度给指定玩家（0=无） */
     public static void sendOmen(ServerPlayer player, float strength) {
-        PacketDistributor.sendToPlayer(player, new OmenPayload(strength));
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new OmenPayload(strength));
     }
 
     /** 发送尸潮威胁强度给指定玩家（0~1 连续值，客户端逐 tick 插值做淡入淡出） */
     public static void sendThreat(ServerPlayer player, float strength) {
-        PacketDistributor.sendToPlayer(player, new ThreatPayload(strength));
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new ThreatPayload(strength));
     }
 
     /** 将村民职业 registry key 提取，返回标准格式 "namespace:path"，保证不泄露 Holder 包装格式到 UI */

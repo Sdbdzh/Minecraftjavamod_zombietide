@@ -5,11 +5,11 @@ import com.enik.zombietide.config.ConfigManager;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.InputEvent;
-import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.client.event.InputEvent;
+import net.minecraftforge.client.event.RenderGuiEvent;
 
 /**
  * 客户端事件：按键映射、打开设置界面、HUD 渲染。
@@ -18,11 +18,11 @@ import net.neoforged.neoforge.client.event.RenderGuiEvent;
  * 由同包的 {@link ZombietideClientModEvents} 在 mod bus 阶段赋值，
  * 避免 NeoForge 在早期初始化阶段自动发现并重复注册。按键映射仅在
  * {@link ZombietideClientModEvents#onRegisterKeyMappings} 中通过 {@code event.register()} 注册一次。
- * <p><b>注意</b>：本类只能通过 {@code @EventBusSubscriber(value = Dist.CLIENT)} 注册，
+ * <p><b>注意</b>：本类只能通过 {@code @Mod.EventBusSubscriber(value = Dist.CLIENT)} 注册，
  * 绝不能在 {@code EnikZombietide} 构造函数里直接引用——否则专用服务器加载主类时
  * 会把 {@code Minecraft}/{@code Screen} 等客户端类一起拖进来，直接崩服。
  */
-@EventBusSubscriber(modid = EnikZombietide.MODID, value = Dist.CLIENT)
+@Mod.EventBusSubscriber(modid = EnikZombietide.MODID, value = Dist.CLIENT)
 public class ZombietideClientEvents {
 
     /** 模组设置按键（包级可见，供 ZombietideClientModEvents 在 mod bus 阶段赋值） */
@@ -42,7 +42,7 @@ public class ZombietideClientEvents {
      * 短暂空窗显示 DAY -- 属正常。
      */
     @SubscribeEvent
-    public static void onLoggingIn(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingIn event) {
+    public static void onLoggingIn(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingIn event) {
         clearWorldSyncedState(false);
     }
 
@@ -53,7 +53,7 @@ public class ZombietideClientEvents {
      * 旧实现一并清掉 → 设置页退化成默认配置，改任一项都会覆盖存档配置。
      */
     @SubscribeEvent
-    public static void onClone(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.Clone event) {
+    public static void onClone(net.minecraftforge.client.event.ClientPlayerNetworkEvent.Clone event) {
         clearWorldSyncedState(true);
     }
 
@@ -69,7 +69,7 @@ public class ZombietideClientEvents {
      * <p>否则退出存档后进入「没装本模组」的服务器，左上角仍显示上一局的 DAY X。
      */
     @SubscribeEvent
-    public static void onLoggingOut(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
+    public static void onLoggingOut(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
         clearWorldSyncedState(false);
     }
 

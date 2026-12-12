@@ -42,14 +42,12 @@ public class PlayerDebtData extends SavedData {
 
     public static final String ID = "enik_zombietide_player_debt";
 
-    public static final SavedData.Factory<PlayerDebtData> FACTORY = new SavedData.Factory<>(
-            PlayerDebtData::new,
-            (tag, registries) -> {
-                PlayerDebtData data = new PlayerDebtData();
-                data.load(tag, registries);
-                return data;
-            }
-    );
+    /** 1.20.1 的 SavedData 读取入口（{@code SavedData.Factory} 是 1.20.5+ 的 API）。 */
+    public static PlayerDebtData load(CompoundTag tag) {
+        PlayerDebtData data = new PlayerDebtData();
+        data.readFrom(tag);
+        return data;
+    }
 
     /**
      * @param settledWave 【v0.2.147 起启用】最近一次触发/结算的波次序号。
@@ -88,7 +86,7 @@ public class PlayerDebtData extends SavedData {
     }
 
     public static PlayerDebtData get(ServerLevel overworld) {
-        return overworld.getDataStorage().computeIfAbsent(FACTORY, ID);
+        return overworld.getDataStorage().computeIfAbsent(PlayerDebtData::load, PlayerDebtData::new, ID);
     }
 
     /**
@@ -247,7 +245,7 @@ public class PlayerDebtData extends SavedData {
     }
 
     @Override
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+    public CompoundTag save(CompoundTag tag) {
         CompoundTag entriesTag = new CompoundTag();
         for (var e : entries.entrySet()) {
             DataResult<Tag> result = Entry.CODEC.encodeStart(NbtOps.INSTANCE, e.getValue());
@@ -267,7 +265,7 @@ public class PlayerDebtData extends SavedData {
         return tag;
     }
 
-    public void load(CompoundTag tag, HolderLookup.Provider registries) {
+    private void readFrom(CompoundTag tag) {
         entries.clear();
         pending.clear();
         if (tag == null || tag.isEmpty()) {

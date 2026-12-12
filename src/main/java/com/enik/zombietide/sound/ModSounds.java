@@ -2,7 +2,7 @@ package com.enik.zombietide.sound;
 
 import com.enik.zombietide.EnikZombietide;
 import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
+import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraft.network.protocol.game.ClientboundSoundEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.network.protocol.game.ClientboundStopSoundPacket;
@@ -11,9 +11,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.registries.RegistryObject;
+import net.minecraftforge.registries.DeferredRegister;
 
 /**
  * 定制音频注册与「只发给指定玩家」的播放工具。
@@ -25,34 +25,34 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 public final class ModSounds {
 
     private static final DeferredRegister<SoundEvent> SOUNDS =
-            DeferredRegister.create(Registries.SOUND_EVENT, EnikZombietide.MODID);
+            DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, EnikZombietide.MODID);
 
     /** 清晨提醒（尸潮日黎明，仅聊天提醒时附带） */
-    public static final DeferredHolder<SoundEvent, SoundEvent> MORNING_WARNING =
+    public static final RegistryObject<SoundEvent> MORNING_WARNING =
             register("morning_warning", false);
     /** 尸潮触发警报（替换原版 ZOMBIE_ATTACK_WOODEN_DOOR） */
-    public static final DeferredHolder<SoundEvent, SoundEvent> HORDE_TRIGGER =
+    public static final RegistryObject<SoundEvent> HORDE_TRIGGER =
             register("horde_trigger", true);
     /** 日出前四散 */
-    public static final DeferredHolder<SoundEvent, SoundEvent> HORDE_SCATTER =
+    public static final RegistryObject<SoundEvent> HORDE_SCATTER =
             register("horde_scatter", false);
     /** 僵尸出生大叫（v0.2.82）：从僵尸生成位置发出，用于判断"它从哪来"。
      *  <p><b>业务范围不在这里定</b>——服务端按配置的生成半径（`max(playerRadius, villagerRadius)`）
      *  逐个玩家过滤后发包，范围随配置变化。这里注册 512 格只是**技术上限**
      *  （设置页半径输入上限也是 512），保证客户端在任何配置下都接受播放。 */
-    public static final DeferredHolder<SoundEvent, SoundEvent> HORDE_CALL =
+    public static final RegistryObject<SoundEvent> HORDE_CALL =
             register("horde_call", 512.0F);
 
     /** 持续低频底鸣（drone）：尸潮期间常驻播放的压迫性底噪，非旋律。
      *  <p>源素材 74 秒，已拼接为约 3 分 42 秒的 OGG，靠「长音频 + 到点重播」近似无缝循环
      *  （Minecraft 的 SoundEvent 不支持原生 loop）。 */
-    public static final DeferredHolder<SoundEvent, SoundEvent> HORDE_DRONE =
+    public static final RegistryObject<SoundEvent> HORDE_DRONE =
             register("horde_drone", false);
 
     /** 音效分类：中文「环境」(AMBIENT)，不是「音乐」(MUSIC)；停止包必须与之保持一致 */
     public static final SoundSource BGM_SOURCE = SoundSource.AMBIENT;
     public static final ResourceLocation DRONE_ID =
-            ResourceLocation.fromNamespaceAndPath(EnikZombietide.MODID, "horde_drone");
+            new ResourceLocation(EnikZombietide.MODID, "horde_drone");
 
     private ModSounds() {
     }
@@ -61,14 +61,14 @@ public final class ModSounds {
      * @param wideRange true = 固定 48 格广播半径（尸潮触发警报，让触发点附近更多玩家听到）；
      *                  false = 默认可变范围（仅目标玩家附近）
      */
-    private static DeferredHolder<SoundEvent, SoundEvent> register(String name, boolean wideRange) {
+    private static RegistryObject<SoundEvent> register(String name, boolean wideRange) {
         return register(name, wideRange ? 48.0F : -1.0F);
     }
 
     /** @param fixedRange 正数 = 固定半径（超出不闻、范围内恒定）；-1 = 默认可变范围 */
-    private static DeferredHolder<SoundEvent, SoundEvent> register(String name, float fixedRange) {
+    private static RegistryObject<SoundEvent> register(String name, float fixedRange) {
         return SOUNDS.register(name, () -> {
-            ResourceLocation id = ResourceLocation.fromNamespaceAndPath(EnikZombietide.MODID, name);
+            ResourceLocation id = new ResourceLocation(EnikZombietide.MODID, name);
             return fixedRange > 0
                     ? SoundEvent.createFixedRangeEvent(id, fixedRange)
                     : SoundEvent.createVariableRangeEvent(id);
@@ -80,10 +80,11 @@ public final class ModSounds {
     }
 
     /** 只给指定玩家播放声音，不广播给附近玩家（用于私人提示与 BGM）。 */
-    public static void playToPlayer(ServerPlayer player, Holder<SoundEvent> sound,
+    public static void playToPlayer(ServerPlayer player, SoundEvent sound,
                                     SoundSource source, float volume, float pitch) {
+        // 1.20.1 的 ClientboundSoundPacket 要求 Holder<SoundEvent>（1.21 直接收 SoundEvent）
         player.connection.send(new ClientboundSoundPacket(
-                sound, source,
+                Holder.direct(sound), source,
                 player.getX(), player.getY(), player.getZ(),
                 volume, pitch, player.getRandom().nextLong()));
     }
@@ -95,11 +96,11 @@ public final class ModSounds {
      * 尸潮僵尸常刷在视距外（60~150 格），客户端往往没同步，导致叫声整个丢失。
      * 坐标版直接把 xyz 写进包里，客户端收到就播，且仍按坐标计算方位与距离衰减。
      */
-    public static void playAtPosition(ServerPlayer player, Holder<SoundEvent> sound,
+    public static void playAtPosition(ServerPlayer player, SoundEvent sound,
                                       double x, double y, double z,
                                       SoundSource source, float volume, float pitch) {
         player.connection.send(new ClientboundSoundPacket(
-                sound, source, x, y, z, volume, pitch, player.getRandom().nextLong()));
+                Holder.direct(sound), source, x, y, z, volume, pitch, player.getRandom().nextLong()));
     }
 
     /**
@@ -112,10 +113,10 @@ public final class ModSounds {
      * <p><b>v0.2.162 起</b> drone 也走这里（绑定玩家自身，见 {@link #playDroneForPlayer}）——
      * 玩家实体必定已同步，不存在丢弃问题。
      */
-    public static void playOnEntity(ServerPlayer player, Holder<SoundEvent> sound,
+    public static void playOnEntity(ServerPlayer player, SoundEvent sound,
                                     Entity entity, SoundSource source, float volume, float pitch) {
         player.connection.send(new ClientboundSoundEntityPacket(
-                sound, source, entity, volume, pitch, player.getRandom().nextLong()));
+                Holder.direct(sound), source, entity, volume, pitch, player.getRandom().nextLong()));
     }
 
     /**
@@ -129,7 +130,7 @@ public final class ModSounds {
      * 走多远都保持设定音量；玩家退出/换维度时实例自动消失，无需额外停止包。
      */
     public static void playDroneForPlayer(ServerPlayer player, float volume) {
-        playOnEntity(player, HORDE_DRONE, player, BGM_SOURCE, volume, 1.0F);
+        playOnEntity(player, HORDE_DRONE.get(), player, BGM_SOURCE, volume, 1.0F);
     }
 
     /** 单独停止 drone（与 BGM 分开，避免一条音轨的停止包误伤另一条）。 */

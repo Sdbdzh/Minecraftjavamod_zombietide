@@ -27,22 +27,22 @@ import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.Level;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterCommandsEvent;
-import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
-import net.neoforged.neoforge.event.entity.player.CanPlayerSleepEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.entity.living.MobSpawnEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
-import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.player.PlayerSleepInBedEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.entity.living.MobSpawnEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.server.ServerStartedEvent;
 
 import java.util.UUID;
 
 /**
  * 服务端事件：世界加载/保存、附件初始化、配置同步、尸潮时机驱动。
  */
-@EventBusSubscriber(modid = EnikZombietide.MODID, bus = EventBusSubscriber.Bus.GAME)
+@Mod.EventBusSubscriber(modid = EnikZombietide.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public class ZombietideServerEvents {
 
     /**
@@ -82,7 +82,7 @@ public class ZombietideServerEvents {
      * 一律按死亡同款路径清掉全部跟踪。
      */
     @SubscribeEvent
-    public static void onLivingConversion(net.neoforged.neoforge.event.entity.living.LivingConversionEvent.Post event) {
+    public static void onLivingConversion(net.minecraftforge.event.entity.living.LivingConversionEvent.Post event) {
         if (event.getEntity().level().isClientSide()) return;
         var outcome = event.getOutcome();
         if (outcome instanceof net.minecraft.world.entity.monster.Zombie
@@ -98,7 +98,7 @@ public class ZombietideServerEvents {
      * 只处理服务端（LivingDeathEvent 双端都会触发）。
      */
     @SubscribeEvent
-    public static void onLivingDeath(net.neoforged.neoforge.event.entity.living.LivingDeathEvent event) {
+    public static void onLivingDeath(net.minecraftforge.event.entity.living.LivingDeathEvent event) {
         if (event.getEntity().level().isClientSide()) return;
         HordeSpawner.onHordeZombieDeath(event.getEntity());
     }
@@ -123,6 +123,13 @@ public class ZombietideServerEvents {
     public static void onPlayerClone(PlayerEvent.Clone event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         ModMessages.clearPermissionCache(player.getUUID());
+
+        // 【1.20.1 移植】原 AttachmentType.copyOnDeath() 语义：死亡重生保留尸潮数据。
+        // 否则 waveActive 丢失 → 玩家可在尸潮中睡觉；lastTriggerDay 归零 → 同一黄昏可二次触发。
+        if (event.isWasDeath()) {
+            com.enik.zombietide.attachments.ModAttachments.setPlayerHordeData(player,
+                    com.enik.zombietide.attachments.ModAttachments.getPlayerHordeData(event.getOriginal()));
+        }
     }
 
     /** 玩家登入：将当前配置发送给客户端，同步模组天数 */
@@ -193,7 +200,7 @@ public class ZombietideServerEvents {
         // 数据源与周期广播保持一致：优先读 VillagerScheduleData（权威），附件只是运行时镜像；
         // 只在调度表缺条目时回退附件，避免两处读不同来源导致 HUD 数值打架。
         VillagerScheduleData joinSchedule = level.getDataStorage().computeIfAbsent(
-                VillagerScheduleData.FACTORY, VillagerScheduleData.ID);
+                VillagerScheduleData::load, VillagerScheduleData::new, VillagerScheduleData.ID);
         for (var entity : level.getEntities().getAll()) {
             if (entity == null) continue;  // getAll() 在实体并发 discard 时可能返回 null
             if (entity instanceof net.minecraft.world.entity.npc.Villager villager) {
@@ -225,7 +232,7 @@ public class ZombietideServerEvents {
         if (event.getEntity() instanceof Player player) {
             var data = ModAttachments.getPlayerHordeData(player);
             // 新玩家 modDay 直接 = 当前游戏日
-            player.setData(ModAttachments.PLAYER_HORDE.get(),
+            com.enik.zombietide.attachments.ModAttachments.setPlayerHordeData(player,
                     new PlayerHordeData(currentWorldDay, data.lastTriggerDay(), data.waveCount(), data.waveActive()));
             // 注册到血债表：老存档玩家首次登录时补注册，否则结算时会被当成村民跳过（isKnown=false）
             if (level.getServer() != null) {
@@ -275,7 +282,7 @@ public class ZombietideServerEvents {
             ServerLevel scheduleLevel = level.getServer() != null ? level.getServer().overworld() : level;
             int scheduleWorldDay = (int) (scheduleLevel.getDayTime() / 24000L);
             VillagerScheduleData schedule = scheduleLevel.getDataStorage().computeIfAbsent(
-                    VillagerScheduleData.FACTORY, VillagerScheduleData.ID);
+                    VillagerScheduleData::load, VillagerScheduleData::new, VillagerScheduleData.ID);
             // touch 同时刷新 lastSeenDay（村民确实加载了），供调度表陈旧条目清理使用
             VillagerScheduleData.ScheduleEntry sched = schedule.touch(villager.getUUID(), scheduleWorldDay);
             if (sched.modDay() != scheduleWorldDay) {
@@ -287,7 +294,7 @@ public class ZombietideServerEvents {
                         -1, sched.waveSeq());
                 schedule.put(villager.getUUID(), sched);
             }
-            villager.setData(ModAttachments.VILLAGER_HORDE.get(),
+            com.enik.zombietide.attachments.ModAttachments.setVillagerHordeData(villager,
                     new VillagerHordeData(
                             sched.modDay(), sched.lastTriggerDay(), sched.waveCount(),
                             sched.waveActive(), sched.waveSeq()
@@ -299,7 +306,10 @@ public class ZombietideServerEvents {
     private static int villagerModDayBroadcastTick = 0;
 
     @SubscribeEvent
-    public static void onServerTick(ServerTickEvent.Post event) {
+    public static void onServerTick(TickEvent.ServerTickEvent event) {
+        // 1.20.1 的 ServerTickEvent 每 tick 触发两次（START/END）；1.21 的 ServerTickEvent.Post 只有一次。
+        // 不挡 START 会让下面所有逻辑（刷怪批次、计时、威胁去抖、BGM 调度、广播）都跑 2 倍速。
+        if (event.phase != TickEvent.Phase.END) return;
         net.minecraft.server.MinecraftServer server = event.getServer();
         if (server == null) return;
         ServerLevel overworld = server.getLevel(Level.OVERWORLD);
@@ -356,7 +366,7 @@ public class ZombietideServerEvents {
     private static final int SLEEP_BLOCKED_VARIANTS = 12;
 
     @SubscribeEvent
-    public static void onCanPlayerSleep(CanPlayerSleepEvent event) {
+    public static void onCanPlayerSleep(PlayerSleepInBedEvent event) {
         // 只在主世界处理
         if (event.getEntity().level() == null || event.getEntity().level().dimension() != Level.OVERWORLD) return;
 
@@ -371,7 +381,7 @@ public class ZombietideServerEvents {
         // 检查玩家尸潮：如果该玩家正在波次中，禁止睡眠
         var playerHordeData = ModAttachments.getPlayerHordeData(player);
         if (config.playerHordeEnabled() && playerHordeData.waveActive()) {
-            event.setProblem(net.minecraft.world.entity.player.Player.BedSleepingProblem.NOT_POSSIBLE_NOW);
+            event.setResult(net.minecraft.world.entity.player.Player.BedSleepingProblem.NOT_POSSIBLE_NOW);
             player.sendSystemMessage(randomSleepBlockedMessage());
             return;
         }
@@ -384,7 +394,7 @@ public class ZombietideServerEvents {
                 if (!(entity instanceof Villager villager)) continue;
                 var villagerHordeData = ModAttachments.getVillagerHordeData(villager);
                 if (villagerHordeData.waveActive() && player.distanceToSqr(villager) <= range * range) {
-                    event.setProblem(net.minecraft.world.entity.player.Player.BedSleepingProblem.NOT_POSSIBLE_NOW);
+                    event.setResult(net.minecraft.world.entity.player.Player.BedSleepingProblem.NOT_POSSIBLE_NOW);
                     player.sendSystemMessage(randomSleepBlockedMessage());
                     return;
                 }
@@ -418,7 +428,8 @@ public class ZombietideServerEvents {
         if (type == EntityType.ZOMBIE || type == EntityType.HUSK ||
             type == EntityType.DROWNED || type == EntityType.ZOMBIE_VILLAGER) {
             // 拦截自然生成
-            event.setResult(MobSpawnEvent.SpawnPlacementCheck.Result.FAIL);
+            // 1.20.1 的 SpawnPlacementCheck 是 @HasResult 的普通 Event（1.21 才有独立 Result.FAIL）
+            event.setResult(net.minecraftforge.eventbus.api.Event.Result.DENY);
         }
     }
 }

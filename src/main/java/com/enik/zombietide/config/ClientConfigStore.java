@@ -1,7 +1,7 @@
 package com.enik.zombietide.config;
 
 import com.enik.zombietide.ModLog;
-import net.neoforged.fml.loading.FMLPaths;
+import net.minecraftforge.fml.loading.FMLPaths;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;

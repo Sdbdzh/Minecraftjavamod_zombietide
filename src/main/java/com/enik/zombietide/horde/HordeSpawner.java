@@ -35,7 +35,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.GameType;
-import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 
 import java.util.Random;
 import java.util.HashMap;
@@ -235,7 +235,7 @@ public class HordeSpawner {
                 boolean stillActive;
                 if (entry.villager()) {
                     var sched = level.getDataStorage().computeIfAbsent(
-                            com.enik.zombietide.config.VillagerScheduleData.FACTORY,
+                            com.enik.zombietide.config.VillagerScheduleData::load, com.enik.zombietide.config.VillagerScheduleData::new,
                             com.enik.zombietide.config.VillagerScheduleData.ID).getScheduleOrNull(targetId);
                     stillActive = sched != null && sched.waveActive() && sched.lastTriggerDay() == (int) today;
                 } else {
@@ -473,7 +473,7 @@ public class HordeSpawner {
             }
         } else {
             mob = new Zombie(EntityType.ZOMBIE, level);
-            mob.finalizeSpawn(level, level.getCurrentDifficultyAt(target.blockPosition()), MobSpawnType.NATURAL, null);
+            mob.finalizeSpawn(level, level.getCurrentDifficultyAt(target.blockPosition()), MobSpawnType.NATURAL, null, null);
         }
 
         // 玩家尸潮半径直接取配置；villagerHordeRadii 只保存村民尸潮的临时覆盖值
@@ -558,7 +558,7 @@ public class HordeSpawner {
             // volume 统一 1.0：距离衰减交给引擎（sounds.json 的 attenuation_distance=512 线性衰减），
             // 150 格处约 0.71，清晰可闻；自己再乘一层会双重衰减、边缘听不到。
             com.enik.zombietide.sound.ModSounds.playAtPosition(player,
-                    com.enik.zombietide.sound.ModSounds.HORDE_CALL,
+                    com.enik.zombietide.sound.ModSounds.HORDE_CALL.get(),
                     mob.getX(), mob.getY(), mob.getZ(),
                     net.minecraft.sounds.SoundSource.HOSTILE, 1.0F, 1.0F);
             sent++;
@@ -660,7 +660,7 @@ public class HordeSpawner {
                     instanceof net.minecraft.world.entity.npc.Villager villager)) continue;
             int count = survivorCount.getOrDefault(targetId, 0);
             var vData = com.enik.zombietide.attachments.ModAttachments.getVillagerHordeData(villager);
-            villager.setData(com.enik.zombietide.attachments.ModAttachments.VILLAGER_HORDE.get(),
+            com.enik.zombietide.attachments.ModAttachments.setVillagerHordeData(villager,
                     new com.enik.zombietide.attachments.VillagerHordeData(
                             vData.modDay(), vData.lastTriggerDay(), vData.waveCount(), false
                     ));
@@ -690,7 +690,7 @@ public class HordeSpawner {
             if (player == null) continue;   // 离线玩家：附件读不到，留待下次登录时由对账处理
             var data = com.enik.zombietide.attachments.ModAttachments.getPlayerHordeData(player);
             if (!data.waveActive()) continue;
-            player.setData(com.enik.zombietide.attachments.ModAttachments.PLAYER_HORDE.get(),
+            com.enik.zombietide.attachments.ModAttachments.setPlayerHordeData(player,
                     new com.enik.zombietide.attachments.PlayerHordeData(
                             data.modDay(), data.lastTriggerDay(), data.waveCount(), false));
         }
@@ -699,7 +699,7 @@ public class HordeSpawner {
         // 之前只在「实体已消失/跨维度」时重置调度表，已加载村民的调度条目会一直是 true；
         // 区块重新加载时 onEntityJoinLevel 会把 true 再抄回实体附件 → 白天仍显示「尸潮进行中」。
         com.enik.zombietide.config.VillagerScheduleData schedule = level.getDataStorage().computeIfAbsent(
-                com.enik.zombietide.config.VillagerScheduleData.FACTORY, com.enik.zombietide.config.VillagerScheduleData.ID);
+                com.enik.zombietide.config.VillagerScheduleData::load, com.enik.zombietide.config.VillagerScheduleData::new, com.enik.zombietide.config.VillagerScheduleData.ID);
         for (var entry : schedule.getAllSchedules().entrySet()) {
             com.enik.zombietide.config.VillagerScheduleData.ScheduleEntry sched = entry.getValue();
             if (sched.waveActive()) {
@@ -872,7 +872,7 @@ public class HordeSpawner {
             for (UUID targetId : scatterTargets) {
                 var target = findTarget(level, targetId);
                 if (target instanceof ServerPlayer player) {
-                    ModSounds.playToPlayer(player, ModSounds.HORDE_SCATTER, SoundSource.HOSTILE, 0.8F, 1.0F);
+                    ModSounds.playToPlayer(player, ModSounds.HORDE_SCATTER.get(), SoundSource.HOSTILE, 0.8F, 1.0F);
                 }
             }
         }
@@ -886,7 +886,7 @@ public class HordeSpawner {
             if (target instanceof ServerPlayer player) {
                 var data = com.enik.zombietide.attachments.ModAttachments.getPlayerHordeData(player);
                 if (data.waveActive()) {
-                    player.setData(com.enik.zombietide.attachments.ModAttachments.PLAYER_HORDE.get(),
+                    com.enik.zombietide.attachments.ModAttachments.setPlayerHordeData(player,
                             new com.enik.zombietide.attachments.PlayerHordeData(
                                     data.modDay(), data.lastTriggerDay(), data.waveCount(), false
                             ));
@@ -895,7 +895,7 @@ public class HordeSpawner {
             } else if (target instanceof net.minecraft.world.entity.npc.Villager villager) {
                 var vData = com.enik.zombietide.attachments.ModAttachments.getVillagerHordeData(villager);
                 if (vData.waveActive()) {
-                    villager.setData(com.enik.zombietide.attachments.ModAttachments.VILLAGER_HORDE.get(),
+                    com.enik.zombietide.attachments.ModAttachments.setVillagerHordeData(villager,
                             new com.enik.zombietide.attachments.VillagerHordeData(
                                     vData.modDay(), vData.lastTriggerDay(), vData.waveCount(), false
                             ));
@@ -908,7 +908,7 @@ public class HordeSpawner {
         // 之前实体存在时只重置附件、不写调度表，导致调度表一直 true；
         // 区块重载时 onEntityJoinLevel 会把 true 抄回附件，白天仍显示「尸潮进行中」。
         VillagerScheduleData schedule = level.getDataStorage().computeIfAbsent(
-                VillagerScheduleData.FACTORY, VillagerScheduleData.ID
+                VillagerScheduleData::load, VillagerScheduleData::new, VillagerScheduleData.ID
         );
         for (var entry : schedule.getAllSchedules().entrySet()) {
             UUID villagerUuid = entry.getKey();
@@ -925,7 +925,7 @@ public class HordeSpawner {
                 if (villagerEntity instanceof net.minecraft.world.entity.npc.Villager villager) {
                     var vData = com.enik.zombietide.attachments.ModAttachments.getVillagerHordeData(villager);
                     if (vData.waveActive()) {
-                        villager.setData(com.enik.zombietide.attachments.ModAttachments.VILLAGER_HORDE.get(),
+                        com.enik.zombietide.attachments.ModAttachments.setVillagerHordeData(villager,
                                 new com.enik.zombietide.attachments.VillagerHordeData(
                                         vData.modDay(), vData.lastTriggerDay(), vData.waveCount(), false
                                 ));
@@ -951,7 +951,7 @@ public class HordeSpawner {
             return com.enik.zombietide.attachments.ModAttachments.getPlayerHordeData(p).waveSeq();
         }
         VillagerScheduleData schedule = level.getDataStorage().computeIfAbsent(
-                VillagerScheduleData.FACTORY, VillagerScheduleData.ID);
+                VillagerScheduleData::load, VillagerScheduleData::new, VillagerScheduleData.ID);
         var sched = schedule.getScheduleOrNull(targetId);
         return sched == null ? 0 : sched.waveSeq();
     }
@@ -1049,7 +1049,7 @@ public class HordeSpawner {
             }
 
             var data = com.enik.zombietide.attachments.ModAttachments.getPlayerHordeData(player);
-            player.setData(com.enik.zombietide.attachments.ModAttachments.PLAYER_HORDE.get(),
+            com.enik.zombietide.attachments.ModAttachments.setPlayerHordeData(player,
                     new com.enik.zombietide.attachments.PlayerHordeData(
                             data.modDay(), data.lastTriggerDay(), data.waveCount(), false));
             ModLog.info("玩家 {} 起火时刻血债结算：幸存 {}，当前血债 {}（模式：{}）",
@@ -1302,7 +1302,7 @@ public class HordeSpawner {
                     // 边界：modDay=0（/time set day）时改回 -1，避免 lastTriggerDay==modDay
                     // 让 isHordeDay 一直返回 true。
                     int clearedDay = data.modDay() > 0 ? data.modDay() : -1;
-                    player.setData(com.enik.zombietide.attachments.ModAttachments.PLAYER_HORDE.get(),
+                    com.enik.zombietide.attachments.ModAttachments.setPlayerHordeData(player,
                             new com.enik.zombietide.attachments.PlayerHordeData(
                                     data.modDay(), clearedDay, data.waveCount(), false));
                 }
@@ -1311,7 +1311,7 @@ public class HordeSpawner {
                 if (vData.waveActive()) {
                     // 【v0.2.140】与玩家侧一致：跳变清场记为当天已处理，顺延下一周期
                     int clearedVDay = vData.modDay() > 0 ? vData.modDay() : -1;
-                    villager.setData(com.enik.zombietide.attachments.ModAttachments.VILLAGER_HORDE.get(),
+                    com.enik.zombietide.attachments.ModAttachments.setVillagerHordeData(villager,
                             new com.enik.zombietide.attachments.VillagerHordeData(
                                     vData.modDay(), clearedVDay, vData.waveCount(), false));
                 }
@@ -1369,7 +1369,7 @@ public class HordeSpawner {
 
         // 调度表 waveActive 无条件写回 false（权威数据源，避免区块重载把 true 抄回附件）
         VillagerScheduleData schedule = level.getDataStorage().computeIfAbsent(
-                VillagerScheduleData.FACTORY, VillagerScheduleData.ID);
+                VillagerScheduleData::load, VillagerScheduleData::new, VillagerScheduleData.ID);
         for (var entry : schedule.getAllSchedules().entrySet()) {
             UUID villagerUuid = entry.getKey();
             var sched = entry.getValue();
@@ -1396,7 +1396,7 @@ public class HordeSpawner {
             var villagerEntity = findTarget(level, villagerUuid);
             if (villagerEntity instanceof net.minecraft.world.entity.npc.Villager villager) {
                 var vData = com.enik.zombietide.attachments.ModAttachments.getVillagerHordeData(villager);
-                villager.setData(com.enik.zombietide.attachments.ModAttachments.VILLAGER_HORDE.get(),
+                com.enik.zombietide.attachments.ModAttachments.setVillagerHordeData(villager,
                         new com.enik.zombietide.attachments.VillagerHordeData(
                                 vData.modDay(), newLastTrigger, vData.waveCount(), false));
             }
@@ -1582,7 +1582,7 @@ public class HordeSpawner {
                 mob = new ZombieVillager(EntityType.ZOMBIE_VILLAGER, level);
             }
             // 沼泽已按概率直接确定变体，跳过通用 5% 替换逻辑
-            mob.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.NATURAL, null);
+            mob.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.NATURAL, null, null);
             return mob;
         }
         // 其他所有主世界生物群系（含雪原、针叶林、冻原、林地、平原、山地等） → 普通僵尸（5% 概率转僵尸村民）
@@ -1597,7 +1597,7 @@ public class HordeSpawner {
         }
 
         // 应用原版自然生成逻辑：装备、困难模式装备等（对应 Zombie.finalizeSpawn）
-        mob.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.NATURAL, null);
+        mob.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.NATURAL, null, null);
 
         return mob;
     }
@@ -2059,7 +2059,7 @@ public class HordeSpawner {
             var data = com.enik.zombietide.attachments.ModAttachments.getPlayerHordeData(player);
             if (!data.waveActive()) continue;
             if (data.lastTriggerDay() < currentDay) {
-                player.setData(com.enik.zombietide.attachments.ModAttachments.PLAYER_HORDE.get(),
+                com.enik.zombietide.attachments.ModAttachments.setPlayerHordeData(player,
                         new com.enik.zombietide.attachments.PlayerHordeData(
                                 data.modDay(), data.lastTriggerDay(), data.waveCount(), false));
                 clearInternalState(level, player.getUUID());
@@ -2073,7 +2073,7 @@ public class HordeSpawner {
 
         // 2) 村民：以调度表（权威数据源）为准
         VillagerScheduleData schedule = level.getDataStorage().computeIfAbsent(
-                VillagerScheduleData.FACTORY, VillagerScheduleData.ID);
+                VillagerScheduleData::load, VillagerScheduleData::new, VillagerScheduleData.ID);
         Map<UUID, net.minecraft.world.entity.npc.Villager> loadedVillagers = buildLoadedVillagerMap(level);
         for (var entry : schedule.getAllSchedules().entrySet()) {
             UUID villagerUuid = entry.getKey();
@@ -2086,7 +2086,7 @@ public class HordeSpawner {
                         sched.lastSeenDay(), sched.waveSeq()));
                 var villager = loadedVillagers.get(villagerUuid);
                 if (villager != null) {
-                    villager.setData(com.enik.zombietide.attachments.ModAttachments.VILLAGER_HORDE.get(),
+                    com.enik.zombietide.attachments.ModAttachments.setVillagerHordeData(villager,
                             new com.enik.zombietide.attachments.VillagerHordeData(
                                     sched.modDay(), sched.lastTriggerDay(), sched.waveCount(), false));
                 }
@@ -2150,7 +2150,7 @@ public class HordeSpawner {
         if (target instanceof ServerPlayer player) {
             var data = com.enik.zombietide.attachments.ModAttachments.getPlayerHordeData(player);
             if (data.waveActive()) {
-                player.setData(com.enik.zombietide.attachments.ModAttachments.PLAYER_HORDE.get(),
+                com.enik.zombietide.attachments.ModAttachments.setPlayerHordeData(player,
                         new com.enik.zombietide.attachments.PlayerHordeData(
                                 data.modDay(), data.lastTriggerDay(), data.waveCount(), false));
                 ModLog.debug("玩家 {} waveActive 已重置为 false（尸潮完成）", targetId);
@@ -2158,14 +2158,14 @@ public class HordeSpawner {
         } else if (target instanceof net.minecraft.world.entity.npc.Villager villager) {
             var vData = com.enik.zombietide.attachments.ModAttachments.getVillagerHordeData(villager);
             if (vData.waveActive()) {
-                villager.setData(com.enik.zombietide.attachments.ModAttachments.VILLAGER_HORDE.get(),
+                com.enik.zombietide.attachments.ModAttachments.setVillagerHordeData(villager,
                         new com.enik.zombietide.attachments.VillagerHordeData(
                                 vData.modDay(), vData.lastTriggerDay(), vData.waveCount(), false));
                 ModLog.debug("村民 {} waveActive 已重置为 false（尸潮完成）", targetId);
             }
             // 同步权威调度表：否则区块重载后 onEntityJoinLevel 会把 true 抄回附件
             VillagerScheduleData schedule = level.getDataStorage().computeIfAbsent(
-                    VillagerScheduleData.FACTORY, VillagerScheduleData.ID);
+                    VillagerScheduleData::load, VillagerScheduleData::new, VillagerScheduleData.ID);
             if (schedule.getAllSchedules().containsKey(targetId)) {
                 VillagerScheduleData.ScheduleEntry sched = schedule.getScheduleOrNull(targetId);
                 if (sched != null && sched.waveActive()) {
@@ -2205,7 +2205,7 @@ public class HordeSpawner {
             }
         }
         VillagerScheduleData schedule = level.getDataStorage().computeIfAbsent(
-                VillagerScheduleData.FACTORY, VillagerScheduleData.ID);
+                VillagerScheduleData::load, VillagerScheduleData::new, VillagerScheduleData.ID);
         for (var e : schedule.getAllSchedules().entrySet()) {
             if (e.getValue().waveActive()) out.add(e.getKey());
         }
@@ -2269,7 +2269,7 @@ public class HordeSpawner {
                 if (player.level().dimension() == Level.OVERWORLD) {
                     var data = com.enik.zombietide.attachments.ModAttachments.getPlayerHordeData(player);
                     int clearTriggerDay = Math.max(-1, data.modDay() - 1);
-                    player.setData(com.enik.zombietide.attachments.ModAttachments.PLAYER_HORDE.get(),
+                    com.enik.zombietide.attachments.ModAttachments.setPlayerHordeData(player,
                             new com.enik.zombietide.attachments.PlayerHordeData(
                                     data.modDay(), clearTriggerDay, data.waveCount(), false
                             ));
@@ -2277,7 +2277,7 @@ public class HordeSpawner {
             }
             // 同步重置村民调度表（触发判定读调度表，权威数据源）
             com.enik.zombietide.config.VillagerScheduleData schedule = level.getDataStorage().computeIfAbsent(
-                    com.enik.zombietide.config.VillagerScheduleData.FACTORY,
+                    com.enik.zombietide.config.VillagerScheduleData::load, com.enik.zombietide.config.VillagerScheduleData::new,
                     com.enik.zombietide.config.VillagerScheduleData.ID);
             for (var entry : schedule.getAllSchedules().entrySet()) {
                 var sched = entry.getValue();
@@ -2288,7 +2288,7 @@ public class HordeSpawner {
                         sched.lastSeenDay(), sched.waveSeq()));
                 var villagerEntity = findTarget(level, entry.getKey());
                 if (villagerEntity instanceof net.minecraft.world.entity.npc.Villager villager) {
-                    villager.setData(com.enik.zombietide.attachments.ModAttachments.VILLAGER_HORDE.get(),
+                    com.enik.zombietide.attachments.ModAttachments.setVillagerHordeData(villager,
                             new com.enik.zombietide.attachments.VillagerHordeData(
                                     sched.modDay(), clearTriggerDay, sched.waveCount(), false));
                 }

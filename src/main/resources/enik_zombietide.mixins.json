@@ -1,6 +1,7 @@
 {
   "required": true,
   "minVersion": "0.8",
+  "refmap": "enik_zombietide.refmap.json",
   "package": "com.enik.zombietide.mixin",
   "mixins": [
     "DaylightBurnMixin",
