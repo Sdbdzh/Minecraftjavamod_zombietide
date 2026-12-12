@@ -15,10 +15,11 @@ import net.minecraft.network.chat.Component;
  * （{@link ZombietideHud#enterLayoutPreview}）——**渲染代码与正式游玩完全同一套**，
  * 只是数据换成固定示例，因此字体 / 颜色 / 格式 / 行距绝对一致。
  * <p>本屏幕只负责：遮罩、提示、可拖框、居中按钮；**不自己画 HUD**（否则会与真实 HUD 重叠）。
- * <p>鼠标可直接拖动两个部件：
+ * <p>鼠标可直接拖动三个部件：
  * <ul>
  *   <li>① DAY X 主 HUD（{@code hudX/hudY}）</li>
  *   <li>② 村民尸潮列表（{@code villagerHordeX/villagerHordeY}）</li>
+ *   <li>③ 僵尸脸（{@code zombieFaceX/zombieFaceY}，自动居中时不可拖）</li>
  * </ul>
  * <b>不含</b>「用命令开启的信息面板」（{@code infoOverlayEnabled}）——它的位置固定，不参与拖动。
  * <p>拖动期间坐标只写内存（{@link ClientHudConfig#setInMemory}），点「保存」才落盘；

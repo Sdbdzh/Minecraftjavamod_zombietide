@@ -17,7 +17,7 @@ import java.util.Properties;
  * <p>
  * 独立于 {@link ClientHudConfig}、也**不参与网络同步**——这些是纯客户端视觉表现，
  * 每个玩家敏感度不同，不该由服务端强制。改 {@code HudConfig} record 会牵动
- * {@code ModMessages} 的跨端 payload，风险大；这里用独立的 properties 文件，零协议改动。
+ * {@code ModMessages} 的跨端 payload，风险大；这里用独立的配置文件（现随 client.toml 的 [atmosphere] 段），零协议改动。
  * <p>
  * 文件：{@code config/enik_zombietide-client.toml} 的 {@code [atmosphere]} 段
  */
@@ -144,7 +144,7 @@ public final class ClientAtmosphereConfig {
     }
 
     /**
-     * 【v0.2.186】从 {@code enik_zombietide-client.json} 的 {@code atmosphere} 段读取。
+     * 【v0.2.187】从 {@code enik_zombietide-client.toml} 的 {@code [atmosphere]} 段读取。
      * <p>段不存在（首次升级）时：从旧的 {@code -atmosphere.properties} 读一次并写进 TOML，
      * 旧文件保留（不删，防止玩家改过的值丢失）。
      */

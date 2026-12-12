@@ -27,7 +27,7 @@ import java.util.UUID;
 /**
  * 客户端 <-> 服务端 自定义网络通道。
  * 主要用途：客户端按键打开的设置界面修改配置后，发送 ConfigToServerPayload 给服务端，
- * 服务端修改 Level Data 并通过 PacketDistributor 广播给所有在线客户端，实现“立即生效”。
+ * 服务端修改 Level Data 并通过 PacketDistributor 广播给所有在线客户端，实现“应用后生效”（v0.2.174 起两阶段提交）。
  */
 @EventBusSubscriber(modid = EnikZombietide.MODID, bus = EventBusSubscriber.Bus.MOD)
 public class ModMessages {

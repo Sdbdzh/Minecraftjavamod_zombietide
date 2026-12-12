@@ -390,7 +390,7 @@ public class ZombietideCommands {
         }
         OVERLAY_STATE.put(player.getUUID(), enable);
         // 注意：不能读服务端 HudConfig.hudEnabled 判断——面板渲染门控在客户端，
-        // 用的是本机全局配置 ClientHudConfig（config/enik_zombietide-hud.properties），
+        // 用的是本机全局配置 ClientHudConfig（config/enik_zombietide-client.toml 的 [hud] 段），
         // 服务端读不到那份。但存档级配置（含 HUD 字段）会由设置页 pushConfig() →
         // ModMessages.sendConfigToServer() → ConfigManager.applyRemoteConfig() 写入主世界，
         // 只是不用于渲染门控；这里只给中性提示，不读取也不改那份配置。

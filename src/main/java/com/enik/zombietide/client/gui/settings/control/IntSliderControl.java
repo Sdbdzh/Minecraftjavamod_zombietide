@@ -10,10 +10,10 @@ import java.util.function.IntConsumer;
 
 /**
  * 【P3】整数滑块：拖动调值、点击轨道跳转、按住 Shift 精调。
- * <p>替换原版 {@code EditBox} —— 67 个选项里 34 个是数字，手输要全选重打，滑块直观得多。
+ * <p>替换原版 {@code EditBox} —— 82 个选项里 38 个是 INT 项，手输要全选重打，滑块直观得多。
  * <p>数值文字画在滑块右侧；与默认值不同时由屏幕侧用橙色标出。
  * <p><b>提交策略</b>：拖动过程中只回调 {@code onValueChanged}（改内存状态，不发包）；
- * 松开鼠标或点击跳转后才回调 {@code onCommit}（触发 pushConfig/commitClientHud），
+ * 松开鼠标或点击跳转后才回调 {@code onCommit}（两阶段提交：只写草稿并标 dirty），
  * 避免拖动时每帧发一个配置包。
  */
 public class IntSliderControl extends AbstractWidget {

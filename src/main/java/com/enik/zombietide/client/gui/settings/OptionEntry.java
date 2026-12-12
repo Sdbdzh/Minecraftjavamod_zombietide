@@ -49,7 +49,7 @@ public record OptionEntry(
     public enum SaveTarget {
         /** 世界级：写服务端 SavedData 并广播给所有客户端 */
         WORLD,
-        /** 本机 HUD：写 {@code config/enik_zombietide-hud.properties} */
+        /** 本机 HUD：写 {@code config/enik_zombietide-client.toml} 的 {@code [hud]} 段 */
         CLIENT_HUD,
         /** 本机氛围：{@code writer} 内部已落盘（{@code ClientAtmosphereConfig.set}），提交只需提示 */
         CLIENT_ATMO
