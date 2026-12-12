@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """对比 ModMessages 里每个 payload record 的 toTag 写入键与 fromTag 读取键是否一一对应。
 
-用法: python tools/check_payload_tags.py src1201/java/com/enik/zombietide/network/ModMessages.java
+用法: python tools/check_payload_tags.py src/main/java/com/enik/zombietide/network/ModMessages.java
 """
 import io
 import re
@@ -13,7 +13,7 @@ READ = re.compile(r"get(?:String|Int|Boolean|UUID|Double|Float|Long|ByteArray|Co
 
 
 def main():
-    path = sys.argv[1] if len(sys.argv) > 1 else 'src1201/java/com/enik/zombietide/network/ModMessages.java'
+    path = sys.argv[1] if len(sys.argv) > 1 else 'src/main/java/com/enik/zombietide/network/ModMessages.java'
     src = io.open(path, encoding='utf-8').read()
 
     # 按 record 切块

@@ -124,12 +124,14 @@ public class ZombietideServerEvents {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         ModMessages.clearPermissionCache(player.getUUID());
 
-        // 【1.20.1 移植】原 AttachmentType.copyOnDeath() 语义：死亡重生保留尸潮数据。
-        // 否则 waveActive 丢失 → 玩家可在尸潮中睡觉；lastTriggerDay 归零 → 同一黄昏可二次触发。
-        if (event.isWasDeath()) {
-            com.enik.zombietide.attachments.ModAttachments.setPlayerHordeData(player,
-                    com.enik.zombietide.attachments.ModAttachments.getPlayerHordeData(event.getOriginal()));
-        }
+        // 【1.20.1 移植】原 AttachmentType 语义 + NeoForge 末地往返自动复制的等价实现。
+        // PlayerEvent.Clone 在「死亡重生」与「末地往返」两种场景都会触发（Forge 源码 javadoc：
+        // "Either caused by death, or by traveling from the End to the overworld"）。
+        // 若只在 isWasDeath() 时复制：末地往返后 waveActive 丢失 → 尸潮中可睡觉；
+        // lastTriggerDay 归零 → 同一黄昏可二次触发；waveSeq 脱节。
+        // 因此这里无条件复制（两种 clone 场景都要保留尸潮数据）。
+        ModAttachments.setPlayerHordeData(player,
+                ModAttachments.getPlayerHordeData(event.getOriginal()));
     }
 
     /** 玩家登入：将当前配置发送给客户端，同步模组天数 */
