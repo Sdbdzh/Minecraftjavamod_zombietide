@@ -26,8 +26,12 @@
 
 | 分支 | Minecraft | 加载器 | Java | 产物文件名 |
 |------|-----------|--------|------|------------|
-| `main` | 1.21.1 | NeoForge 21.1.265（21.1.x） | 21 | `enik_zombietide-neoforge-1.21.1-<版本号>.jar` |
+| `main` | 1.21.1 | NeoForge 21.1.265（21.1.x） | 21 | `enik_zombietide-neoforge-1.21.1-<版本号>.jar`¹ |
 | `1.20.1-forge` | 1.20.1 | Forge 47.3.0（47.x） | 17 | `enik_zombietide-forge-1.20.1-<版本号>.jar` |
+
+> ¹ 产物命名规范（`<modid>-<loader>-<mcver>-<ver>[-fN].jar`）自 v0.2.197 起生效。
+> **在此之前发布的 Release 资产沿用旧名**（如 v0.2.197 的 `enik_zombietide-0.2.197.jar`），
+> 下载旧版本时请以该 Release 页面的实际文件名为准。
 
 ## 安装
 
