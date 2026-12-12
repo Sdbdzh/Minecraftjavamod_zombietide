@@ -44,6 +44,7 @@ public final class RefmapProbe {
         show(m, "renderSky", SKY, "com/enik/zombietide/mixin/BloodMoonMixin");
         System.out.println("setShaderTexture -> " + m.remap("com/enik/zombietide/mixin/BloodMoonMixin",
                 "Lcom/mojang/blaze3d/systems/RenderSystem;setShaderTexture(ILnet/minecraft/resources/ResourceLocation;)V"));
+        System.out.println("level(@Shadow 字段) -> " + m.remap("com/enik/zombietide/mixin/BloodMoonMixin", "level"));
     }
 
     private static void show(ReferenceMapper m, String shortName, String ref, String ctx) {
