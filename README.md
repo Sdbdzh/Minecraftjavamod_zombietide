@@ -52,7 +52,18 @@ gradlew.bat build
 ./gradlew build
 ```
 
-产物：`build/libs/enik_zombietide-<MC 版本>-<版本号>.jar`（main 出 `-1.21.1-`，1.20.1 分支出 `-1.20.1-`，互不覆盖；详见下方各版本构建说明）
+产物名格式：`enik_zombietide-<loader>-<MC 版本>-<版本号>[-fN].jar`
+
+| 分支 | 产物示例 |
+|------|----------|
+| `main` | `enik_zombietide-neoforge-1.21.1-0.2.197.jar` |
+| `1.20.1-forge` | `enik_zombietide-forge-1.20.1-0.2.197.jar` |
+| 1.20.1 独有 bug 修复后 | `enik_zombietide-forge-1.20.1-0.2.197-f1.jar` |
+
+- **`loader` + `mcver` 都写进文件名** —— 玩家下载时不会装错版本；
+- **`-fN` 只在「1.20.1 独有 bug」修复时出现**（`gradle.properties` 的 `jar_suffix` 变量），
+  **不影响 `mod_version`** —— 玩家看到的版本号始终是纯数字；
+- main 分支不出现 `-fN`（主版本修复直接升 `mod_version`）。
 
 > 版本号只有一个来源：`gradle.properties` 的 `mod_version`。它同时决定 jar 文件名、`neoforge.mods.toml` 的 version 和设置页左下角显示的「版本号」，**不要在别处手写版本号**。
 
