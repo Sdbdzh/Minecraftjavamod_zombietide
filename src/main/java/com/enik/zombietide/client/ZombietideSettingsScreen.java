@@ -63,6 +63,13 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
 
     /** 分页：按作用对象/主题划分 */
     private SettingsCategory currentTab = SettingsCategory.PLAYER;
+
+    /**
+     * 【v0.2.195】左侧分类栏的滚动偏移。
+     * <p>窗口高度不足时 9 个分类放不下，底部几个会跑到屏幕外点不到——这时才可滚动
+     * （{@link #sidebarMaxScroll()} 为 0 时该值恒为 0，行为与原来完全一致）。
+     */
+    private int sidebarScroll = 0;
     // 【v0.2.132】侧栏改为自绘扁平项（Sodium 风格），不再持有 Button 控件；
     // 布局位置由 sidebarItemY(i) 计算，绘制在 render()、命中在 mouseClicked()。
     /** 普通文本行（设置名 + 说明） */
@@ -572,6 +579,12 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
         // ===== 左侧分类栏：Sodium 风格扁平项（自绘，无原版按钮纹理） =====
         // 对齐《设置页重构方案》3.1：分类名左对齐 + 选项数量右对齐灰字；
         // 选中 = 淡橙底 + 左侧 3px 实橙条；未选中悬停 = 淡白底。
+        // 【v0.2.195】窗口过小时分类栏放不下：裁剪到可视区 + 滚动偏移（否则会画到底栏/标题上）
+        this.sidebarScroll = Math.max(0, Math.min(sidebarMaxScroll(), this.sidebarScroll));
+        int sideTop = CONTENT_TOP;
+        int sideBottom = this.height - CONTENT_BOTTOM;
+        guiGraphics.enableScissor(SIDEBAR_X, sideTop, SIDEBAR_X + SIDEBAR_WIDTH, sideBottom);
+
         java.util.List<SettingsCategory> cats = visibleCategories();
         for (int i = 0; i < cats.size(); i++) {
             SettingsCategory cat = cats.get(i);
@@ -595,6 +608,18 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
             String cnt = String.valueOf(optionCountOf(cat));
             guiGraphics.drawString(this.font, "§8" + cnt,
                     ix + iw - 9 - this.font.width(cnt), iy + 7, 0xFFFFFF, false);
+        }
+        guiGraphics.disableScissor();
+
+        // 【v0.2.195】放不下时画侧栏滑条（贴右边缘 2px，不遮选项数量文字）
+        int sMax = sidebarMaxScroll();
+        if (sMax > 0) {
+            int trackH = sidebarViewHeight();
+            int trackX = SIDEBAR_X + SIDEBAR_WIDTH - 2;
+            guiGraphics.fill(trackX, sideTop, trackX + 2, sideTop + trackH, 0x33FFFFFF);
+            int thumbH = Math.max(14, trackH * sidebarViewHeight() / Math.max(1, sidebarContentHeight()));
+            int thumbY = sideTop + (trackH - thumbH) * this.sidebarScroll / sMax;
+            guiGraphics.fill(trackX, thumbY, trackX + 2, thumbY + thumbH, 0xCCFFFFFF);
         }
 
         if (scissorBottom > scissorTop) {
@@ -819,7 +844,10 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
         if (button == 0) {
             // 侧栏分类（自绘，按矩形命中）
             java.util.List<SettingsCategory> clickCats = visibleCategories();
-            for (int i = 0; i < clickCats.size(); i++) {
+            // 【v0.2.195】必须先确认鼠标在侧栏可视区内：滚动后底部项可能算到可视区外，
+            // 否则点底栏按钮会被当成点了那个「看不见的分类」。
+            boolean overSidebar = isOverSidebar(mouseX, mouseY);
+            for (int i = 0; i < clickCats.size() && overSidebar; i++) {
                 int iy = sidebarItemY(i);
                 if (mouseX >= SIDEBAR_X && mouseX < SIDEBAR_X + SIDEBAR_WIDTH
                         && mouseY >= iy && mouseY < iy + SIDEBAR_ITEM_H) {
@@ -906,6 +934,12 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        // 【v0.2.195】鼠标在侧栏且放不下时：滚轮滚动侧栏（优先于内容列表）
+        if (isOverSidebar(mouseX, mouseY) && sidebarMaxScroll() > 0) {
+            this.sidebarScroll = (int) Math.max(0, Math.min(sidebarMaxScroll(),
+                    this.sidebarScroll - scrollY * 24));
+            return true;
+        }
         // 【v0.2.193】悬停数值文字区时滚轮 = 微调 ±1（Shift ±10），不滚动列表。
         // 只在右侧 VALUE_W 宽的小矩形内生效，悬停轨道其它位置仍是正常滚动。
         double contentY = mouseY + this.scrollOffset;
@@ -1099,8 +1133,35 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
     }
 
     /** 侧栏第 index 项的顶部 Y（固定布局，不随滚动） */
+    /**
+     * 【v0.2.195】侧栏可视高度（顶栏下沿到内容区下沿）。
+     * <p>分类项按这个高度裁剪：超出部分不绘制、不可点，只能靠滚动看。
+     */
+    private int sidebarViewHeight() {
+        return Math.max(0, (this.height - CONTENT_BOTTOM) - CONTENT_TOP - SIDEBAR_TOP_PAD);
+    }
+
+    /** 侧栏内容总高（n 项 + n-1 个间隔） */
+    private int sidebarContentHeight() {
+        int n = visibleCategories().size();
+        if (n <= 0) return 0;
+        return n * (SIDEBAR_ITEM_H + SIDEBAR_ITEM_GAP) - SIDEBAR_ITEM_GAP;
+    }
+
+    /** 侧栏最大滚动量；为 0 表示放得下，不需要滚动（也不需要画滑条） */
+    private int sidebarMaxScroll() {
+        return Math.max(0, sidebarContentHeight() - sidebarViewHeight());
+    }
+
+    /** 鼠标是否在侧栏矩形内（滚轮滚动侧栏用） */
+    private boolean isOverSidebar(double mx, double my) {
+        return mx >= SIDEBAR_X && mx < SIDEBAR_X + SIDEBAR_WIDTH
+                && my >= CONTENT_TOP && my < this.height - CONTENT_BOTTOM;
+    }
+
     private int sidebarItemY(int index) {
-        return CONTENT_TOP + SIDEBAR_TOP_PAD + index * (SIDEBAR_ITEM_H + SIDEBAR_ITEM_GAP);
+        return CONTENT_TOP + SIDEBAR_TOP_PAD
+                + index * (SIDEBAR_ITEM_H + SIDEBAR_ITEM_GAP) - this.sidebarScroll;
     }
 
     /** 某分类的选项数量（侧栏右侧显示，方案 3.1 布局图要求） */
