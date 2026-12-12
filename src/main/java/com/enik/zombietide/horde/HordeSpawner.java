@@ -1556,7 +1556,7 @@ public class HordeSpawner {
 
     
 
-    /** 【设计变更】按生物群系选择僵尸变体，贴合原版 1.21.1 夜间自然生成规则（仅主世界），并应用原版自然生成逻辑（含困难模式装备）。
+    /** 【设计变更】按生物群系选择僵尸变体，贴合原版 1.20.1 夜间自然生成规则（仅主世界），并应用原版自然生成逻辑（含困难模式装备）。
      * 僵尸村民生成概率：5%（所有变体通用）
      * 沼泽/红树林沼泽：50% Zombie、45% Drowned、5% Zombie Villager */
     private static Mob createBiomeZombie(ServerLevel level, BlockPos pos) {
@@ -1758,7 +1758,7 @@ public class HordeSpawner {
      * 实体能正常 tick 的最大半径（格）。
      * <p>取服务器**模拟距离**（区块）× 16，再留 1 个区块余量。
      * 注意不能用视距：视距内的区块虽然已加载，但超出模拟距离的实体不会 tick，刷在那里只会站着发呆。
-     * 取不到时兜底 10 区块（1.21 默认模拟距离）。
+     * 取不到时兜底 10 区块（1.20.1 默认模拟距离）。
      */
     private static double maxSimulationRadius(ServerLevel level) {
         int simChunks = 10;

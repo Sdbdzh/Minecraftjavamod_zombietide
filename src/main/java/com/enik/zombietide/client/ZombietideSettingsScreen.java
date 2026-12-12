@@ -738,7 +738,7 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
     /**
      * 读取当前正在运行的 mod 版本号。
      * <p>来源是构建时由 {@code gradle.properties} 的 {@code mod_version} 注入到
-     * {@code neoforge.mods.toml} 的 version 字段，运行期再从 ModList 读回，
+     * {@code mods.toml} 的 version 字段，运行期再从 ModList 读回，
      * 因此发版只改 gradle.properties，界面会自动跟着变，不需要动界面代码。
      */
     private static String modVersion() {
