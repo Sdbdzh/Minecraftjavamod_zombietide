@@ -1,0 +1,33 @@
+# 1.20.1 分支相对 main 的「平台差异文件」清单
+#
+# 这些文件在 1.20.1-forge 分支有独立的 API 适配版本，tools/sync_shared.py 不会覆盖它们；
+# 清单之外的文件视为「共享实现」，同步时直接从 main 取（git checkout main -- <path>）。
+#
+# 新增/删除平台差异文件时，请同步更新本清单。
+
+com/enik/zombietide/EnikZombietide.java
+com/enik/zombietide/attachments/ModAttachments.java
+com/enik/zombietide/client/ZombietideAtmosphere.java
+com/enik/zombietide/client/ZombietideClientEvents.java
+com/enik/zombietide/client/ZombietideClientModEvents.java
+com/enik/zombietide/client/ZombietideHud.java
+com/enik/zombietide/client/ZombietideSettingsScreen.java
+com/enik/zombietide/config/ClientAtmosphereConfig.java
+com/enik/zombietide/config/ClientConfigStore.java
+com/enik/zombietide/config/ClientHudConfig.java
+com/enik/zombietide/config/ConfigManager.java
+com/enik/zombietide/config/HordeProgressData.java
+com/enik/zombietide/config/HordeZombieIndexData.java
+com/enik/zombietide/config/PlayerDebtData.java
+com/enik/zombietide/config/VillagerScheduleData.java
+com/enik/zombietide/config/ZombietideConfigData.java
+com/enik/zombietide/horde/HordeSpawner.java
+com/enik/zombietide/horde/HordeTimer.java
+com/enik/zombietide/horde/HordeWarning.java
+com/enik/zombietide/mixin/BloodMoonMixin.java
+com/enik/zombietide/mixin/DaylightBurnMixin.java
+com/enik/zombietide/mixin/ZombieConversionMixin.java
+com/enik/zombietide/network/ModMessages.java
+com/enik/zombietide/server/ZombietideCommands.java
+com/enik/zombietide/server/ZombietideServerEvents.java
+com/enik/zombietide/sound/ModSounds.java
