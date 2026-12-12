@@ -747,14 +747,39 @@ public final class SettingsRegistry {
     // ==================== 血债模式（CYCLE） ====================
 
     private static OptionEntry debtModeEntry() {
+        // 【v0.2.198 修 #479】reader / baselineReader / writer 三者必须同口径（都用 debtModeIndex）：
+        // 原先 reader 恒 0、baselineReader 返回 0/1、writer 忽略入参写死 cumulative ——
+        // ① 右键「放弃此项」喂 baselineReader 的值给 writer，writer 不看入参 → 固定回到累积制；
+        // ② 橙点判定 reader != baselineReader：baseline=cumulative 时恒亮，其余恒不亮。
         return new OptionEntry("zombietide.settings.world.item4.name", OptionScope.PLAYER,
                 ControlType.CYCLE, 0, 0, 0, SaveTarget.WORLD,
-                h -> 0,
-                // writer 只用于「重置」：血债模式默认 cumulative（值由 cycleAction 推进）
-                (h, v) -> h.setConfig(h.config().withDebtMode("cumulative")),
+                h -> debtModeIndex(h.config().debtMode()),
+                // writer 供「放弃此项」用：按 baselineReader 给的序号写回对应模式
+                (h, v) -> h.setConfig(h.config().withDebtMode(debtModeByIndex(v))),
                 h -> tr("zombietide.settings.debt.prefix") + debtModeLabel(h.config().debtMode()),
                 h -> h.setConfig(h.config().withDebtMode(nextDebtMode(h.config().debtMode()))),
-                h -> "cumulative".equals(h.baselineConfig().debtMode()) ? 1 : 0);
+                h -> debtModeIndex(h.baselineConfig().debtMode()));
+    }
+
+    /**
+     * 血债模式 → 序号。顺序与 {@link #nextDebtMode} 的循环一致：cumulative → last_only → none。
+     * <p>【v0.2.198 修 #479】reader / baselineReader / writer 共用此映射，保证三者同口径。
+     */
+    private static int debtModeIndex(String mode) {
+        return switch (mode == null ? "" : mode) {
+            case "last_only" -> 1;
+            case "none" -> 2;
+            default -> 0;
+        };
+    }
+
+    /** 序号 → 血债模式（{@link #debtModeIndex} 的逆映射）。 */
+    private static String debtModeByIndex(int idx) {
+        return switch (idx) {
+            case 1 -> "last_only";
+            case 2 -> "none";
+            default -> "cumulative";
+        };
     }
 
     /** 血债模式的中文显示名 */

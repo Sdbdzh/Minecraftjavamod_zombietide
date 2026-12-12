@@ -937,6 +937,24 @@ public class HordeSpawner {
                 ModLog.debug("村民 {} 四散阶段重置 waveActive=false（调度表+附件）", villagerUuid);
             }
         }
+
+        // 【v0.2.198 修 #478】玩家侧补无条件兜底（同 forceClearAllHordes 的 #310）：
+        // scatterTargets 只在「本轮有僵尸新转入四散」时非空。若玩家在本波触发后、23260 之前
+        // 把僵尸全部清光，hordeZombieUuids 与索引都为空 → scatterTargets 为空 →
+        // 玩家 waveActive 不会被重置，一直显示「进行中」，并让 HordeOmenScheduler 跳过次日预兆。
+        // 村民侧有上面的调度表兜底，玩家侧没有，故在此补扫。
+        // 守卫：activeHordes 里还有剩余批次的目标跳过，避免误清手动 /zombietide trigger 刚开出的新波次。
+        for (ServerPlayer p : level.getPlayers(x -> true)) {
+            if (p.level().dimension() != Level.OVERWORLD) continue;
+            if (activeHordes.containsKey(p.getUUID())) continue;
+            var pd = com.enik.zombietide.attachments.ModAttachments.getPlayerHordeData(p);
+            if (pd.waveActive()) {
+                p.setData(com.enik.zombietide.attachments.ModAttachments.PLAYER_HORDE.get(),
+                        new com.enik.zombietide.attachments.PlayerHordeData(
+                                pd.modDay(), pd.lastTriggerDay(), pd.waveCount(), false));
+                ModLog.debug("玩家 {} waveActive 已重置为 false（四散完成，僵尸全灭兜底）", p.getUUID());
+            }
+        }
     }
 
     /**
@@ -2055,6 +2073,15 @@ public class HordeSpawner {
         // ——剩余批次作废、已刷出的僵尸当孤儿 discard，且血债不结算（玩家可借此「免费消波」）。
         stillActive.addAll(activeHordes.keySet());
         stillActive.addAll(scatterZombieTarget.values());
+        // 【v0.2.198 修 #477】还必须并入「仍持有存活尸潮僵尸」的目标：
+        // 上面两个来源都覆盖不到「本波已刷完（activeHordes 空）、僵尸仍活着、
+        // 但触发者此刻离线或不在主世界」——第 1 步只收主世界在线玩家。
+        // 这类目标会被第 4 步当成失效目标：僵尸被 discard 且血债不结算（玩家可「免费消波」）。
+        // 索引语义就是「未加载 = 存活」，与 scatterZombies / countUnloadedIndexedFor 同源。
+        for (var idx : com.enik.zombietide.config.HordeZombieIndexData.get(level)
+                .snapshot().values()) {
+            stillActive.add(idx.targetId());
+        }
 
         // 1) 玩家：跨天残留则结束
         for (ServerPlayer player : level.getPlayers(p -> true)) {
