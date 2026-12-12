@@ -126,24 +126,50 @@ main 领先: 12 个提交
 ### 同步流程
 
 ```bash
+# 0. 前置：切分支 + 确认工作区干净（有未提交改动会被覆盖丢失）
 git checkout 1.20.1-forge
+git status                    # 必须干净
 
-# 1. 共享实现从 main 自动取（清单外的文件）
+# 1. 看状态：该不该同步、要动哪几个文件（约 5 秒）
+python tools/check_sync.py
+
+# 2. 共享实现从 main 自动取（清单外那 23 个文件）
 python tools/sync_shared.py --dry-run   # 先看会改哪些
-python tools/sync_shared.py             # 实际同步
+python tools/sync_shared.py             # 实际同步，并写入 last_sync.txt 锚点
 
-# 2. 编译验证
+# 3. 编译验证
 ./gradlew build --no-daemon \
   -Dnet.minecraftforge.gradle.check.certs=false \
   -Porg.gradle.java.installations.paths=/path/to/jdk-17
 
-# 3. 编译报错 = 某个共享文件里混入了平台 API 调用
+# 4. 编译报错 = 某个共享文件里混入了平台 API 调用
 #    → 手动改那几行
 #    → 把该文件加入 tools/platform_diff.txt
-#    → python tools/gen_diff_list.py 可重新生成清单
+#    ⚠️ 手工加进清单的条目，不要再跑 gen_diff_list.py（它全量重扫，会覆盖手工修改）
 
-# 4. 构建产物，手动冒烟
+# 5. 提交并推送
+git add -A && git status --porcelain   # 确认没有意外文件（如 run1201/）
+git commit -m "sync(1.20.1): 同步 main 的功能与修复"
+git push origin 1.20.1-forge
 ```
+
+### 发包（仅在明确需要发布时）
+
+```bash
+# 版本号先改为 <同步时 main 版本>-forge1，再构建
+./gradlew build --no-daemon -Dnet.minecraftforge.gradle.check.certs=false \
+  -Porg.gradle.java.installations.paths=/path/to/jdk-17
+
+git tag -a v0.2.220-forge1 -m "Minecraft 1.20.1 移植版"
+GIT_SSL_NO_VERIFY=1 git push origin v0.2.220-forge1
+
+gh release create v0.2.220-forge1 build/libs/enik_zombietide-1.20.1-0.2.220-forge1.jar \
+  --title "v0.2.220-forge1 — Minecraft 1.20.1 移植（Forge 47.x）" \
+  --notes-file <说明.md> \
+  --latest=false        # Latest 只留给 main
+```
+
+> 说明里必须注明「**未做玩家实机测试**」（如果确实没测），以及「存档与 1.21.1 不通用」。
 
 ### 平台差异文件
 
