@@ -355,6 +355,10 @@ public class ZombietideHud {
     public static void onModDayReceived(UUID playerUuid, int modDay, boolean hordeDay, boolean waveActive, int bloodDebt,
                                         int activePlayerHordes, int activeVillagerHordes, int aliveHordeZombies,
                                         float hordeProgress, boolean hordeDayToday, int ownAliveZombies) {
+        // 【v0.2.198 修 #481】预览态闸门：服务端每 20 tick 下发会覆盖 enterLayoutPreview 写入的示例值
+        // → 拖拽时预览失效，且 syncedWaveActive 被写回 true 会误触发氛围事件层/镜头下沉。
+        // 退出预览后下一次下发自然把真实值写回（现有逻辑已满足）。
+        if (layoutPreview) return;
         syncedOwnAliveZombies.put(playerUuid, ownAliveZombies);
         syncedModDays.put(playerUuid, modDay);
         syncedHordeDay.put(playerUuid, hordeDay);
@@ -412,6 +416,9 @@ public class ZombietideHud {
 
     /** 接收服务端同步的村民模组天数（VillagerModDayPayload） */
     public static void onVillagerModDayReceived(UUID villagerUuid, String registryKey, int modDay, double x, double y, double z, boolean waveActive, boolean hordeDay, float hordeProgress, boolean hordeDayToday) {
+        // 【v0.2.198 修 #481】预览态闸门：真实村民不能混进预览列表，
+        // 否则与 enterLayoutPreview 塞的 3 个假村民一起渲染，而包围盒只按 3 行算 → 必然对不上。
+        if (layoutPreview) return;
         villagerModDays.put(villagerUuid, modDay);
         villagerWaveActive.put(villagerUuid, waveActive);
         villagerHordeDayMap.put(villagerUuid, hordeDay);
@@ -491,6 +498,9 @@ public class ZombietideHud {
 
     /** 广播结束标记：清理不在本批次里的村民（死掉/超出范围/已移除） */
     public static void onVillagerBroadcastEnd() {
+        // 【v0.2.198 修 #481】预览态闸门：假村民不在 thisBatchVillagers 里，
+        // 不加守卫会被这里的 removeIf 清掉 → 预览列表瞬间变空。
+        if (layoutPreview) return;
         villagerModDays.keySet().removeIf(uuid -> !thisBatchVillagers.contains(uuid));
         villagerProfessions.keySet().removeIf(uuid -> !thisBatchVillagers.contains(uuid));
         villagerPos.keySet().removeIf(uuid -> !thisBatchVillagers.contains(uuid));
@@ -653,7 +663,10 @@ public class ZombietideHud {
                 double[] p = villagerPos.get(entry.getKey());
                 if (p == null) continue;
                 double dx = p[0] - playerX, dy = p[1] - playerY, dz = p[2] - playerZ;
-                if (dx * dx + dy * dy + dz * dz > maxDistSqr) continue;
+                // 【v0.2.198 修 #480】预览态放开距离过滤：3 个假村民的距离固定 12/25/40，
+                // 显示距离配小时会被过滤掉，而 HudLayoutScreen 包围盒仍按 3 行算 → 框与实际渲染不符。
+                // 预览态必须 3 个全渲染，包围盒公式才成立。
+                if (!layoutPreview && dx * dx + dy * dy + dz * dz > maxDistSqr) continue;
                 nearbyVillagers.add(entry);
             }
             // 按距离从近到远排序（最近的优先显示）
