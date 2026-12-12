@@ -33,7 +33,7 @@ public final class SettingsRegistry {
      * 可见行列表 = 权限过滤 -> 条件可见过滤 -> 空分区剪枝。
      * <p>权限：{@code canWorld=false} 时整段跳过 {@link SettingRow.SectionRow#requiresOp()} 分区。
      * <p>条件：【v0.2.156】{@link SettingRow.OptionRow#visibleFor} 为 false 的行隐藏（父开关关闭）。
-     * <p>渲染、搜索、侧栏项数统计、重置本页四处必须统一用它，否则会出现
+     * <p>渲染、搜索、侧栏项数统计、草稿基线等多处必须统一用它，否则会出现
      * 「看到 15 项但只重置了 12 项」或「搜索能搜到已隐藏的参数」。
      */
     public static List<SettingRow> visibleRowsFor(SettingsCategory category, boolean canWorld, SettingsHost host) {

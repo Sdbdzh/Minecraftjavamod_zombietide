@@ -319,9 +319,8 @@ public final class ZombietideAtmosphere {
         int w = g.guiWidth();
         int h = g.guiHeight();
 
-        // 触发瞬间的暗红闪烁：画在 HUD 之下（Pre），不会遮住文字。
-        // 用 alpha 从强到弱线性衰减，FLASH_TICKS=24 即 1.2 秒内结束（v0.2.116 由 0.6 秒延长）；
-        // 这是"火光抖一下"的视觉替代（不改 gamma/shader）。
+        // 本事件（Pre）里画的内容都在 HUD 之下，不会遮住文字。
+        // 触发闪烁的实现见 flash 渲染段（v0.2.171 起双脉冲，非线性衰减）。
         // 【v0.2.117】常驻红色边框：强度随威胁强度（= 周围尸潮僵尸数量）实时变化。
         // 波次中一直有，黎明僵尸散去后 threatStrength 归零 → 边框自然消失。
         // 【v0.2.179】HUD 位置编辑时不画红边：红边读真实威胁值，附近有僵尸会亮，干扰调位置

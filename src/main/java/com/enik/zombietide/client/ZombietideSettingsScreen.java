@@ -341,7 +341,7 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
             }
         }
 
-        // ===== 固定底部按钮（手动渲染/命中）：重置本页 + 完成 =====
+        // ===== 固定底部按钮（手动渲染/命中）：放弃 + 应用 + 完成 =====
         int btnY = this.height - 28;
         // 【v0.2.135】按 3.1 布局图靠右下角：封面/版本在左，按钮在右
         // 【v0.2.174】[放弃] [应用] [完成]（Sodium 风格：放弃只在有改动时显示、应用只在有改动时可用）
@@ -878,7 +878,7 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
             }
         }
 
-        // 【P3】右键点某一行 = 该选项恢复默认值
+        // 【v0.2.174】右键点某一行 = 放弃此项
         if (button == 1 && isOverContentArea(mouseX, mouseY)) {
             double cy = mouseY + this.scrollOffset;
             for (RowBounds rb : this.rowBounds) {

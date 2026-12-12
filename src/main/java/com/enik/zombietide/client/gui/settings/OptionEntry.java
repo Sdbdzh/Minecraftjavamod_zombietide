@@ -16,7 +16,7 @@ import java.util.function.ToIntFunction;
  * @param type        控件类型
  * @param min          整数下限（TOGGLE / CYCLE 忽略）
  * @param max          整数上限（TOGGLE / CYCLE 忽略）
- * @param defaultValue 默认值（P3 逐项重置 / 重置本页用；布尔为 0/1）
+ * @param defaultValue 默认值（仅供显示参考；重置语义已由 baselineReader 承担；布尔为 0/1）
  * @param saveTarget  【v0.2.162 修 #312】保存目标：决定提交时写哪儿、提示哪一句
  * @param reader      读当前值
  * @param writer      写回编辑状态
