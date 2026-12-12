@@ -52,7 +52,7 @@ gradlew.bat build
 ./gradlew build
 ```
 
-产物：`build/libs/enik_zombietide-1.21.1-<版本号>.jar`（两个分支都带 MC 版本号，避免同名混淆）
+产物：`build/libs/enik_zombietide-<MC 版本>-<版本号>.jar`（main 出 `-1.21.1-`，1.20.1 分支出 `-1.20.1-`，互不覆盖；详见下方各版本构建说明）
 
 > 版本号只有一个来源：`gradle.properties` 的 `mod_version`。它同时决定 jar 文件名、`neoforge.mods.toml` 的 version 和设置页左下角显示的「版本号」，**不要在别处手写版本号**。
 
