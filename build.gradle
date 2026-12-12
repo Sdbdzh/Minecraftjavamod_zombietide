@@ -9,7 +9,9 @@ version = mod_version
 group = mod_group_id
 
 base {
-    archivesName = mod_id
+    // 加 -1.20.1 后缀：与 main 分支（NeoForge 1.21.1）的 jar 同名会在 build/libs 里互相覆盖，
+    // 玩家 mods 目录也需要能一眼区分两个版本的产物
+    archivesName = "${mod_id}-1.20.1"
 }
 
 // Mojang ships Java 17 to end users in 1.18+, so your mod should target Java 17.
@@ -60,7 +62,8 @@ minecraft {
     runs {
         // applies to all the run configs below
         configureEach {
-            workingDirectory project.file('run')
+            // 1.20.1 分支用独立运行目录：主分支的 run/ 里有 1.21 的存档与 mods，混用会崩
+            workingDirectory project.file('run1201')
 
             // Recommended logging data for a userdev environment
             // The markers can be added/remove as needed separated by commas.
@@ -74,9 +77,19 @@ minecraft {
             // Please read: https://stackoverflow.com/questions/2031163/when-to-use-the-different-log-levels
             property 'forge.logging.console.level', 'debug'
 
+            // refmap 里写的是 SRG 名（生产环境用），dev 运行期用的是官方名，
+            // 所以 dev 下要让 Mixin 用 FG 生成的「SRG→官方名」表把 refmap 反向翻译回来，
+            // 这样 dev 也能校验 refmap 的 SRG 名是否正确。
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile', "${buildDir}/createSrgToMcp/output.srg"
+
+            // 默认用源码目录当模组（改代码即时生效）；
+            // 加 -PnoDirMod 则不挂源码目录，改用 run1201/mods 里的真 jar（见文件末尾说明）。
             mods {
-                "${mod_id}" {
-                    source sourceSets.main
+                if (!project.hasProperty('noDirMod')) {
+                    "${mod_id}" {
+                        source sourceSets.main
+                    }
                 }
             }
         }
@@ -127,6 +140,11 @@ repositories {
 }
 
 dependencies {
+    // 注意：本分支不接 Mixin 注解处理器（MixinGradle 的仓库 repo.spongepowered.org 本机不可达，
+    // 裸 AP 又无法解析 Zombie 等实体的映射）。refmap 由 src1201/resources/enik_zombietide.refmap.json
+    // 手工维护：改动 @Mixin 里的方法名/签名时，必须同步该文件（SRG 名可从
+    // build/createMcpToSrg/output.tsrg 查）。
+
     // Specify the version of Minecraft to use.
     // Any artifact can be supplied so long as it has a "userdev" classifier artifact and is a compatible patcher artifact.
     // The "userdev" classifier will be requested and setup by ForgeGradle.
@@ -179,7 +197,11 @@ tasks.named('jar', Jar).configure {
                 'Implementation-Title'    : project.name,
                 'Implementation-Version'  : project.jar.archiveVersion,
                 'Implementation-Vendor'   : mod_authors,
-                'Implementation-Timestamp': new Date().format("yyyy-MM-dd'T'HH:mm:ssZ")
+                'Implementation-Timestamp': new Date().format("yyyy-MM-dd'T'HH:mm:ssZ"),
+                // 1.20.1 的 Mixin 配置<b>只能</b>从 jar 清单的 MixinConfigs 属性读取
+                // （MixinPlatformAgentDefault 读的是容器 manifest，mods.toml 里的 mixins 键 FML 47.x 根本不解析）。
+                // 漏了这一行 = 生产环境 mixin 完全不加载，且没有任何报错。
+                'MixinConfigs'            : "${mod_id}.mixins.json"
         ])
     }
 
@@ -208,4 +230,18 @@ publishing {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8' // Use the UTF-8 charset for Java compilation
+    // 移植期一次看全错误（默认 100 条上限会截断）
+    options.compilerArgs += ['-Xmaxerrs', '1000']
+
 }
+
+// refmap 为手工维护资源（见 dependencies 注释）：改 @Mixin 方法名/签名时必须同步
+// src1201/resources/enik_zombietide.refmap.json，否则生产环境 mixin 找不到目标。
+
+// ---- 用「真 jar」跑测试服（验证清单 MixinConfigs + refmap 的 SRG 名）----
+// 源码目录当模组时没有 manifest，Mixin 读不到 MixinConfigs，refmap 也就完全不被使用。
+// 想验证打包后的行为：
+//   1) ./gradlew jar -x reobfJar        （必须是未 reobf 的 dev jar，userdev 运行期是官方名）
+//   2) cp build/libs/enik_zombietide-1.20.1-*.jar run1201/mods/
+//   3) ./gradlew runServer -PnoDirMod
+// 日志里出现 "Mixing DaylightBurnMixin ... into net.minecraft.world.entity.monster.Zombie" 即成功。

@@ -143,7 +143,7 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
     // ==================== 背景壁纸 ====================
     /** 壁纸纹理（完整资源路径；SimpleTexture 不做前缀/后缀转换）。图片为 rgb24，无 alpha 通道。 */
     private static final ResourceLocation BG_TEXTURE =
-            ResourceLocation.fromNamespaceAndPath(EnikZombietide.MODID, "textures/gui/settings_bg.png");
+            new ResourceLocation(EnikZombietide.MODID, "textures/gui/settings_bg.png");
     /** 原始图片尺寸：5504×1112 的宽幅长图（超分辨率版，比例与旧版 1376×278 一致） */
     private static final int BG_TEX_W = 5504;
     private static final int BG_TEX_H = 1112;
@@ -161,7 +161,7 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
      * 背景为透明（RGBA），叠在壁纸上不会出现方形色块。
      */
     private static final ResourceLocation COVER_TEXTURE =
-            ResourceLocation.fromNamespaceAndPath(EnikZombietide.MODID, "textures/gui/settings_cover.png");
+            new ResourceLocation(EnikZombietide.MODID, "textures/gui/settings_cover.png");
     /** 封面贴图的真实像素尺寸：必须与 settings_cover.png 完全一致，否则采样会错位 */
     private static final int COVER_TEX_W = 1024;
     private static final int COVER_TEX_H = 156;
@@ -934,11 +934,12 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+        // 1.20.1 的 GuiEventListener 只有三参版本（scrollX 是 1.20.2+ 才拆出来的）
         // 【v0.2.195】鼠标在侧栏且放不下时：滚轮滚动侧栏（优先于内容列表）
         if (isOverSidebar(mouseX, mouseY) && sidebarMaxScroll() > 0) {
             this.sidebarScroll = (int) Math.max(0, Math.min(sidebarMaxScroll(),
-                    this.sidebarScroll - scrollY * 24));
+                    this.sidebarScroll - delta * 24));
             return true;
         }
         // 【v0.2.193】悬停数值文字区时滚轮 = 微调 ±1（Shift ±10），不滚动列表。
@@ -949,17 +950,17 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
             if (isOverContent(mouseY)
                     && child instanceof com.enik.zombietide.client.gui.settings.control.IntSliderControl sl
                     && sl.visible && sl.active && sl.isOverValue(mouseX, contentY)) {
-                sl.nudge(scrollY > 0 ? 1 : -1,
+                sl.nudge(delta > 0 ? 1 : -1,
                         net.minecraft.client.gui.screens.Screen.hasShiftDown());
                 return true;
             }
         }
         if (isOverContent(mouseY) && this.contentHeight > viewHeight()) {
             int ms = maxScroll();
-            this.scrollOffset = (int) Math.max(0, Math.min(ms, this.scrollOffset - scrollY * 24));
+            this.scrollOffset = (int) Math.max(0, Math.min(ms, this.scrollOffset - delta * 24));
             return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        return super.mouseScrolled(mouseX, mouseY, delta);
     }
 
     @Override

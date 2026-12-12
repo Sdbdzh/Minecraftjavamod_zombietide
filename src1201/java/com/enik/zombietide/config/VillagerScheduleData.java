@@ -23,7 +23,7 @@ import java.util.UUID;
 public class VillagerScheduleData extends SavedData {
 
     public static final String ID = "enik_zombietide_villager_schedule";
-    public static final ResourceLocation ID_LOCATION = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+    public static final ResourceLocation ID_LOCATION = new ResourceLocation(
             "enik_zombietide", "villager_schedule");
 
     /** 1.20.1 的 SavedData 读取入口（{@code SavedData.Factory} 是 1.20.5+ 的 API）。 */

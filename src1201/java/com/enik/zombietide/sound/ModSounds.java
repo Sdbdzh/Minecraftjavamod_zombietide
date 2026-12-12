@@ -52,7 +52,7 @@ public final class ModSounds {
     /** 音效分类：中文「环境」(AMBIENT)，不是「音乐」(MUSIC)；停止包必须与之保持一致 */
     public static final SoundSource BGM_SOURCE = SoundSource.AMBIENT;
     public static final ResourceLocation DRONE_ID =
-            ResourceLocation.fromNamespaceAndPath(EnikZombietide.MODID, "horde_drone");
+            new ResourceLocation(EnikZombietide.MODID, "horde_drone");
 
     private ModSounds() {
     }
@@ -68,7 +68,7 @@ public final class ModSounds {
     /** @param fixedRange 正数 = 固定半径（超出不闻、范围内恒定）；-1 = 默认可变范围 */
     private static RegistryObject<SoundEvent> register(String name, float fixedRange) {
         return SOUNDS.register(name, () -> {
-            ResourceLocation id = ResourceLocation.fromNamespaceAndPath(EnikZombietide.MODID, name);
+            ResourceLocation id = new ResourceLocation(EnikZombietide.MODID, name);
             return fixedRange > 0
                     ? SoundEvent.createFixedRangeEvent(id, fixedRange)
                     : SoundEvent.createVariableRangeEvent(id);
@@ -82,8 +82,9 @@ public final class ModSounds {
     /** 只给指定玩家播放声音，不广播给附近玩家（用于私人提示与 BGM）。 */
     public static void playToPlayer(ServerPlayer player, SoundEvent sound,
                                     SoundSource source, float volume, float pitch) {
+        // 1.20.1 的 ClientboundSoundPacket 要求 Holder<SoundEvent>（1.21 直接收 SoundEvent）
         player.connection.send(new ClientboundSoundPacket(
-                sound, source,
+                Holder.direct(sound), source,
                 player.getX(), player.getY(), player.getZ(),
                 volume, pitch, player.getRandom().nextLong()));
     }
@@ -129,7 +130,7 @@ public final class ModSounds {
      * 走多远都保持设定音量；玩家退出/换维度时实例自动消失，无需额外停止包。
      */
     public static void playDroneForPlayer(ServerPlayer player, float volume) {
-        playOnEntity(player, HORDE_DRONE, player, BGM_SOURCE, volume, 1.0F);
+        playOnEntity(player, HORDE_DRONE.get(), player, BGM_SOURCE, volume, 1.0F);
     }
 
     /** 单独停止 drone（与 BGM 分开，避免一条音轨的停止包误伤另一条）。 */

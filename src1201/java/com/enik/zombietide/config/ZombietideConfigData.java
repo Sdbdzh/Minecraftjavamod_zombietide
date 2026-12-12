@@ -30,7 +30,7 @@ import java.nio.file.Path;
 public class ZombietideConfigData extends SavedData {
 
     public static final String ID = "enik_zombietide_config";
-    public static final ResourceLocation ID_LOCATION = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+    public static final ResourceLocation ID_LOCATION = new ResourceLocation(
             "enik_zombietide", "config");
 
     /** SavedData 工厂，用于 computeIfAbsent */

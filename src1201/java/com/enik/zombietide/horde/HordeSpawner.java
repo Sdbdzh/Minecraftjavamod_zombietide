@@ -558,7 +558,7 @@ public class HordeSpawner {
             // volume 统一 1.0：距离衰减交给引擎（sounds.json 的 attenuation_distance=512 线性衰减），
             // 150 格处约 0.71，清晰可闻；自己再乘一层会双重衰减、边缘听不到。
             com.enik.zombietide.sound.ModSounds.playAtPosition(player,
-                    com.enik.zombietide.sound.ModSounds.HORDE_CALL,
+                    com.enik.zombietide.sound.ModSounds.HORDE_CALL.get(),
                     mob.getX(), mob.getY(), mob.getZ(),
                     net.minecraft.sounds.SoundSource.HOSTILE, 1.0F, 1.0F);
             sent++;

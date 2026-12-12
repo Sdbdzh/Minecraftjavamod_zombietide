@@ -7,7 +7,7 @@ import net.minecraft.client.renderer.FogRenderer;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.client.event.ClientTickEvent;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 
@@ -141,6 +141,8 @@ public final class ZombietideAtmosphere {
     /** 每客户端 tick 插值威胁强度（淡入淡出），并记录「威胁刚出现」供镜头下沉。 */
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
+        // 1.20.1 的 ClientTickEvent 每 tick 触发两次（START/END），只取 END 才与原实现（每 tick 一次）等价
+        if (event.phase != TickEvent.Phase.END) return;
         clientTicks++;
         // 威胁强度向目标值线性靠拢（20 tick 完成 0↔1 过渡）
         if (threatStrength < threatTarget) {
@@ -396,9 +398,9 @@ public final class ZombietideAtmosphere {
                                                int leftColor, int rightColor) {
         var vc = g.bufferSource().getBuffer(net.minecraft.client.renderer.RenderType.gui());
         var matrix = g.pose().last().pose();
-        vc.addVertex(matrix, (float) x1, (float) y1, 0.0F).setColor(leftColor);
-        vc.addVertex(matrix, (float) x1, (float) y2, 0.0F).setColor(leftColor);
-        vc.addVertex(matrix, (float) x2, (float) y2, 0.0F).setColor(rightColor);
-        vc.addVertex(matrix, (float) x2, (float) y1, 0.0F).setColor(rightColor);
+        vc.vertex(matrix, (float) x1, (float) y1, 0.0F).color(leftColor);
+        vc.vertex(matrix, (float) x1, (float) y2, 0.0F).color(leftColor);
+        vc.vertex(matrix, (float) x2, (float) y2, 0.0F).color(rightColor);
+        vc.vertex(matrix, (float) x2, (float) y1, 0.0F).color(rightColor);
     }
 }

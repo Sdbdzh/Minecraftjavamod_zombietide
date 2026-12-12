@@ -1,25 +1,33 @@
-modLoader = "javafml"
-loaderVersion = "[47,)"
-license = "${mod_license}"
+# 1.20.1 Forge（ForgeGradle 6 / FML 47.x）。
+# 占位符由 build.gradle 的 processResources 展开（值来自 gradle.properties）。
+# 注意：本文件里不要写「美元符+花括号」的示例文本，Groovy 模板会把它当表达式求值并让构建失败。
+modLoader="javafml"
+loaderVersion="${loader_version_range}"
+license="${mod_license}"
+
+# Mixin 配置**不在**本文件声明：Forge 1.20.1（FML 47.x）只认 jar 清单里的
+#   MixinConfigs: enik_zombietide.mixins.json
+# 该属性由 build.gradle 的 jar.manifest 写入。mods.toml 写 mixins=[...] 会被静默忽略，
+# 表现为「dev 能跑、正式包 mixin 一个都没生效且无报错」。
 
 [[mods]]
-modId = "enik_zombietide"
-version = "${mod_version}"
-displayName = "Zombie Tide"
-description = '''
-Periodic zombie hordes inspired by 7 Days to Die.
-'''
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+authors="${mod_authors}"
+description='''${mod_description}'''
+logoFile="logo.png"
 
-[[dependencies.enik_zombietide]]
-modId = "forge"
-mandatory = true
-versionRange = "[47,)"
-ordering = "NONE"
-side = "BOTH"
+[[dependencies.${mod_id}]]
+    modId="forge"
+    mandatory=true
+    versionRange="${forge_version_range}"
+    ordering="NONE"
+    side="BOTH"
 
-[[dependencies.enik_zombietide]]
-modId = "minecraft"
-mandatory = true
-versionRange = "[1.20.1,1.20.2)"
-ordering = "NONE"
-side = "BOTH"
+[[dependencies.${mod_id}]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="${minecraft_version_range}"
+    ordering="NONE"
+    side="BOTH"

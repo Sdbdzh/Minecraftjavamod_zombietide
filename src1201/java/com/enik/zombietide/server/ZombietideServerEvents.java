@@ -425,7 +425,8 @@ public class ZombietideServerEvents {
         if (type == EntityType.ZOMBIE || type == EntityType.HUSK ||
             type == EntityType.DROWNED || type == EntityType.ZOMBIE_VILLAGER) {
             // 拦截自然生成
-            event.setResult(MobSpawnEvent.SpawnPlacementCheck.Result.FAIL);
+            // 1.20.1 的 SpawnPlacementCheck 是 @HasResult 的普通 Event（1.21 才有独立 Result.FAIL）
+            event.setResult(net.minecraftforge.eventbus.api.Event.Result.DENY);
         }
     }
 }

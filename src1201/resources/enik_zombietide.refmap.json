@@ -1,0 +1,15 @@
+{
+  "mappings": {
+    "com/enik/zombietide/mixin/DaylightBurnMixin": {
+      "isSunSensitive": "m_5884_()Z"
+    },
+    "com/enik/zombietide/mixin/ZombieConversionMixin": {
+      "convertToZombieType": "m_34310_(Lnet/minecraft/world/entity/EntityType;)V",
+      "convertTo": "Lnet/minecraft/world/entity/monster/Zombie;m_21406_(Lnet/minecraft/world/entity/EntityType;Z)Lnet/minecraft/world/entity/Mob;"
+    },
+    "com/enik/zombietide/mixin/BloodMoonMixin": {
+      "renderSky": "m_202423_(Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4f;FLnet/minecraft/client/Camera;ZLjava/lang/Runnable;)V",
+      "setShaderTexture": "Lcom/mojang/blaze3d/systems/RenderSystem;setShaderTexture(ILnet/minecraft/resources/ResourceLocation;)V"
+    }
+  }
+}
