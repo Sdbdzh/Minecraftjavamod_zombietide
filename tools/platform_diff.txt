@@ -5,3 +5,29 @@
 #
 # 新增/删除平台差异文件时，请同步更新本清单。
 
+com/enik/zombietide/EnikZombietide.java
+com/enik/zombietide/attachments/ModAttachments.java
+com/enik/zombietide/client/ZombietideAtmosphere.java
+com/enik/zombietide/client/ZombietideClientEvents.java
+com/enik/zombietide/client/ZombietideClientModEvents.java
+com/enik/zombietide/client/ZombietideHud.java
+com/enik/zombietide/client/ZombietideSettingsScreen.java
+com/enik/zombietide/config/ClientAtmosphereConfig.java
+com/enik/zombietide/config/ClientConfigStore.java
+com/enik/zombietide/config/ClientHudConfig.java
+com/enik/zombietide/config/ConfigManager.java
+com/enik/zombietide/config/HordeProgressData.java
+com/enik/zombietide/config/HordeZombieIndexData.java
+com/enik/zombietide/config/PlayerDebtData.java
+com/enik/zombietide/config/VillagerScheduleData.java
+com/enik/zombietide/config/ZombietideConfigData.java
+com/enik/zombietide/horde/HordeSpawner.java
+com/enik/zombietide/horde/HordeTimer.java
+com/enik/zombietide/horde/HordeWarning.java
+com/enik/zombietide/mixin/BloodMoonMixin.java
+com/enik/zombietide/mixin/DaylightBurnMixin.java
+com/enik/zombietide/mixin/ZombieConversionMixin.java
+com/enik/zombietide/network/ModMessages.java
+com/enik/zombietide/server/ZombietideCommands.java
+com/enik/zombietide/server/ZombietideServerEvents.java
+com/enik/zombietide/sound/ModSounds.java

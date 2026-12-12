@@ -1,0 +1,86 @@
+# -*- coding: utf-8 -*-
+"""从 main 同步「共享实现」文件到 1.20.1-forge 分支。
+
+规则：
+  - tools/platform_diff.txt 里列出的文件 = 平台差异文件，**不覆盖**（分支独立维护）
+  - 其余 .java 文件 = 共享实现，**直接取 main 的版本**
+
+用法（必须在 1.20.1-forge 分支上运行）：
+  python tools/sync_shared.py            # 同步
+  python tools/sync_shared.py --dry-run  # 只看会改哪些，不动文件
+"""
+import io
+import os
+import subprocess
+import sys
+
+DIFF_LIST = 'tools/platform_diff.txt'
+ROOT = 'src/main/java'
+BRANCH = '1.20.1-forge'
+
+
+def current_branch():
+    return subprocess.check_output(['git', 'rev-parse', '--abbrev-ref', 'HEAD'],
+                                   text=True).strip()
+
+
+def load_diff_set():
+    items = set()
+    for line in io.open(DIFF_LIST, encoding='utf-8'):
+        s = line.strip()
+        if not s or s.startswith('#'):
+            continue
+        items.add(s.replace('\\', '/'))
+    return items
+
+
+def main():
+    dry = '--dry-run' in sys.argv
+    br = current_branch()
+    if br != BRANCH:
+        print('!! 当前分支是 %s，请在 %s 上运行' % (br, BRANCH))
+        return 1
+
+    diff_set = load_diff_set()
+    if not diff_set:
+        print('!! 差异清单为空，先运行 tools/gen_diff_list.py')
+        return 1
+
+    synced, skipped = [], 0
+    for root, _, files in os.walk(ROOT):
+        for fn in sorted(files):
+            if not fn.endswith('.java'):
+                continue
+            path = os.path.join(root, fn).replace('\\', '/')
+            rel = path[len(ROOT) + 1:]
+            if rel in diff_set:
+                skipped += 1
+                continue
+            cur = io.open(path, encoding='utf-8', newline='').read()
+            try:
+                main_content = subprocess.check_output(
+                    ['git', 'show', 'main:' + path], text=True, stderr=subprocess.DEVNULL)
+            except subprocess.CalledProcessError:
+                print('  ? main 中不存在，跳过:', rel)
+                continue
+            if cur.replace('\r\n', '\n') == main_content.replace('\r\n', '\n'):
+                continue
+            if not dry:
+                subprocess.check_call(['git', 'checkout', 'main', '--', path])
+            synced.append(rel)
+
+    print('共享文件同步: %d 个%s' % (len(synced), '（dry-run，未写入）' if dry else ''))
+    for r in synced[:20]:
+        print('  ~', r)
+    if len(synced) > 20:
+        print('  ... 共 %d 个' % len(synced))
+    print('平台差异文件跳过: %d 个' % skipped)
+    print()
+    print('下一步：跑编译验证')
+    print('  ./gradlew compileJava --no-daemon -Dnet.minecraftforge.gradle.check.certs=false '
+          '-Porg.gradle.java.installations.paths=<jdk17路径>')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
