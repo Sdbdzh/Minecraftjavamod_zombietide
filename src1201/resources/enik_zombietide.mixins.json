@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.enik.zombietide.mixin",
+  "mixins": [
+    "DaylightBurnMixin",
+    "ZombieConversionMixin"
+  ],
+  "client": [
+    "BloodMoonMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
