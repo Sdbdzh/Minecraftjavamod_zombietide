@@ -1,8 +1,7 @@
 plugins {
-    id 'java-library'
-    id 'maven-publish'
-    id 'net.neoforged.moddev' version '2.0.144'
+    id 'eclipse'
     id 'idea'
+    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
 }
 
 version = mod_version
@@ -12,86 +11,70 @@ base {
     archivesName = mod_id
 }
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+// 1.20.1 目标字节码 17：用本机 JDK 21 编译 + --release 17，避免额外下载 JDK 17
+// （代码里未使用任何 21 专有语法，降级零成本）
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
 
-neoForge {
-    version = project.neo_version
+minecraft {
+    mappings channel: 'official', version: minecraft_version
+
     runs {
         client {
-            client()
+            workingDirectory project.file('run')
+            property 'forge.logging.markers', 'REGISTRIES'
+            property 'forge.logging.console.level', 'debug'
+            mods {
+                "${mod_id}" {
+                    source sourceSets.main
+                }
+            }
         }
         server {
-            server()
-            programArgument '--nogui'
-            // Java 21 在 Windows 上 stdout.encoding 默认取 native.encoding(GBK)，
-            // 与 UTF-8 终端（Windows Terminal / VS Code）不一致导致中文乱码。
-            // 这里强制 UTF-8，配合 run-server.bat 的 chcp 65001 使用。
-            jvmArgument '-Dstdout.encoding=UTF-8'
-            jvmArgument '-Dstderr.encoding=UTF-8'
-        }
-        data {
-            data()
-        }
-    }
-    mods {
-        "${mod_id}" {
-            sourceSet sourceSets.main
+            workingDirectory project.file('run')
+            property 'forge.logging.markers', 'REGISTRIES'
+            property 'forge.logging.console.level', 'debug'
+            arg '--nogui'
+            mods {
+                "${mod_id}" {
+                    source sourceSets.main
+                }
+            }
         }
     }
 }
 
-// runData 输出挂进资源源集，随 jar 打包（勿手动改 generated 文件）。
-sourceSets.main.resources { srcDir 'src/generated/resources' }
+// 骨架独立目录：原 src/ 保留在分支里作移植参照，但不参与编译
+sourceSets.main {
+    java { srcDirs = ['src1201/java'] }
+    resources { srcDirs = ['src1201/resources'] }
+}
 
-// Only expand placeholders in neoforge.mods.toml; other resource files are copied as-is.
-// Note: expand is backed by the Groovy template engine, which treats any
-// "dollar+brace" snippet it sees as an expression — writing such example text
-// (non-placeholder) in resource files will fail the build with a template parse error.
-// Chinese in gradle.properties must be written as Unicode escapes (\uXXXX) to avoid
-// garbled output from the ISO-8859-1 properties file encoding.
-processResources {
-    // 把 neoforge.mods.toml 里用到的占位符属性显式声明为任务输入。
-    // 否则只改 gradle.properties 时，Gradle 会认为源文件没变而判定 UP-TO-DATE，
-    // 打出来的 jar 里 version 仍是旧值（踩过一次：改 mod_version 后 jar 内还是 0.1.0）。
-    inputs.property('mod_id', mod_id)
-    inputs.property('mod_name', mod_name)
-    inputs.property('mod_version', mod_version)
-    inputs.property('mod_authors', mod_authors)
-    inputs.property('mod_license', mod_license)
-    inputs.property('mod_description', mod_description)
-    inputs.property('neo_version_range', neo_version_range)
-    inputs.property('minecraft_version_range', minecraft_version_range)
+repositories {
+    mavenCentral()
+}
 
-    filesMatching('META-INF/neoforge.mods.toml') {
-        expand project.properties
+dependencies {
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+}
+
+tasks.named('processResources', ProcessResources).configure {
+    var replaceProperties = [
+            minecraft_version: minecraft_version,
+            forge_version    : forge_version,
+            mod_id           : mod_id,
+            mod_version      : mod_version,
+            mod_license      : mod_license
+    ]
+    inputs.properties replaceProperties
+    filesMatching(['META-INF/mods.toml']) {
+        expand replaceProperties
     }
 }
 
-// Ensure Java compilation and resource processing use UTF-8
-tasks.withType(JavaCompile) {
+tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
-}
-
-compileJava.options.encoding = 'UTF-8'
-
-jar {
-    manifest {
-        attributes([
-                "Specification-Title"     : mod_id,
-                "Specification-Vendor"    : mod_authors,
-                "Specification-Version"   : "1",
-                "Implementation-Title"    : project.name,
-                "Implementation-Version"  : project.jar.archiveVersion,
-                "Implementation-Vendor"   : mod_authors,
-                "Implementation-Timestamp": new Date().format("yyyy-MM-dd'T'HH:mm:ssZ")
-        ])
-    }
-}
-
-// runServer 默认不转发控制台输入，导致无法在终端敲 op/stop 等命令。
-// 必须放在 neoForge 块外：runs{} 里的任务在块内尚未注册，named() 会找不到。
-tasks.named('runServer').configure {
-    if (it instanceof JavaExec) {
-        it.standardInput = System.in
-    }
+    options.release = 17
 }
