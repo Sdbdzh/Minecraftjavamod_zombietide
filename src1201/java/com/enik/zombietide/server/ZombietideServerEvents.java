@@ -123,6 +123,13 @@ public class ZombietideServerEvents {
     public static void onPlayerClone(PlayerEvent.Clone event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         ModMessages.clearPermissionCache(player.getUUID());
+
+        // 【1.20.1 移植】原 AttachmentType.copyOnDeath() 语义：死亡重生保留尸潮数据。
+        // 否则 waveActive 丢失 → 玩家可在尸潮中睡觉；lastTriggerDay 归零 → 同一黄昏可二次触发。
+        if (event.isWasDeath()) {
+            com.enik.zombietide.attachments.ModAttachments.setPlayerHordeData(player,
+                    com.enik.zombietide.attachments.ModAttachments.getPlayerHordeData(event.getOriginal()));
+        }
     }
 
     /** 玩家登入：将当前配置发送给客户端，同步模组天数 */
@@ -193,7 +200,7 @@ public class ZombietideServerEvents {
         // 数据源与周期广播保持一致：优先读 VillagerScheduleData（权威），附件只是运行时镜像；
         // 只在调度表缺条目时回退附件，避免两处读不同来源导致 HUD 数值打架。
         VillagerScheduleData joinSchedule = level.getDataStorage().computeIfAbsent(
-                VillagerScheduleData.FACTORY, VillagerScheduleData.ID);
+                VillagerScheduleData::load, VillagerScheduleData::new, VillagerScheduleData.ID);
         for (var entity : level.getEntities().getAll()) {
             if (entity == null) continue;  // getAll() 在实体并发 discard 时可能返回 null
             if (entity instanceof net.minecraft.world.entity.npc.Villager villager) {
@@ -275,7 +282,7 @@ public class ZombietideServerEvents {
             ServerLevel scheduleLevel = level.getServer() != null ? level.getServer().overworld() : level;
             int scheduleWorldDay = (int) (scheduleLevel.getDayTime() / 24000L);
             VillagerScheduleData schedule = scheduleLevel.getDataStorage().computeIfAbsent(
-                    VillagerScheduleData.FACTORY, VillagerScheduleData.ID);
+                    VillagerScheduleData::load, VillagerScheduleData::new, VillagerScheduleData.ID);
             // touch 同时刷新 lastSeenDay（村民确实加载了），供调度表陈旧条目清理使用
             VillagerScheduleData.ScheduleEntry sched = schedule.touch(villager.getUUID(), scheduleWorldDay);
             if (sched.modDay() != scheduleWorldDay) {

@@ -95,11 +95,11 @@ public final class ModSounds {
      * 尸潮僵尸常刷在视距外（60~150 格），客户端往往没同步，导致叫声整个丢失。
      * 坐标版直接把 xyz 写进包里，客户端收到就播，且仍按坐标计算方位与距离衰减。
      */
-    public static void playAtPosition(ServerPlayer player, Holder<SoundEvent> sound,
+    public static void playAtPosition(ServerPlayer player, SoundEvent sound,
                                       double x, double y, double z,
                                       SoundSource source, float volume, float pitch) {
         player.connection.send(new ClientboundSoundPacket(
-                sound, source, x, y, z, volume, pitch, player.getRandom().nextLong()));
+                Holder.direct(sound), source, x, y, z, volume, pitch, player.getRandom().nextLong()));
     }
 
     /**
@@ -112,10 +112,10 @@ public final class ModSounds {
      * <p><b>v0.2.162 起</b> drone 也走这里（绑定玩家自身，见 {@link #playDroneForPlayer}）——
      * 玩家实体必定已同步，不存在丢弃问题。
      */
-    public static void playOnEntity(ServerPlayer player, Holder<SoundEvent> sound,
+    public static void playOnEntity(ServerPlayer player, SoundEvent sound,
                                     Entity entity, SoundSource source, float volume, float pitch) {
         player.connection.send(new ClientboundSoundEntityPacket(
-                sound, source, entity, volume, pitch, player.getRandom().nextLong()));
+                Holder.direct(sound), source, entity, volume, pitch, player.getRandom().nextLong()));
     }
 
     /**

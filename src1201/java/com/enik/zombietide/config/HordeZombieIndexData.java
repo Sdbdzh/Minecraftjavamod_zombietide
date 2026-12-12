@@ -31,14 +31,12 @@ public class HordeZombieIndexData extends SavedData {
 
     public static final String ID = "enik_zombietide_horde_zombie_index";
 
-    public static final SavedData.Factory<HordeZombieIndexData> FACTORY = new SavedData.Factory<>(
-            HordeZombieIndexData::new,
-            (tag, registries) -> {
-                HordeZombieIndexData data = new HordeZombieIndexData();
-                data.load(tag, registries);
-                return data;
-            }
-    );
+    /** 1.20.1 的 SavedData 读取入口（{@code SavedData.Factory} 是 1.20.5+ 的 API）。 */
+    public static HordeZombieIndexData load(CompoundTag tag) {
+        HordeZombieIndexData data = new HordeZombieIndexData();
+        data.readFrom(tag);
+        return data;
+    }
 
     /** @param targetId 尸潮目标；@param waveSeq 生成时的波次序号（与僵尸 NBT {@code zombietide_wave_id} 一致） */
     public record Entry(UUID targetId, int waveSeq) {
@@ -51,7 +49,7 @@ public class HordeZombieIndexData extends SavedData {
     }
 
     public static HordeZombieIndexData get(ServerLevel overworld) {
-        return overworld.getDataStorage().computeIfAbsent(FACTORY, ID);
+        return overworld.getDataStorage().computeIfAbsent(HordeZombieIndexData::load, HordeZombieIndexData::new, ID);
     }
 
     /** 生成僵尸时登记 */
@@ -91,7 +89,7 @@ public class HordeZombieIndexData extends SavedData {
     }
 
     @Override
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+    public CompoundTag save(CompoundTag tag) {
         CompoundTag entriesTag = new CompoundTag();
         for (var e : entries.entrySet()) {
             CompoundTag item = new CompoundTag();
@@ -103,7 +101,7 @@ public class HordeZombieIndexData extends SavedData {
         return tag;
     }
 
-    public void load(CompoundTag tag, HolderLookup.Provider registries) {
+    private void readFrom(CompoundTag tag) {
         entries.clear();
         if (tag == null || tag.isEmpty()) {
             return;

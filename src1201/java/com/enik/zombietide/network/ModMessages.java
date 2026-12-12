@@ -729,7 +729,7 @@ public class ModMessages {
 
         // 权威数据：调度表
         com.enik.zombietide.config.VillagerScheduleData schedule = overworld.getDataStorage().computeIfAbsent(
-                com.enik.zombietide.config.VillagerScheduleData.FACTORY,
+                com.enik.zombietide.config.VillagerScheduleData::load, com.enik.zombietide.config.VillagerScheduleData::new,
                 com.enik.zombietide.config.VillagerScheduleData.ID);
 
         // 收集主世界所有村民实体（仅一次遍历实体列表）

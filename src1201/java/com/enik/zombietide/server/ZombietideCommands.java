@@ -297,7 +297,7 @@ public class ZombietideCommands {
                 // 同步权威调度表：HUD / 对账 / 区块重载都以调度表为准。
                 // 不写调度表的话，调试触发的村民尸潮会被 reconcileStaleWaves 当成孤儿在 2 秒内清掉。
                 var schedule = villagerLevel.getDataStorage().computeIfAbsent(
-                        com.enik.zombietide.config.VillagerScheduleData.FACTORY,
+                        com.enik.zombietide.config.VillagerScheduleData::load, com.enik.zombietide.config.VillagerScheduleData::new,
                         com.enik.zombietide.config.VillagerScheduleData.ID);
                 schedule.put(villager.getUUID(), new com.enik.zombietide.config.VillagerScheduleData.ScheduleEntry(
                         data.modDay(), data.modDay(), data.waveCount() + 1, true, -1, data.waveSeq() + 1));

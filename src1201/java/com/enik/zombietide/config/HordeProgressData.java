@@ -37,14 +37,12 @@ public class HordeProgressData extends SavedData {
 
     public static final String ID = "enik_zombietide_horde_progress";
 
-    public static final SavedData.Factory<HordeProgressData> FACTORY = new SavedData.Factory<>(
-            HordeProgressData::new,
-            (tag, registries) -> {
-                HordeProgressData data = new HordeProgressData();
-                data.load(tag, registries);
-                return data;
-            }
-    );
+    /** 1.20.1 的 SavedData 读取入口（{@code SavedData.Factory} 是 1.20.5+ 的 API）。 */
+    public static HordeProgressData load(CompoundTag tag) {
+        HordeProgressData data = new HordeProgressData();
+        data.readFrom(tag);
+        return data;
+    }
 
     public record Entry(int remaining, boolean villager) {
         public static final Codec<Entry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -60,7 +58,7 @@ public class HordeProgressData extends SavedData {
     }
 
     public static HordeProgressData get(ServerLevel overworld) {
-        return overworld.getDataStorage().computeIfAbsent(FACTORY, ID);
+        return overworld.getDataStorage().computeIfAbsent(HordeProgressData::load, HordeProgressData::new, ID);
     }
 
     /** 记录/更新某目标的剩余待刷数（每个写方法末尾 setDirty） */
@@ -98,7 +96,7 @@ public class HordeProgressData extends SavedData {
     }
 
     @Override
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+    public CompoundTag save(CompoundTag tag) {
         CompoundTag entriesTag = new CompoundTag();
         for (var e : entries.entrySet()) {
             DataResult<Tag> result = Entry.CODEC.encodeStart(NbtOps.INSTANCE, e.getValue());
@@ -112,7 +110,7 @@ public class HordeProgressData extends SavedData {
         return tag;
     }
 
-    public void load(CompoundTag tag, HolderLookup.Provider registries) {
+    private void readFrom(CompoundTag tag) {
         entries.clear();
         if (tag == null || tag.isEmpty()) {
             return;

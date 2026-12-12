@@ -327,7 +327,7 @@ public class HordeTimer {
 
         // 2. 推进所有村民（调度表全量，无论加载与否、无论维度）
         VillagerScheduleData schedule = overworld.getDataStorage().computeIfAbsent(
-                VillagerScheduleData.FACTORY, VillagerScheduleData.ID);
+                VillagerScheduleData::load, VillagerScheduleData::new, VillagerScheduleData.ID);
 
         // 构建"当前已加载村民"映射（一次性遍历，替代逐条 getEntity）
         java.util.Map<UUID, Villager> loadedVillagers = buildLoadedVillagerMap(overworld);
@@ -609,7 +609,7 @@ public class HordeTimer {
 
         // 遍历调度表所有村民（无论是否加载、无论维度）
         VillagerScheduleData schedule = overworld.getDataStorage().computeIfAbsent(
-                VillagerScheduleData.FACTORY, VillagerScheduleData.ID);
+                VillagerScheduleData::load, VillagerScheduleData::new, VillagerScheduleData.ID);
 
         for (var entry : schedule.getAllSchedules().entrySet()) {
             UUID villagerUuid = entry.getKey();
@@ -746,7 +746,7 @@ public class HordeTimer {
         if (!config.villagerIntervalRandom() && targetModDay % interval != interval - 1) return;
 
         VillagerScheduleData schedule = overworld.getDataStorage().computeIfAbsent(
-                VillagerScheduleData.FACTORY, VillagerScheduleData.ID);
+                VillagerScheduleData::load, VillagerScheduleData::new, VillagerScheduleData.ID);
 
         // 构建"当前已加载村民"映射（一次性遍历，替代逐条 getEntity）
         java.util.Map<UUID, Villager> loadedVillagers = buildLoadedVillagerMap(overworld);
@@ -840,7 +840,7 @@ public class HordeTimer {
         if (!config.villagerHordeEnabled()) return;
 
         VillagerScheduleData schedule = overworld.getDataStorage().computeIfAbsent(
-                VillagerScheduleData.FACTORY, VillagerScheduleData.ID);
+                VillagerScheduleData::load, VillagerScheduleData::new, VillagerScheduleData.ID);
 
         // 构建"当前已加载村民"映射（一次性遍历，替代逐条 getEntity）
         java.util.Map<UUID, Villager> loadedVillagers = buildLoadedVillagerMap(overworld);

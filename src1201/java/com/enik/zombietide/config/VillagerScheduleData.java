@@ -26,14 +26,12 @@ public class VillagerScheduleData extends SavedData {
     public static final ResourceLocation ID_LOCATION = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
             "enik_zombietide", "villager_schedule");
 
-    public static final SavedData.Factory<VillagerScheduleData> FACTORY = new SavedData.Factory<>(
-            VillagerScheduleData::new,
-            (tag, registries) -> {
-                VillagerScheduleData data = new VillagerScheduleData();
-                data.load(tag, registries);
-                return data;
-            }
-    );
+    /** 1.20.1 的 SavedData 读取入口（{@code SavedData.Factory} 是 1.20.5+ 的 API）。 */
+    public static VillagerScheduleData load(CompoundTag tag) {
+        VillagerScheduleData data = new VillagerScheduleData();
+        data.readFrom(tag);
+        return data;
+    }
 
     /** 村民 UUID -> 调度条目（无血债） */
     private final Map<UUID, ScheduleEntry> schedules = new HashMap<>();
@@ -192,7 +190,7 @@ public class VillagerScheduleData extends SavedData {
     }
 
     @Override
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+    public CompoundTag save(CompoundTag tag) {
         CompoundTag schedulesTag = new CompoundTag();
         for (var entry : schedules.entrySet()) {
             DataResult<Tag> result = ScheduleEntry.CODEC.encodeStart(NbtOps.INSTANCE, entry.getValue());
@@ -206,7 +204,7 @@ public class VillagerScheduleData extends SavedData {
         return tag;
     }
 
-    public void load(CompoundTag tag, HolderLookup.Provider registries) {
+    private void readFrom(CompoundTag tag) {
         schedules.clear();
         if (tag == null || tag.isEmpty()) return;
         CompoundTag schedulesTag = tag.getCompound("schedules");

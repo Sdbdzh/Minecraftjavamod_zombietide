@@ -34,14 +34,12 @@ public class ZombietideConfigData extends SavedData {
             "enik_zombietide", "config");
 
     /** SavedData 工厂，用于 computeIfAbsent */
-    public static final SavedData.Factory<ZombietideConfigData> FACTORY = new SavedData.Factory<>(
-            ZombietideConfigData::new,
-            (tag, registries) -> {
-                ZombietideConfigData data = new ZombietideConfigData();
-                data.load(tag, registries);
-                return data;
-            }
-    );
+    /** 1.20.1 的 SavedData 读取入口（{@code SavedData.Factory} 是 1.20.5+ 的 API）。 */
+    public static ZombietideConfigData load(CompoundTag tag) {
+        ZombietideConfigData data = new ZombietideConfigData();
+        data.readFrom(tag);
+        return data;
+    }
 
     private ZombietideConfig config = ZombietideConfig.defaults();
 
@@ -62,7 +60,7 @@ public class ZombietideConfigData extends SavedData {
     }
 
     @Override
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+    public CompoundTag save(CompoundTag tag) {
         // 使用 Codec 将配置编码到 NBT
         DataResult<Tag> result = ZombietideConfig.CODEC.encodeStart(NbtOps.INSTANCE, config);
         result.resultOrPartial(EnikZombietide.LOGGER::error).ifPresent(encoded -> {
@@ -152,7 +150,7 @@ public class ZombietideConfigData extends SavedData {
         return false;
     }
 
-    public void load(CompoundTag tag, HolderLookup.Provider registries) {
+    private void readFrom(CompoundTag tag) {
         // 【v0.2.187】TOML 优先：玩家可能直接改了存档目录里的 toml
         if (tryLoadTomlMirror()) return;
         // 兼容 v0.2.186 的 JSON 镜像：存在则迁移成 TOML（避免手改值丢失）
