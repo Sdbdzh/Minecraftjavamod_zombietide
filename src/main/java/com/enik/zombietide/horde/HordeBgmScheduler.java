@@ -26,8 +26,10 @@ import java.util.UUID;
  * </ul>
  * 两条音轨用不同的 ResourceLocation，停止包互不误伤；波次结束时一起停。
  * <p>
- * drone 由**威胁态**驱动（v0.2.86 起）：玩家 64 格内存在 state==0 的活跃尸潮僵尸即播放，
- * <b>不限触发者、不限玩家尸潮还是村民尸潮</b>；叫声只在僵尸出生时按坐标广播给生成半径内玩家。
+ * drone 由**威胁态**（v0.2.86 起）<b>或波次进行中</b>（waveActive，<b>v0.2.171 起</b>）驱动：
+ * 威胁态 = 玩家 64 格内存在 state==0 的活跃尸潮僵尸，<b>不限触发者、不限玩家尸潮还是村民尸潮</b>；
+ * 事件层 = 波次一触发就起播，不等僵尸走进 64 格（否则触发后僵尸还在 60~150 格外时整晚前半段无低鸣）。
+ * 叫声只在僵尸出生时按坐标广播给生成半径内玩家。
  * 调度状态仅存在于内存，不写入存档。
  */
 public final class HordeBgmScheduler {
@@ -64,7 +66,9 @@ public final class HordeBgmScheduler {
     /** 由 ZombietideServerEvents.onServerTick 每 tick 调用。
      *  <p>v0.2.86：drone 判定源从 waveActive 改为 {@link HordeThreatDetector#isThreatened(UUID)}
      *  ——玩家/村民尸潮统一口径。v0.2.121 起威胁态口径是「<b>附近 64 格内存在活跃尸潮僵尸</b>」，
-     *  **不是**「正被锁定」：站在村民尸潮旁边的旁观玩家同样听得到（与本文件类注释一致）。 */
+     *  **不是**「正被锁定」：站在村民尸潮旁边的旁观玩家同样听得到（与本文件类注释一致）。
+     *  <p><b>v0.2.171 起事件层回归</b>：波次进行中（waveActive）也起播，与威胁态是「或」关系
+     *  （见实现 L85-88），不再是二选一。 */
     public static void onServerTick(ServerLevel overworld, ZombietideConfig config) {
         MinecraftServer server = overworld.getServer();
         if (server == null) return;
