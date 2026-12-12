@@ -63,7 +63,11 @@ public class VillagerScheduleData extends SavedData {
                 Codec.INT.optionalFieldOf("waveSeq", 0).forGetter(ScheduleEntry::waveSeq)
         ).apply(instance, ScheduleEntry::new));
 
-        /** 兼容旧构造：lastSeenDay 记为未知、waveSeq 记为 0，由 {@link #put} 继承旧条目里的已知值 */
+        /**
+         * 兼容旧构造：lastSeenDay 记为未知、waveSeq 记为 0。
+         * <p>【v0.2.192 修 #408】注意 {@link #put} **只继承 lastSeenDay，不继承 waveSeq**——
+         * 想保留 waveSeq 必须用 6 参构造显式传入，否则会被静默归零。
+         */
         public ScheduleEntry(int modDay, int lastTriggerDay, int waveCount, boolean waveActive) {
             this(modDay, lastTriggerDay, waveCount, waveActive, -1, 0);
         }

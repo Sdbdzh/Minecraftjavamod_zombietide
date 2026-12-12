@@ -19,8 +19,10 @@ import java.nio.file.Path;
  * <p>【v0.2.187】额外维护一份**人类可读的 TOML 镜像**（可从 {@code .dat} 之前的 JSON 版本升级）：
  * {@code saves/<存档>/enik_zombietide_config.toml}。
  * <ul>
- *   <li><b>保存</b>时：先按原样写 {@code .dat}（MC 存档机制不变），再同步把同一份配置写成缩进 JSON</li>
- *   <li><b>加载</b>时：**JSON 优先**——存在且能解析就用它，解析失败/不存在才回退 {@code .dat}</li>
+ *   <li><b>保存</b>时：先按原样写 {@code .dat}（MC 存档机制不变），再同步把同一份配置写成
+ *       带中文注释的 TOML</li>
+ *   <li><b>加载</b>时：**TOML 优先**——存在且能解析就用它，解析失败/不存在才回退 {@code .dat}；
+ *       v0.2.186 短暂使用过的 JSON 镜像只在 {@code tryMigrateLegacyJson()} 里作为**一次性迁移源**</li>
  * </ul>
  * TOML 原生支持 {@code #} 注释，每个字段上方都有中文说明，方便手改。
  * <p>{@code .dat} 仍是 MC 的标准存储（自动保存、随存档卸载），TOML 只是可读镜像 + 覆盖入口。

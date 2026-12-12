@@ -373,7 +373,11 @@ public class ZombietideHud {
     }
 
     /** 客户端视角：该玩家的尸潮波次是否进行中。 */
-    /** 【当前无调用点，保留备查】客户端视角：该玩家的尸潮波次是否进行中（氛围渲染走 threatStrength）。 */
+    /**
+     * 客户端视角：该玩家的尸潮波次是否进行中。
+     * <p>【v0.2.171 起】同时是氛围**事件层**的判定源：{@code ZombietideAtmosphere} 的
+     * {@code updateFogDrive} 与镜头下沉每 tick 都会调用它（不是死方法）。
+     */
     public static boolean isWaveActiveFor(UUID playerUuid) {
         return Boolean.TRUE.equals(syncedWaveActive.get(playerUuid));
     }

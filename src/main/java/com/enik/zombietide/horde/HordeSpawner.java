@@ -703,8 +703,11 @@ public class HordeSpawner {
         for (var entry : schedule.getAllSchedules().entrySet()) {
             com.enik.zombietide.config.VillagerScheduleData.ScheduleEntry sched = entry.getValue();
             if (sched.waveActive()) {
+                // 【v0.2.192 修 #408】用 6 参构造显式继承 lastSeenDay / waveSeq：
+                // 4 参兼容构造会把 waveSeq 归零（put() 只继承 lastSeenDay，不继承 waveSeq）。
                 schedule.put(entry.getKey(), new com.enik.zombietide.config.VillagerScheduleData.ScheduleEntry(
-                        sched.modDay(), sched.lastTriggerDay(), sched.waveCount(), false
+                        sched.modDay(), sched.lastTriggerDay(), sched.waveCount(), false,
+                        sched.lastSeenDay(), sched.waveSeq()
                 ));
                 ModLog.debug("村民 {} 黎明重置调度表 waveActive=false", entry.getKey());
             }
@@ -912,8 +915,10 @@ public class HordeSpawner {
             var sched = entry.getValue();
             if (sched.waveActive()) {
                 // 1) 权威调度表置 false
+                // 【v0.2.192 修 #408】保留 lastSeenDay / waveSeq（见 #408 说明）
                 schedule.put(villagerUuid, new com.enik.zombietide.config.VillagerScheduleData.ScheduleEntry(
-                        sched.modDay(), sched.lastTriggerDay(), sched.waveCount(), false
+                        sched.modDay(), sched.lastTriggerDay(), sched.waveCount(), false,
+                        sched.lastSeenDay(), sched.waveSeq()
                 ));
                 // 2) 若实体已加载，同步重置附件
                 var villagerEntity = findTarget(level, villagerUuid);
@@ -1384,8 +1389,10 @@ public class HordeSpawner {
             boolean needReset = sched.waveActive() || newLastTrigger != sched.lastTriggerDay();
             if (!needReset) continue;
 
+            // 【v0.2.192 修 #408】保留 lastSeenDay / waveSeq（见 #408 说明）
             schedule.put(villagerUuid, new com.enik.zombietide.config.VillagerScheduleData.ScheduleEntry(
-                    sched.modDay(), newLastTrigger, sched.waveCount(), false));
+                    sched.modDay(), newLastTrigger, sched.waveCount(), false,
+                    sched.lastSeenDay(), sched.waveSeq()));
             var villagerEntity = findTarget(level, villagerUuid);
             if (villagerEntity instanceof net.minecraft.world.entity.npc.Villager villager) {
                 var vData = com.enik.zombietide.attachments.ModAttachments.getVillagerHordeData(villager);
@@ -2073,8 +2080,10 @@ public class HordeSpawner {
             var sched = entry.getValue();
             if (!sched.waveActive()) continue;
             if (sched.lastTriggerDay() < currentDay) {
+                // 【v0.2.192 修 #408】保留 lastSeenDay / waveSeq（见 #408 说明）
                 schedule.put(villagerUuid, new VillagerScheduleData.ScheduleEntry(
-                        sched.modDay(), sched.lastTriggerDay(), sched.waveCount(), false));
+                        sched.modDay(), sched.lastTriggerDay(), sched.waveCount(), false,
+                        sched.lastSeenDay(), sched.waveSeq()));
                 var villager = loadedVillagers.get(villagerUuid);
                 if (villager != null) {
                     villager.setData(com.enik.zombietide.attachments.ModAttachments.VILLAGER_HORDE.get(),
@@ -2160,8 +2169,10 @@ public class HordeSpawner {
             if (schedule.getAllSchedules().containsKey(targetId)) {
                 VillagerScheduleData.ScheduleEntry sched = schedule.getScheduleOrNull(targetId);
                 if (sched != null && sched.waveActive()) {
+                    // 【v0.2.192 修 #408】保留 lastSeenDay / waveSeq（见 #408 说明）
                     schedule.put(targetId, new VillagerScheduleData.ScheduleEntry(
-                            sched.modDay(), sched.lastTriggerDay(), sched.waveCount(), false));
+                            sched.modDay(), sched.lastTriggerDay(), sched.waveCount(), false,
+                            sched.lastSeenDay(), sched.waveSeq()));
                 }
             }
         }
@@ -2271,8 +2282,10 @@ public class HordeSpawner {
             for (var entry : schedule.getAllSchedules().entrySet()) {
                 var sched = entry.getValue();
                 int clearTriggerDay = Math.max(-1, sched.modDay() - 1);
+                // 【v0.2.192 修 #408】保留 lastSeenDay / waveSeq（见 #408 说明）
                 schedule.put(entry.getKey(), new com.enik.zombietide.config.VillagerScheduleData.ScheduleEntry(
-                        sched.modDay(), clearTriggerDay, sched.waveCount(), false));
+                        sched.modDay(), clearTriggerDay, sched.waveCount(), false,
+                        sched.lastSeenDay(), sched.waveSeq()));
                 var villagerEntity = findTarget(level, entry.getKey());
                 if (villagerEntity instanceof net.minecraft.world.entity.npc.Villager villager) {
                     villager.setData(com.enik.zombietide.attachments.ModAttachments.VILLAGER_HORDE.get(),
