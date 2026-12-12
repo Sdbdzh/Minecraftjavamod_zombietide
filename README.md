@@ -52,7 +52,7 @@ gradlew.bat build
 ./gradlew build
 ```
 
-产物：`build/libs/enik_zombietide-1.20.1-<版本号>.jar`（本分支；ForgeGradle 的 `reobfJar` 会自动加 MC 版本前缀）
+产物：`build/libs/enik_zombietide-1.21.1-<版本号>.jar`（两个分支都带 MC 版本号，避免同名混淆）
 
 > 版本号只有一个来源：`gradle.properties` 的 `mod_version`。它同时决定 jar 文件名、`neoforge.mods.toml` 的 version 和设置页左下角显示的「版本号」，**不要在别处手写版本号**。
 
@@ -96,6 +96,32 @@ export JAVA_HOME=/path/to/jdk-17        # 1.20.1 的 Java 要求是 17
 | **常规**：每 3~4 周（约 100 个提交） | 全量同步 | 20 分钟 |
 | **紧急**：崩溃 / 存档损坏 / 玩法硬伤 | 单个提交手动移植 | 10 分钟 |
 | **新功能** | 不同步 | — |
+
+### 什么时候同步
+
+**不用记时间**，随时跑一条命令看状态：
+
+```bash
+python tools/check_sync.py
+```
+
+输出示例：
+
+```
+上次同步 : 2026-12-12T20:36:30  (main @ 013227a)
+main 领先: 12 个提交
+
+【共享文件】0 个内容不同 → sync_shared.py 自动覆盖，零人工
+
+【差异文件】5 个在 main 侧有改动 → 需要人工适配
+    ! client/ZombietideAtmosphere.java     +2/-3
+    ! network/ModMessages.java             +1/-1
+    ...
+
+结论：可以同步（5 个差异文件，约 15 分钟）。
+```
+
+判断依据是**差异文件的改动量**，不是时间 —— 因为 50 个提交可能全是文档（零成本），也可能全是网络层重构（很疼）。
 
 ### 同步流程
 
