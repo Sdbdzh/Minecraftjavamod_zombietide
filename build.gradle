@@ -9,10 +9,13 @@ version = mod_version
 group = mod_group_id
 
 base {
-    // 加 -1.20.1 后缀：与 main 分支（NeoForge 1.21.1）的 jar 同名会在 build/libs 里互相覆盖，
-    // 玩家 mods 目录也需要能一眼区分两个版本的产物
-    archivesName = "${mod_id}-1.20.1"
+    // 命名规范：<modid>-<loader>-<mcver>-<modversion>[-fN].jar
+    // loader 与 mcver 都写进文件名，玩家不会装错；-fN 只在「1.20.1 独有 bug」修复时出现
+    archivesName = "${mod_id}-forge-${minecraft_version}"
 }
+
+// jar 文件名 = mod_version + jar_suffix（后缀不影响 mod_version，玩家看到的版本号仍是纯数字）
+version = "${mod_version}${jar_suffix}"
 
 // Mojang ships Java 17 to end users in 1.18+, so your mod should target Java 17.
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
