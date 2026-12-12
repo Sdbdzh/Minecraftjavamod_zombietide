@@ -56,3 +56,6 @@ tools_*.py
 
 # 1.20.1 测试运行目录
 run1201/mods/
+
+# refmap 探针编译输出
+.probeout/
