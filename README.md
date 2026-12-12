@@ -135,7 +135,7 @@ python tools/check_sync.py
 
 # 2. 共享实现从 main 自动取（清单外那 23 个文件）
 python tools/sync_shared.py --dry-run   # 先看会改哪些
-python tools/sync_shared.py             # 实际同步，并写入 last_sync.txt 锚点
+python tools/sync_shared.py             # 实际同步（Java + 资源），并写入 last_sync.txt 锚点
 
 # 3. 编译验证
 ./gradlew build --no-daemon \

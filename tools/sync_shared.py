@@ -69,12 +69,46 @@ def main():
                 subprocess.check_call(['git', 'checkout', 'main', '--', path])
             synced.append(rel)
 
+    # ── 资源文件同步（语言键 / 音效 / 贴图 / 模型）──
+    # 平台特有文件必须排除，否则会破坏 1.20.1 的加载
+    RES_ROOT = 'src/main/resources'
+    RES_EXCLUDE_PREFIX = ('META-INF/',)
+    RES_EXCLUDE_FILE = {
+        'enik_zombietide.mixins.json',   # 两版 Mixin 配置不同
+        'enik_zombietide.refmap.json',   # 1.20.1 专有
+        'pack.mcmeta',                   # pack_format 不同
+    }
+    res_synced = []
+    if os.path.isdir(RES_ROOT):
+        for root, _, files in os.walk(RES_ROOT):
+            for fn in sorted(files):
+                path = os.path.join(root, fn).replace('\\', '/')
+                rel = path[len(RES_ROOT) + 1:]
+                if rel.startswith(RES_EXCLUDE_PREFIX) or rel in RES_EXCLUDE_FILE:
+                    continue
+                try:
+                    main_bytes = subprocess.check_output(
+                        ['git', 'show', 'main:' + path], stderr=subprocess.DEVNULL)
+                except subprocess.CalledProcessError:
+                    continue   # main 没有 = 1.20.1 独有，保留
+                cur_bytes = io.open(path, 'rb').read()
+                if cur_bytes == main_bytes:
+                    continue
+                if not dry:
+                    subprocess.check_call(['git', 'checkout', 'main', '--', path])
+                res_synced.append(rel)
+
     print('共享文件同步: %d 个%s' % (len(synced), '（dry-run，未写入）' if dry else ''))
     for r in synced[:20]:
         print('  ~', r)
     if len(synced) > 20:
         print('  ... 共 %d 个' % len(synced))
     print('平台差异文件跳过: %d 个' % skipped)
+    print('资源文件同步: %d 个%s' % (len(res_synced), '（dry-run）' if dry else ''))
+    for r in res_synced[:12]:
+        print('  ~', r)
+    if len(res_synced) > 12:
+        print('  ... 共 %d 个' % len(res_synced))
 
     # 写同步锚点（供 check_sync.py 下次比对）
     if not dry:
