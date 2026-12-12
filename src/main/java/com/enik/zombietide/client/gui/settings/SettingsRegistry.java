@@ -173,9 +173,16 @@ public final class SettingsRegistry {
 
     /** 当前配置匹配哪个难度档；都不匹配返回 null（自定义） */
     public static DifficultyPreset currentDifficulty(ZombietideConfig c) {
+        // 【v0.2.198 修 #483】必须连 applyDifficulty 会改的开关一起比：
+        // applyDifficulty 会把 countRandom 置 true、intervalRandom 置 false，
+        // 原先这里只比 7 个数值字段 —— 关掉随机数量/间隔后预设仍显示勾选，
+        // 与《玩法说明》「手动改了其中任一项就不再显示勾选」不符。
+        // 口径与同文件的 currentPerf 一致（比 applyPerf 改动的全部字段）。
         for (DifficultyPreset p : DifficultyPreset.values()) {
-            if (c.player().countMin() == p.playerMin && c.player().countMax() == p.playerMax
+            if (c.player().countRandom() && !c.player().intervalRandom()
+                    && c.player().countMin() == p.playerMin && c.player().countMax() == p.playerMax
                     && c.player().intervalDays() == p.intervalDays
+                    && c.villager().countRandom()
                     && c.villager().countMin() == p.villagerMin && c.villager().countMax() == p.villagerMax
                     && c.world().debtCap() == p.debtCap && c.world().globalCap() == p.globalCap) {
                 return p;

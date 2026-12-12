@@ -225,10 +225,14 @@ public record ZombietideConfig(
                 Codec.BOOL.fieldOf("warningTitle").forGetter(WarningConfig::warningTitle),
                 Codec.BOOL.fieldOf("warningSound").forGetter(WarningConfig::warningSound),
                 Codec.BOOL.fieldOf("blockNaturalSpawn").forGetter(WarningConfig::blockNaturalSpawn),
-                // 新增字段用 optionalFieldOf：旧存档 NBT 缺少这些键时读取默认值 true，不会解码失败
+                // 新增字段用 optionalFieldOf：旧存档 NBT 缺少这些键时读取缺省值，不会解码失败。
+                // 【v0.2.198 修 #482】hordeBgmSound 的缺省值必须与 defaults() 一致（false）：
+                // 原先 Codec 缺省 true 而 defaults() 是 false，导致「NBT 无该键的老存档」与「新存档」
+                // 加载出相反的结果；TOML 路径（ZombietideConfigToml.read）本来读的就是 false，
+                // 改完后 NBT 与 TOML 两条加载路径口径统一。
                 Codec.BOOL.optionalFieldOf("morningWarningSound", true).forGetter(WarningConfig::morningWarningSound),
                 Codec.BOOL.optionalFieldOf("scatterSound", true).forGetter(WarningConfig::scatterSound),
-                Codec.BOOL.optionalFieldOf("hordeBgmSound", true).forGetter(WarningConfig::hordeBgmSound),
+                Codec.BOOL.optionalFieldOf("hordeBgmSound", false).forGetter(WarningConfig::hordeBgmSound),
                 Codec.BOOL.optionalFieldOf("spawnCallSound", true).forGetter(WarningConfig::spawnCallSound)
         ).apply(instance, WarningConfig::new));
 
@@ -236,6 +240,8 @@ public record ZombietideConfig(
          * 默认值 —— 按 2026-12-12 实机测试存档「新的世界」的警告提示开关状态对齐：
          * 总开关开 / 标题关 / 触发音效关 / 屏蔽自然生成开 / 背景音乐关，
          * 清晨提醒、四散音效、出生叫声保持开启（这三项在老存档里无键，缺省即 true）。
+         * <p>【v0.2.198 修 #482】背景音乐关 —— 其 Codec 缺省值已同步改为 false，
+         * 与本方法一致；改之前老存档缺键会读成 true，与这里矛盾。
          * <p>只影响**新存档**与缺失配置的读取；已有存档不会被覆盖。
          */
         public static WarningConfig defaults() {
