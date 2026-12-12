@@ -47,3 +47,8 @@ desktop.ini
 # 临时检查产物
 keys_used.txt
 .tmp_issues.txt
+
+# ---- 内部方案 / 临时脚本（2026-12-12 清理，不再入库）----
+*优化方案.md
+tools_*.py
+模组介绍.md
