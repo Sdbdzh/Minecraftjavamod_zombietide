@@ -114,7 +114,8 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
     private static final int ROW_HEIGHT = 26;
     private static final int SECTION_HEIGHT = 22;
     /** 【v0.2.135】顶栏高度 56px（与《设置页重构方案》3.1 布局图一致） */
-    private static final int CONTENT_TOP = 56;
+    /** 【v0.2.194】顶栏加高：标题 + 两行常驻操作提示（原 56 只够放标题） */
+    private static final int CONTENT_TOP = 76;
     private static final int CONTENT_BOTTOM = 34;
     private static final int FIELD_HEIGHT = 16;
     private static final int FIELD_WIDTH = 150;
@@ -532,12 +533,22 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
 
         this.renderWallpaper(guiGraphics);
 
-        // 标题垂直居中于 56px 顶栏（原 y=6 在加高后过于靠上）
-        guiGraphics.drawCenteredString(this.font, this.title, this.width / 2, (CONTENT_TOP - 8) / 2, 0xFFFFFF);
+        // 标题固定在顶栏上部（y=16），下方留给两行常驻提示
+        guiGraphics.drawCenteredString(this.font, this.title, this.width / 2, 16, 0xFFFFFF);
+
+        // 【v0.2.194】常驻操作提示：原先只藏在 tooltip 第三行，玩家根本不知道有滚轮微调与双击输入。
+        // 现在固定显示在标题下方，内容区整体下移（CONTENT_TOP 已同步加大）。
+        int hintX = contentLeft() + LABEL_PAD;
+        guiGraphics.drawString(this.font,
+                Component.literal("§8" + tr("zombietide.settings.tooltip.number_hint")),
+                hintX, 36, 0xFFFFFF, false);
+        guiGraphics.drawString(this.font,
+                Component.literal("§8" + tr("zombietide.settings.tooltip.reset_hint")),
+                hintX, 48, 0xFFFFFF, false);
 
         // 【v0.2.137】左上角权限标识：房主 / OP N / 普通玩家
         int permissionX = 8;
-        int permissionY = (CONTENT_TOP - 8) / 2;
+        int permissionY = 16;   // 【v0.2.194】与标题同高：不能再用 CONTENT_TOP 推算（加高后会掉到提示行上）
         guiGraphics.drawString(this.font,
                 Component.literal(com.enik.zombietide.network.ClientPermission.label()),
                 permissionX, permissionY, 0xFFFFFF, false);
@@ -686,12 +697,7 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
                     List<Component> lines = new ArrayList<>();
                     lines.add(Component.literal("§f" + tr(rb.entry().descKey())));
                     lines.add(Component.literal("§7" + tr(rb.entry().tipKey())));
-                    // 【v0.2.193】数字项：补上隐藏操作（滚轮微调 / 双击输入）
-                    if (rb.entry().type() == com.enik.zombietide.client.gui.settings.ControlType.INT) {
-                        lines.add(Component.literal("§8"
-                                + tr("zombietide.settings.tooltip.number_hint")));
-                    }
-                    lines.add(Component.literal("§8" + tr("zombietide.settings.tooltip.reset_hint")));
+                    // 【v0.2.194】操作提示已移到顶栏常驻，tooltip 只保留「这项是什么 + 详细说明」
                     guiGraphics.renderTooltip(this.font, lines,
                             java.util.Optional.empty(), mouseX, mouseY);
                     break;
