@@ -212,7 +212,7 @@ public class HordeTimer {
             }
         }
 
-        // ⑨ HUD 玩家状态定期同步：waveActive 与血债会随触发/结算实时变化，
+        // ⑧ HUD 玩家状态定期同步：waveActive 与血债会随触发/结算实时变化，
         //    只在跨天和登录时同步会让右上角面板一直显示旧值。1 秒一次，包极小。
         hudSyncTick++;
         if (hudSyncTick >= 20) {
@@ -232,8 +232,8 @@ public class HordeTimer {
     }
 
     /**
-     * 把单个玩家的 HUD 状态同步给客户端：modDay / 是否尸潮日 / 是否进行中 / 血债。
-     * <p>客户端没有 ModAttachments 与 SavedData，这四个值只能由服务端下发；
+     * 把单个玩家的 HUD 状态同步给客户端：modDay / 尸潮日 / 进行中 / 血债 / 三项全局统计 / 进度 / 自己的存活数。
+     * <p>客户端没有 ModAttachments 与 SavedData，这些值只能由服务端下发；
      * 字段与 {@code /zombietide debug info} 的「玩家尸潮」区一致。
      */
     public static void syncPlayerHudState(ServerLevel overworld, ZombietideConfig config, ServerPlayer player) {

@@ -583,7 +583,7 @@ public class HordeSpawner {
      * 若某场尸潮的僵尸全被杀死，世界中就找不到对应 Zombie，
      * allHordeTargets 为空 → waveActive 永远卡在 true。因此也遍历在线玩家与村民的附件。
      * <p>【R43-009 high】同游戏日内多次夜→晨跳变：调用方（HordeTimer）用 lastDawnDay 去重，
-     * 本方法自身不判重。四散动作由 {@link #scatterZombies} 在 23260 触发，不在这里做。
+     * 本方法自身不判重。四散动作由 {@link #scatterZombies} 在 {@code 23460 - despawnSeconds*20} 触发，不在这里做。
      * @param level 服务端世界
      * @param config 配置
      */

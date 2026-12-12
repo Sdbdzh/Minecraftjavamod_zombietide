@@ -266,8 +266,8 @@ public class HordeZombieGoal extends Goal {
      * 查找主目标实体（玩家或村民），存活才返回；找不到返回 null。
      * <p>服务端统一走 {@link HordeSpawner#findTarget}——它自带「getEntity 未命中就遍历实体表」的兜底，
      * 因为 {@code ServerLevel.getEntity} 的 UUID 索引对<b>已加载村民</b>不可靠。若裸查 getEntity，
-     * 村民尸潮的僵尸会误判目标已消失。v0.1.57 起原版索敌 Goal 已恢复保留，
-     * 目标缺失时会由 tick() 改打其它波次触发者 / 交给原版索敌，而不是彻底无目标。
+     * 村民尸潮的僵尸会误判目标已消失。v0.1.66 起改为**主动就近兜底**（见 tick() 内的就近选敌逻辑），
+     * 不再依赖原版索敌 Goal。
      */
     private LivingEntity findTarget() {
         if (targetUUID == null) return null;

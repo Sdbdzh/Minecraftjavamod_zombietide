@@ -97,7 +97,7 @@ public class ModMessages {
             "enik_zombietide", "player_mod_day");
 
     /** 玩家 HUD 状态同步（共 11 个字段 = playerUuid + 10 项数据）。
-     *  <p>数据字段：modDay / hordeDay（黄昏窗口版，供雾色）/ waveActive（是否进行中）/ bloodDebt（血债）/
+     *  <p>数据字段：modDay / hordeDay（黄昏窗口版；v0.2.171 起雾色改由 fogDrive 驱动，此值仅保留兼容/调试）/ waveActive（是否进行中）/ bloodDebt（血债）/
      *  activePlayerHordes / activeVillagerHordes / aliveHordeZombies（三项全局统计，供 overlay）/
      *  hordeProgress（距下次尸潮预兆期开始的进度 0~1，驱动 DAY X 渐进红）/
      *  hordeDayToday（v0.2.94：整天版尸潮日，二态模式用）/
@@ -695,7 +695,7 @@ public class ModMessages {
         }
     }
 
-    /** 客户端 -> 服务端：发送配置修改（设置界面即时生效）。
+    /** 客户端 -> 服务端：发送配置修改（设置页点「应用 / 完成」后提交）。
      * 客户端没有 ServerLifecycleHooks（无服务端实例），故不做 null 检查，
      * 始终通过 PacketDistributor.sendToServer() 将配置发给服务端处理。 */
     public static void sendConfigToServer(ZombietideConfig config) {

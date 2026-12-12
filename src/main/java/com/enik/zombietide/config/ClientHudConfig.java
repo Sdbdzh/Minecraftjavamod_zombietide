@@ -16,7 +16,7 @@ import java.util.Properties;
  * 客户端全局 HUD 配置（不随存档保存，所有存档/服务器通用）。
  * <p>
  * HUD 的位置、缩放、粗体、村民列表等纯客户端展示项与玩法无关，
- * 没必要每个存档独立配置，因此单独存放在 {@code config/enik_zombietide-hud.properties}。
+ * 没必要每个存档独立配置，因此单独存放在 {@code config/enik_zombietide-client.toml 的 [hud] 段}。
  * 玩法参数（间隔、数量、上限等）仍由存档级 {@link ZombietideConfig} 控制。
  */
 public final class ClientHudConfig {

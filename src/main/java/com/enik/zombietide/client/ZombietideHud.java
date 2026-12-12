@@ -52,6 +52,13 @@ public class ZombietideHud {
     private static Map<UUID, Boolean> backupVillagerHordeDayToday;
     /** 【v0.2.181】进入示例模式前的本玩家 waveActive 原值（进入时强制 false） */
     private static Boolean backupWaveActive;
+    /**
+     * 【v0.2.192 修 #426】示例模式是否**正在进行**。
+     * <p>用于保证 {@link #exitLayoutPreview()} **幂等**：保存/取消/removed 三处都会调它，
+     * 第二次调用时 {@code backupWaveActive} 已置空，若不加这个标志就会把
+     * 「已恢复的真实 waveActive 条目」误删——导致玩家真实波次状态丢失。
+     */
+    private static boolean previewActive = false;
 
     /** 【v0.2.178】【v0.2.179 修正】进入示例模式：只写 HUD **显示**需要的字段。
      *  <p><b>绝不能塞 {@code syncedWaveActive}</b>：它同时是氛围系统（{@code ZombietideAtmosphere}
@@ -60,6 +67,8 @@ public class ZombietideHud {
      *  次行只显示「血债 12」（{@code waveActive=false} 时不显示僵尸数与「尸潮进行中」）。
      */
     public static void enterLayoutPreview(UUID playerUuid) {
+        if (previewActive) return;   // 幂等：重复进入不覆盖备份
+        previewActive = true;
         layoutPreview = true;
         // 【v0.2.181】若真实正处在尸潮中（waveActive=true），镜头下沉会继续抖动、
         // 氛围也会被事件层激活 → 进入编辑前先备份并强制置 false，退出时恢复。
@@ -108,6 +117,8 @@ public class ZombietideHud {
 
     /** 【v0.2.178】退出示例模式：清掉假村民，让服务端下发覆盖回主 HUD 真实值 */
     public static void exitLayoutPreview() {
+        if (!previewActive) return;  // 【v0.2.192 修 #426】幂等：没进入过就别动真实数据
+        previewActive = false;
         layoutPreview = false;
         // 恢复本玩家的 waveActive（进入时被强制置 false）
         var mcPlayer = net.minecraft.client.Minecraft.getInstance().player;
@@ -367,7 +378,7 @@ public class ZombietideHud {
         return Boolean.TRUE.equals(syncedWaveActive.get(playerUuid));
     }
 
-    /** 客户端视角：该玩家当前血债值（氛围强度用）。 */
+    /** 客户端视角：该玩家当前血债值（仅 HUD 次行显示用）。 */
     public static int bloodDebtFor(UUID playerUuid) {
         return syncedDebt.getOrDefault(playerUuid, 0);
     }
@@ -522,7 +533,7 @@ public class ZombietideHud {
         UUID playerUuid = minecraft.player.getUUID();
         Integer modDay = syncedModDays.get(playerUuid);
         // 【v0.2.94】今天是不是尸潮日（整天，不看黄昏窗口）——二态模式的「尸潮日红」用它。
-        // 注意：syncedHordeDay（窗口版）仍供雾色使用，这里不再引用。
+        // 注意：syncedHordeDay（窗口版）已不再用于雾色（v0.2.171 起雾色改由 fogDrive 驱动），这里也不再引用。
         boolean hordeDayToday = Boolean.TRUE.equals(syncedHordeDayToday.get(playerUuid))
                 || Boolean.TRUE.equals(syncedWaveActive.get(playerUuid));
         String dayText;
@@ -530,7 +541,7 @@ public class ZombietideHud {
         if (modDay != null) {
             if (ClientHudConfig.dayGradientRed()) {
                 // 【v0.2.91】真 RGB 渐进红：白 → 深红(0xFF3333)，到预兆期开始刚好全红。
-                // 尸潮日/波次中强制 1.0（保持深红）。
+                // 仅「波次进行中」强制 1.0（保持深红）；尸潮日的进度由服务端同步的进度值决定。
                 // 注意：文字里绝不能带颜色色码（§c/§6/§e 会覆盖 drawString 的颜色参数），只留 §l/§r。
                 float p = hordeProgressFor(playerUuid);
                 // 波次中强制全红（手动触发在非尸潮日时进度可能是 0，但正在打就该红）

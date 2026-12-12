@@ -28,7 +28,7 @@ import java.util.UUID;
  *   <li>只给主世界、非和平、warningEnabled 的玩家；村民与旁观玩家不参与。</li>
  * </ul>
  * 强度只在变化时下发（量化到 0.05 一档，约每秒最多一次），不每 tick 发包。
- * 预兆期用极低音量播一次 drone 作听觉铺垫（0.12，远低于波次期的 0.35），
+ * 预兆期用极低音量播一次 drone 作听觉铺垫（0.12，远低于波次期的 0.25 事件层 / 0.55 威胁态两档），
  * 不循环、不持续——避免与波次期 drone 叠加。
  */
 public final class HordeOmenScheduler {
@@ -42,7 +42,7 @@ public final class HordeOmenScheduler {
     private static final long OMEN_END_PHASE = 13000L;
     /** 强度量化档数（0.05 一档），减少发包 */
     private static final int STRENGTH_STEPS = 20;
-    /** 预兆 drone 音量：远低于波次期 0.35，只作铺垫 */
+    /** 预兆 drone 音量：远低于波次期（0.25 事件层 / 0.55 威胁态两档），只作铺垫 */
     private static final float OMEN_DRONE_VOLUME = 0.12F;
 
     /** 玩家 UUID -> 上次下发的强度档位（0~20），用于去重 */

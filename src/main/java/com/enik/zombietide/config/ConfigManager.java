@@ -23,7 +23,7 @@ public class ConfigManager {
                 ZombietideConfigData.FACTORY,
                 ZombietideConfigData.ID
         );
-        // 【v0.2.144】同步日志开关到 ModLog 静态字段（设置页改完立即生效）
+        // 【v0.2.144】同步日志开关到 ModLog 静态字段（设置页点「应用 / 完成」后随提交生效）
         ModLog.refresh(data.getConfig());
         return data;
     }

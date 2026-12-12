@@ -20,7 +20,7 @@ import java.util.UUID;
  * <ul>
  *   <li><b>drone（底层）</b>：{@link ModSounds#HORDE_DRONE}，进入波次立即播放，
  *       素材约 3 分 42 秒，到点重播一次实现近似无缝循环（MC 的 SoundEvent 无原生 loop）。
- *       音量 0.35，作为持续压迫底噪，不抢叫声。</li>
+ *       音量分两档（【v0.2.171】事件层 0.25F / 威胁态 0.55F），作为持续压迫底噪，不抢叫声。</li>
  *   <li><b>叫声</b>：{@link ModSounds#HORDE_CALL} 的 5 段变体，由 {@code HordeSpawner.maybePlaySpawnCall()}
  *       在僵尸出生时以 50% 概率触发（3 秒冷却），按生成坐标发包；受「僵尸出生叫声」独立开关控制。</li>
  * </ul>
@@ -32,7 +32,7 @@ import java.util.UUID;
  */
 public final class HordeBgmScheduler {
 
-    /** drone 是底噪，音量压低，避免盖住叫声与游戏音效。
+    /** drone 是底噪，音量按档位压低（事件层 0.25F / 威胁态 0.55F），避免盖住叫声与游戏音效。
      *  <p>【v0.2.171】分两档：事件层（波次进行中、僵尸还在远处）0.25；威胁态（僵尸贴近）0.55。 */
     private static final float DRONE_VOLUME_EVENT = 0.25F;
     private static final float DRONE_VOLUME_THREAT = 0.55F;

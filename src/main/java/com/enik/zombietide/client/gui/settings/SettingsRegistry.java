@@ -688,8 +688,8 @@ public final class SettingsRegistry {
     private enum AtmoToggle { ATMOSPHERE, FOG, CAMERA_SHAKE, FLASH, BORDER, BLOOD_MOON }
 
     private static OptionEntry aBool(String nameKey, AtmoToggle which) {
-        // 除镜头下沉默认关闭外，其余氛围开关默认开启（与 ClientAtmosphereConfig 初始值一致）
-        int def = which == AtmoToggle.CAMERA_SHAKE ? 0 : 1;
+        // 氛围开关默认全部开启（与 ClientAtmosphereConfig 初始值一致）
+        int def = 1;
         // 【v0.2.162 修 #312】氛围项自己落盘（writeAtmo 调 ClientAtmosphereConfig.set），
         // 提交时只需提示，不能走 commitClientHud（会重写 HUD 配置并弹「HUD 设置已保存」）。
         return new OptionEntry(nameKey, null, ControlType.TOGGLE, 0, 0, def, SaveTarget.CLIENT_ATMO,

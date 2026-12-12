@@ -10,10 +10,10 @@ import java.util.function.Supplier;
 
 /**
  * 【v0.2.133】Sodium 风格扁平按钮：无原版纹理，仅 1px 边框 + 纯色底 + 居中文字。
- * <p>用于底栏「重置本页」「完成」。
+ * <p>用于底栏「放弃」「应用」「完成」。
  * <ul>
  *   <li>{@code accent = true}：主按钮（完成），橙色边框与文字，悬停加深底色</li>
- *   <li>{@code accent = false}：次按钮（重置本页 / 循环按钮），白色边框与文字</li>
+ *   <li>{@code accent = false}：次按钮（放弃 / 应用 / 循环按钮），白色边框与文字</li>
  * </ul>
  * <p>可选 {@code dynamicText}：每帧取一次文字。循环按钮（血债模式）靠它自动反映新值，
  * 不需要在点击后手动 {@code setMessage}（手动刷新会在重建列表时打断当前点击事件）。

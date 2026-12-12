@@ -99,7 +99,7 @@ final class ZombietideConfigToml {
         sb.append("debtMode = ").append(TomlFile.quote(c.world().debtMode())).append('\n');
         sb.append("# 血债上限（下一波额外追加的僵尸数封顶）\n");
         sb.append("debtCap = ").append(c.world().debtCap()).append('\n');
-        sb.append("# 波次结束后多少秒清除残余僵尸\n");
+        sb.append("# 四散提前秒数：日出前 N 秒开始四散（并停止本波继续刷怪）\n");
         sb.append("despawnSeconds = ").append(c.world().despawnSeconds()).append('\n');
         sb.append("# 村民尸潮警报广播半径（格）\n");
         sb.append("villagerWarningRange = ").append(c.world().villagerWarningRange()).append('\n');

@@ -79,7 +79,7 @@ public class PlayerDebtData extends SavedData {
         }
     }
 
-    /** 玩家 UUID -> 血债 + 最后结算日 */
+    /** 玩家 UUID -> 血债条目（Entry：血债 / 最后结算日 / 已结算波次序号） */
     private final Map<UUID, Entry> entries = new HashMap<>();
     /** 待血债结算的目标（只含玩家，村民在入表前已被 isKnown 过滤） */
     private final Set<UUID> pending = new HashSet<>();
