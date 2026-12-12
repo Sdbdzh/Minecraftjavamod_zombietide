@@ -686,6 +686,11 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
                     List<Component> lines = new ArrayList<>();
                     lines.add(Component.literal("§f" + tr(rb.entry().descKey())));
                     lines.add(Component.literal("§7" + tr(rb.entry().tipKey())));
+                    // 【v0.2.193】数字项：补上隐藏操作（滚轮微调 / 双击输入）
+                    if (rb.entry().type() == com.enik.zombietide.client.gui.settings.ControlType.INT) {
+                        lines.add(Component.literal("§8"
+                                + tr("zombietide.settings.tooltip.number_hint")));
+                    }
                     lines.add(Component.literal("§8" + tr("zombietide.settings.tooltip.reset_hint")));
                     guiGraphics.renderTooltip(this.font, lines,
                             java.util.Optional.empty(), mouseX, mouseY);
@@ -783,6 +788,14 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        // 【v0.2.193】有滑块正在内联编辑：这次点击只用来「提交并失焦」，不触发其它控件
+        for (var child : this.children()) {
+            if (child instanceof com.enik.zombietide.client.gui.settings.control.IntSliderControl sl
+                    && sl.isEditing()) {
+                sl.finishEdit();
+                return true;
+            }
+        }
         // 【P4】搜索框优先命中
         if (this.searchBox != null && isInside(this.searchBox, mouseX, mouseY)) {
             this.setFocused(this.searchBox);
@@ -887,6 +900,19 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        // 【v0.2.193】悬停数值文字区时滚轮 = 微调 ±1（Shift ±10），不滚动列表。
+        // 只在右侧 VALUE_W 宽的小矩形内生效，悬停轨道其它位置仍是正常滚动。
+        double contentY = mouseY + this.scrollOffset;
+        // isOverContent：滑块滚出可视区后坐标仍可能命中，必须排除
+        for (var child : this.children()) {
+            if (isOverContent(mouseY)
+                    && child instanceof com.enik.zombietide.client.gui.settings.control.IntSliderControl sl
+                    && sl.visible && sl.active && sl.isOverValue(mouseX, contentY)) {
+                sl.nudge(scrollY > 0 ? 1 : -1,
+                        net.minecraft.client.gui.screens.Screen.hasShiftDown());
+                return true;
+            }
+        }
         if (isOverContent(mouseY) && this.contentHeight > viewHeight()) {
             int ms = maxScroll();
             this.scrollOffset = (int) Math.max(0, Math.min(ms, this.scrollOffset - scrollY * 24));
@@ -918,6 +944,14 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        // 【v0.2.193】数值内联编辑优先：编辑中的数字/退格/回车/ESC 全部归该滑块，
+        // 否则 ESC 会直接「放弃并关闭界面」、回车会被搜索框逻辑吞掉。
+        for (var child : this.children()) {
+            if (child instanceof com.enik.zombietide.client.gui.settings.control.IntSliderControl sl
+                    && sl.isEditing() && sl.keyPressed(keyCode, scanCode, modifiers)) {
+                return true;
+            }
+        }
         // 【v0.2.174】Sodium 语义：有未应用的改动时按 Esc = 先放弃再关闭（不落盘）
         if (keyCode == InputConstants.KEY_ESCAPE && !(this.searchBox != null && this.searchBox.isFocused())
                 && hasChanges()) {

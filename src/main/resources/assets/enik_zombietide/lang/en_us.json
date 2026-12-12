@@ -387,5 +387,6 @@
   "zombietide.settings.hud.item20.tip": "Available only when Auto center is off.",
   "zombietide.settings.hud.item21.name": "Zombie face Y",
   "zombietide.settings.hud.item21.desc": "Vertical position of the zombie face (pixels)",
-  "zombietide.settings.hud.item21.tip": "Available only when Auto center is off."
+  "zombietide.settings.hud.item21.tip": "Available only when Auto center is off.",
+  "zombietide.settings.tooltip.number_hint": "Drag to adjust · scroll on the value ±1 (Shift ±10) · double-click the value to type"
 }

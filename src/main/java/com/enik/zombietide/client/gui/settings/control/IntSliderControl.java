@@ -39,6 +39,21 @@ public class IntSliderControl extends AbstractWidget {
      */
     private int committedValue;
 
+    // ==================== 【v0.2.193】数值内联编辑 + 滚轮微调 ====================
+
+    /** 双击判定窗口（毫秒）与位置容差 */
+    private static final long DOUBLE_CLICK_MS = 260L;
+    private static final int DOUBLE_CLICK_TOL = 3;
+
+    /** 是否处于内联编辑（双击数值进入，回车提交 / ESC 取消） */
+    private boolean editing;
+    /** 编辑缓冲区（原始输入，未 clamp） */
+    private String editBuffer = "";
+    /** 上一次点击数值区的时刻与位置（双击判定） */
+    private long lastValueClickMs;
+    private int lastValueClickX;
+    private int lastValueClickY;
+
     public IntSliderControl(int x, int y, int width, int height,
                             int min, int max, int value,
                             IntConsumer onValueChanged, Runnable onCommit) {
@@ -85,6 +100,71 @@ public class IntSliderControl extends AbstractWidget {
         return clamp(min + (int) Math.round(t * (max - min)));
     }
 
+    // ---------- 【v0.2.193】数值区命中与编辑状态 ----------
+
+    /** 数值文字保留区左边界（与 renderWidget 的右对齐绘制一致） */
+    public int valueAreaLeft() {
+        return getX() + getWidth() - VALUE_W;
+    }
+
+    /**
+     * 鼠标是否落在**数值文字区域**（右侧 VALUE_W 宽的保留区）。
+     * <p>滚轮微调与双击编辑都只在这个小矩形内生效——悬停在滑块轨道其它位置
+     * 仍是正常的列表滚动，避免误触改值。
+     */
+    public boolean isOverValue(double mx, double my) {
+        return mx >= valueAreaLeft() && mx <= getX() + getWidth()
+                && my >= getY() && my <= getY() + getHeight();
+    }
+
+    public boolean isEditing() {
+        return editing;
+    }
+
+    private void beginEdit() {
+        this.editing = true;
+        this.editBuffer = String.valueOf(value);
+        this.setFocused(true);
+    }
+
+    /** 【v0.2.193】外部点击时提交编辑（屏幕点到别处用，避免编辑态残留） */
+    public void finishEdit() {
+        commitEdit();
+    }
+
+    private void cancelEdit() {
+        this.editing = false;
+        this.editBuffer = "";
+        this.setFocused(false);
+    }
+
+    /** 提交编辑：空/非法输入保持原值，合法值 clamp 到 [min,max] */
+    private void commitEdit() {
+        if (!editing) return;
+        String txt = editBuffer.trim();
+        int nv = value;
+        if (!txt.isEmpty()) {
+            try {
+                nv = clamp(Integer.parseInt(txt));
+            } catch (NumberFormatException ignored) {
+                nv = value;
+            }
+        }
+        editing = false;
+        editBuffer = "";
+        setFocused(false);
+        apply(nv, true);
+    }
+
+    /**
+     * 【v0.2.193】滚轮微调：{@code dir} = +1 增大 / -1 减小；{@code big} = Shift 时步进 10。
+     * <p>由屏幕的 {@code mouseScrolled} 在命中数值区时调用（本控件的滚轮事件不会自动到达）。
+     */
+    public void nudge(int dir, boolean big) {
+        if (editing) return;
+        apply(value + dir * (big ? 10 : 1), true);
+    }
+
     private void apply(int v, boolean commit) {
         int nv = clamp(v);
         if (nv != value) {
@@ -95,6 +175,39 @@ public class IntSliderControl extends AbstractWidget {
             committedValue = nv;
             onCommit.run();
         }
+    }
+
+    // ---------- 【v0.2.193】内联编辑的键盘输入 ----------
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (!editing) return false;
+        if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER
+                || keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) {
+            commitEdit();
+            return true;
+        }
+        if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
+            cancelEdit();
+            return true;
+        }
+        if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_BACKSPACE) {
+            if (!editBuffer.isEmpty()) {
+                editBuffer = editBuffer.substring(0, editBuffer.length() - 1);
+            }
+            return true;
+        }
+        return true;   // 编辑中吞掉其它按键，避免触发界面快捷键
+    }
+
+    @Override
+    public boolean charTyped(char c, int modifiers) {
+        if (!editing) return false;
+        if (Character.isDigit(c) && editBuffer.length() < 9) {
+            editBuffer += c;
+            return true;
+        }
+        return false;
     }
 
     @Override
@@ -110,14 +223,46 @@ public class IntSliderControl extends AbstractWidget {
         g.fill(thumb - 1, getY() + 2, thumb + 1, getY() + getHeight() - 2, isHoveredOrFocused() ? 0xFFFFFFFF : 0xFFDDDDDD);
         // 数值文字（右对齐保留区）
         Minecraft mc = Minecraft.getInstance();
-        String txt = String.valueOf(value);
         int textY = getY() + (getHeight() - 8) / 2 + 1;
-        g.drawString(mc.font, txt, getX() + getWidth() - mc.font.width(txt), textY, 0xFFFFFF, false);
+        if (editing) {
+            // 【v0.2.193】编辑态：深色底 + 琥珀色文字 + 闪烁光标，视觉上就是「这行数字可以打字」
+            g.fill(valueAreaLeft(), getY() + 2, getX() + getWidth(), getY() + getHeight() - 2, 0xFF14141A);
+            String shown = editBuffer.isEmpty() ? "0" : editBuffer;
+            int tw2 = mc.font.width(shown);
+            int tx = getX() + getWidth() - tw2;
+            g.drawString(mc.font, shown, tx, textY, 0xFFFFD24D, false);
+            if ((net.minecraft.Util.getMillis() / 500L) % 2L == 0L) {
+                g.fill(tx + tw2 + 1, textY - 1, tx + tw2 + 2, textY + 9, 0xFFFFD24D);
+            }
+        } else {
+            String txt = String.valueOf(value);
+            g.drawString(mc.font, txt, getX() + getWidth() - mc.font.width(txt), textY, 0xFFFFFF, false);
+        }
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button != 0 || !this.active || !this.visible || !isMouseOver(mouseX, mouseY)) return false;
+
+        // 【v0.2.193】编辑中：点击即提交并吞掉，不进入拖动
+        if (editing) {
+            commitEdit();
+            return true;
+        }
+
+        // 【v0.2.193】数值区：双击进入内联编辑；单击只记录（不跳转轨道，避免误把值推到最大）
+        if (isOverValue(mouseX, mouseY)) {
+            long now = net.minecraft.Util.getMillis();
+            boolean dbl = now - lastValueClickMs < DOUBLE_CLICK_MS
+                    && Math.abs((int) mouseX - lastValueClickX) <= DOUBLE_CLICK_TOL
+                    && Math.abs((int) mouseY - lastValueClickY) <= DOUBLE_CLICK_TOL;
+            lastValueClickMs = now;
+            lastValueClickX = (int) mouseX;
+            lastValueClickY = (int) mouseY;
+            if (dbl) beginEdit();
+            return true;
+        }
+
         this.dragging = true;
         this.fineDrag = net.minecraft.client.gui.screens.Screen.hasShiftDown();
         this.dragStartX = (int) mouseX;

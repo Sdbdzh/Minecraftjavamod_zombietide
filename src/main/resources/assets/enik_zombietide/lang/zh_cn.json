@@ -387,5 +387,6 @@
   "zombietide.settings.hud.item20.tip": "仅在「自动居中」关闭时可用。",
   "zombietide.settings.hud.item21.name": "僵尸脸 Y 坐标",
   "zombietide.settings.hud.item21.desc": "僵尸脸左上角垂直位置（像素）",
-  "zombietide.settings.hud.item21.tip": "仅在「自动居中」关闭时可用。"
+  "zombietide.settings.hud.item21.tip": "仅在「自动居中」关闭时可用。",
+  "zombietide.settings.tooltip.number_hint": "拖动调整 · 悬停数值滚轮 ±1（Shift ±10）· 双击数值直接输入"
 }
