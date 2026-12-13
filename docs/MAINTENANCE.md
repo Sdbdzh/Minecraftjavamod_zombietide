@@ -95,6 +95,15 @@ git diff 1.21.1..26.1.2 -- src/main/java/com/enik/zombietide/horde/    # 看目�
 | 1.20.1 | 同步完、编译过 | 正常 | `v<ver>-forgeN` |
 | 26.1.2 | 每批移植后 | **Pre-release** | `v<ver>-<mcver>` |
 
+### 版本号规则（硬性）
+
+**只升最后一段（patch）**：`0.2.199 → 0.2.200`。
+
+- 修 bug、加功能、重构，**全部只动 patch 段**
+- **不要**自动升 minor / major（`0.3.0`、`1.0.0`），除非用户明确要求
+- 三版同号：改 `gradle.properties` 的 `mod_version` 一处，jar 名 / `neoforge.mods.toml` / 设置页自动派生
+- 1.20.1 独有补丁不升版本号，用 `jar_suffix=-f1/-f2` 区分
+
 ```bash
 # 三版同号（gradle.properties 的 mod_version 是唯一源）
 gh release create v0.2.xxx build/libs/<jar> --target 1.21.1 --title "..." --notes-file notes.md
