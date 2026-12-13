@@ -282,12 +282,23 @@ public final class ZombietideAtmosphere {
         // far 随驱动值减小 → 远处地形先被雾吞没，雾的边界从远及近向玩家推移。
         if (fogDrive <= 0.0F) return;
 
-        float originalFar = event.getFarPlaneDistance();
+        // 【26.1 迁移·关键】26.x 的 FogData 拆成两组雾：
+        //   environmentalStart/End —— 水/岩浆/细雪等「环境雾」（WaterFogEnvironment 写入）
+        //   renderDistanceStart/End —— 地形视距雾（FogRenderer.setupFog 写入）
+        // 而 ViewportEvent.RenderFog.setFarPlaneDistance() 改的是 **environmentalEnd**（环境雾）。
+        // 照搬 1.21.1 的 setNearPlaneDistance(8)/setFarPlaneDistance(...) 会把环境雾从 8 格拉到近处，
+        // 结果 8 格外一切（含地形）被环境雾吞没 —— 表现为「看不到方块，只看得到近处实体」。
+        // 因此这里直接改地形视距雾：renderDistanceStart/End。
+        // 1.21.1 的 setCanceled(true) 在 26.x 无对应（RenderFog 不是 ICancellableEvent），
+        // 也不需要 —— 直接写 fogData 就是最终值。
+        net.minecraft.client.renderer.fog.FogData fog = event.getFogData();
+        float originalFar = fog.renderDistanceEnd;
+        if (originalFar <= 0.0F) return;   // 未初始化时不动（避免把雾压成 0）
         // 【v0.2.172 阶段 4】强度缩放：压缩量 = (目标 - 正常) × intensity
         float k = ClientAtmosphereConfig.intensity();
         float targetFar = farForDrive(fogDrive, originalFar);
-        event.setNearPlaneDistance(8.0F);
-        event.setFarPlaneDistance(originalFar + (targetFar - originalFar) * k);
+        fog.renderDistanceStart = 8.0F;
+        fog.renderDistanceEnd = originalFar + (targetFar - originalFar) * k;
     }
 
     /** 触发瞬间的镜头轻微下沉，1 秒内正弦回位。 */

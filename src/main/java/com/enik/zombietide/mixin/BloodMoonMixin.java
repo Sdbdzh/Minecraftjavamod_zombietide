@@ -28,6 +28,8 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 @Mixin(SkyRenderer.class)
 public class BloodMoonMixin {
 
+    private static boolean zombietide$logged = false;
+
     @ModifyArg(
             method = "renderMoon",
             at = @At(
@@ -39,6 +41,12 @@ public class BloodMoonMixin {
             index = 1
     )
     private static Vector4fc zombietide$tintMoon(Vector4fc colorModulator) {
+        // 【诊断】确认 mixin 真的被调用（首次打 info，之后 debug）
+        if (!zombietide$logged) {
+            zombietide$logged = true;
+            com.enik.zombietide.ModLog.info("[血月] BloodMoonMixin 已生效（renderMoon 拦截成功），"
+                    + "当前 strength={}", ZombietideAtmosphere.bloodMoonStrength());
+        }
         float strength = ZombietideAtmosphere.bloodMoonStrength();
         if (strength <= 0.0F) return colorModulator;
         // 保留原 alpha（雨量亮度），只把绿/蓝通道压下去 → 月亮变红

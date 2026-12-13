@@ -138,7 +138,10 @@ public class HordeZombieGoal extends Goal {
             mob.setTarget(null);
             // 被打后 HurtByTargetGoal 会重新锁定攻击者报仇，这里清掉防止边逃边打
             mob.setLastHurtByMob(null);
-            mob.setLastHurtByPlayer((java.util.UUID) null, 0);
+            // 【26.1 迁移】旧 setLastHurtByPlayer(null) 清除记仇：
+            // 26.x 的 (Player) 重载经 EntityReference.of(Player)（@Contract null -> null）把字段直接置 null，语义最精确；
+            // 用 (UUID) 重载会存一个 uuid=null 的引用（Either.left(null)），不如直接置空干净。
+            mob.setLastHurtByPlayer((net.minecraft.world.entity.player.Player) null, 0);
 
             // 阻止原版漫游类 Goal（WaterAvoidingRandomStrollGoal 等，带 MOVE flag）抢占导航。
             // 四散期间导航只能由本 Goal 驱动，否则两个 Goal 互相覆盖 → 走走停停。
