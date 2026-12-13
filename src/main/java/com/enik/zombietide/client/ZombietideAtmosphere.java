@@ -85,8 +85,6 @@ public final class ZombietideAtmosphere {
 
     /** 统一雾驱动值（0~1，已平滑）：雾色与视距都用它 */
     private static float fogDrive = 0.0F;
-    /** 【诊断】上次打印的血月强度（-1 表示还没打过） */
-    private static float lastLoggedMoon = -1.0F;
     /** 闪光总时长（tick）：v0.2.116 由 12（0.6s）延长到 24（1.2s），短促但不至于一闪而过 */
     private static final int FLASH_TICKS = 24;
 
@@ -293,14 +291,20 @@ public final class ZombietideAtmosphere {
         // 因此这里直接改地形视距雾：renderDistanceStart/End。
         // 1.21.1 的 setCanceled(true) 在 26.x 无对应（RenderFog 不是 ICancellableEvent），
         // 也不需要 —— 直接写 fogData 就是最终值。
-        net.minecraft.client.renderer.fog.FogData fog = event.getFogData();
-        float originalFar = fog.renderDistanceEnd;
-        if (originalFar <= 0.0F) return;   // 未初始化时不动（避免把雾压成 0）
-        // 【v0.2.172 阶段 4】强度缩放：压缩量 = (目标 - 正常) × intensity
-        float k = ClientAtmosphereConfig.intensity();
-        float targetFar = farForDrive(fogDrive, originalFar);
-        fog.renderDistanceStart = 8.0F;
-        fog.renderDistanceEnd = originalFar + (targetFar - originalFar) * k;
+        // 【26.1 临时停用·止损】
+        // 实测把 renderDistanceStart 设为 8.0F 后，26.x 的 fog.glsl 会让 8 格外的一切迅速起雾，
+        // 画面明显发黑、无法正常游玩，与 1.21.1 的观感不一致。
+        // 1.21.1 是通过 setCanceled(true) + setNear/FarPlaneDistance 改「全局 shader fog start/end」，
+        // 26.x 没有 FogMode 区分地形/天空，也没有 cancel，基准值含义也不同（renderDistanceEnd=视距块数）。
+        // 在拿到 1.21.1 FogRenderer 的 near/far 基准值证据前，**不再修改雾**——氛围效果由 GUI 叠加层承担。
+        // 代码保留备查，确认基准值后按等价比例重新实现。
+        // net.minecraft.client.renderer.fog.FogData fog = event.getFogData();
+        // float originalFar = fog.renderDistanceEnd;
+        // if (originalFar <= 0.0F) return;
+        // float k = ClientAtmosphereConfig.intensity();
+        // float targetFar = farForDrive(fogDrive, originalFar);
+        // fog.renderDistanceStart = 8.0F;
+        // fog.renderDistanceEnd = originalFar + (targetFar - originalFar) * k;
     }
 
     /** 触发瞬间的镜头轻微下沉，1 秒内正弦回位。 */
@@ -359,19 +363,6 @@ public final class ZombietideAtmosphere {
         // 实际 alpha 只到 27~39（10~15%），叠上很暗的 0x4A0000 后**肉眼几乎看不出**。
         // 现在改用 bloodMoonStrength()（预兆期 0→1，触发时满）+ 更亮的红 + 峰值约 47%。
         float moon = bloodMoonStrength();
-        // 【诊断】血月关键值：值变化 >0.05 时打一次，避免刷屏。
-        // 用于定位「天空黑 / 血月不生效 / 看不到方块」到底卡在哪一层。
-        if (Math.abs(moon - lastLoggedMoon) > 0.05F) {
-            lastLoggedMoon = moon;
-            com.enik.zombietide.ModLog.info(
-                    "[氛围] bloodMoon={} fogDrive={} omen={} threat={} waveActive={} intensity={}",
-                    String.format("%.2f", moon),
-                    String.format("%.2f", fogDrive),
-                    String.format("%.2f", omenStrength),
-                    String.format("%.2f", threatStrength),
-                    ZombietideHud.isWaveActiveFor(mc.player.getUUID()),
-                    ClientAtmosphereConfig.intensity());
-        }
         if (moon > 0.0F && !mc.options.hideGui) {
             float k = ClientAtmosphereConfig.intensity();
             int skyAlpha = ((int) (Math.min(1.5F, moon * k) * 120.0F) & 0xFF) << 24;   // 峰值约 47%
