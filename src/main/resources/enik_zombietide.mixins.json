@@ -6,7 +6,9 @@
     "DaylightBurnMixin",
     "ZombieConversionMixin"
   ],
-  "client": [],
+  "client": [
+    "BloodMoonMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   }

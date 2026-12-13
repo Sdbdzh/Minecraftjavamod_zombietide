@@ -196,16 +196,18 @@ public class ZombietideHud {
         guiGraphics.pose().translate(cx, cy);
         guiGraphics.pose().scale(scl, scl);
         guiGraphics.pose().translate(-4.0F, -4.0F);   // 8×8 皮肤区域中心
-        // 【26.1 迁移】GuiGraphics 的全局 setColor（着色）已移除，blit 也无 color 参数，
-        // 改为在脸部叠加半透明红覆盖：强度随 red 变化，视觉上近似原来的「压绿蓝通道」。
-        guiGraphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
-                tex, 0, 0, 0.0F, 0.0F, 8, 8, 64, 64, 64, 64);    // base layer（脸）
-        guiGraphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
-                tex, 0, 0, 40.0F, 8.0F, 8, 8, 64, 64, 64, 64);   // hat layer（眼睛/嘴/头发）
+        // 【26.1 迁移】GuiGraphics.setColor（全局着色）已移除，但 26.x 的 blit 重载带 int color 参数，
+        // 语义与旧 setColor 一致：贴图颜色 × (color 通道 / 255)。用它精确复刻「只压绿/蓝 → 偏红」。
+        int tint = 0xFFFFFFFF;
         if (red > 0.0F) {
-            int alpha = Math.min(180, (int) (0.65F * red * 180.0F));
-            guiGraphics.fill(0, 0, 8, 8, (alpha << 24) | 0x00FF2020);
+            int gb = Math.round((1.0F - 0.65F * red) * 255.0F);
+            gb = Math.max(0, Math.min(255, gb));
+            tint = 0xFF000000 | (0xFF << 16) | (gb << 8) | gb;
         }
+        guiGraphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
+                tex, 0, 0, 0.0F, 0.0F, 8, 8, 64, 64, tint);    // base layer（脸）
+        guiGraphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
+                tex, 0, 0, 40.0F, 8.0F, 8, 8, 64, 64, tint);   // hat layer（眼睛/嘴/头发）
         guiGraphics.pose().popMatrix();
 
         // ---- 剩余数量（与脸水平居中） ----
