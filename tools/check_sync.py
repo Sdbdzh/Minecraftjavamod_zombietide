@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
 """检查 1.20.1 分支相对 main 的同步状态：
-   - main 领先多少提交
+   - 1.21.1 领先多少提交
    - 共享文件里有多少变了（sync_shared.py 会自动覆盖，零人工）
-   - 差异文件里有多少在 main 侧改过（需要人工适配）
+   - 差异文件里有多少在 1.21.1 侧改过（需要人工适配）
 并在末尾给出「该不该现在同步」的建议。
 
-用法（在 1.20.1-forge 分支上）：
+用法（在 1.20.1 分支上）：
     python tools/check_sync.py
 """
 import io
@@ -16,7 +16,7 @@ import sys
 DIFF_LIST = 'tools/platform_diff.txt'
 ANCHOR = 'tools/last_sync.txt'
 ROOT = 'src/main/java'
-BRANCH = '1.20.1-forge'
+BRANCH = '1.20.1'
 
 
 def sh(*args):
@@ -40,7 +40,7 @@ def load_anchor():
                 kv[k] = v
         if kv.get('main_commit'):
             return kv['main_commit'], kv.get('synced_at', '?'), 'last_sync.txt'
-    base = sh1('git', 'merge-base', 'main', 'HEAD')
+    base = sh1('git', 'merge-base', '1.21.1', 'HEAD')
     return base, '（无记录）', 'merge-base'
 
 
@@ -103,7 +103,7 @@ def main():
     if len(shared_changed) > 8:
         print('    ... 共 %d 个' % len(shared_changed))
     print()
-    print('【差异文件】%d 个在 main 侧有改动 → 需要人工适配' % len(diff_changed))
+    print('【差异文件】%d 个在 1.21.1 侧有改动 → 需要人工适配' % len(diff_changed))
     for rel, add, rem in diff_changed:
         print('    ! %-46s +%s/-%s' % (rel, add, rem))
     print()

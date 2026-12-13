@@ -2,9 +2,9 @@ name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [1.21.1, 1.20.1, 26.1.2]
   pull_request:
-    branches: [main]
+    branches: [1.21.1, 1.20.1, 26.1.2]
   workflow_dispatch:
 
 permissions:
@@ -17,22 +17,26 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up JDK 21
+      # 分支 → JDK（各分支工具链硬性要求）：
+      #   1.21.1（MC 1.21.1 / NeoForge 21.1.x / Gradle 9.2.1）→ 21
+      #   1.20.1（MC 1.20.1 / Forge 47.x / Gradle 8.8 / ForgeGradle 6）→ 17
+      #   26.1.2（MC 26.1.2 / NeoForge 26.1.x / Gradle 9.2.1）→ 25
+      - name: Set up JDK
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: ${{ (github.base_ref == '26.1.2' || github.ref_name == '26.1.2') && '25' || ((github.base_ref == '1.20.1' || github.ref_name == '1.20.1') && '17' || '21') }}
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build
-        run: ./gradlew build --no-daemon --console=plain
+        run: ./gradlew build --no-daemon --console=plain -Dnet.minecraftforge.gradle.check.certs=false
 
       - name: Upload jar
         uses: actions/upload-artifact@v4
         with:
-          name: mod-jar
+          name: mod-jar-${{ github.ref_name }}
           path: build/libs/*.jar
           if-no-files-found: error
           retention-days: 14
