@@ -85,6 +85,8 @@ public final class ZombietideAtmosphere {
 
     /** 统一雾驱动值（0~1，已平滑）：雾色与视距都用它 */
     private static float fogDrive = 0.0F;
+    /** 【诊断】上次打印的血月强度（-1 表示还没打过） */
+    private static float lastLoggedMoon = -1.0F;
     /** 闪光总时长（tick）：v0.2.116 由 12（0.6s）延长到 24（1.2s），短促但不至于一闪而过 */
     private static final int FLASH_TICKS = 24;
 
@@ -357,6 +359,19 @@ public final class ZombietideAtmosphere {
         // 实际 alpha 只到 27~39（10~15%），叠上很暗的 0x4A0000 后**肉眼几乎看不出**。
         // 现在改用 bloodMoonStrength()（预兆期 0→1，触发时满）+ 更亮的红 + 峰值约 47%。
         float moon = bloodMoonStrength();
+        // 【诊断】血月关键值：值变化 >0.05 时打一次，避免刷屏。
+        // 用于定位「天空黑 / 血月不生效 / 看不到方块」到底卡在哪一层。
+        if (Math.abs(moon - lastLoggedMoon) > 0.05F) {
+            lastLoggedMoon = moon;
+            com.enik.zombietide.ModLog.info(
+                    "[氛围] bloodMoon={} fogDrive={} omen={} threat={} waveActive={} intensity={}",
+                    String.format("%.2f", moon),
+                    String.format("%.2f", fogDrive),
+                    String.format("%.2f", omenStrength),
+                    String.format("%.2f", threatStrength),
+                    ZombietideHud.isWaveActiveFor(mc.player.getUUID()),
+                    ClientAtmosphereConfig.intensity());
+        }
         if (moon > 0.0F && !mc.options.hideGui) {
             float k = ClientAtmosphereConfig.intensity();
             int skyAlpha = ((int) (Math.min(1.5F, moon * k) * 120.0F) & 0xFF) << 24;   // 峰值约 47%
