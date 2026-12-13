@@ -229,7 +229,9 @@ public class ZombietideHud {
                 float fallY = 22.0F * ease;                                // 0 → 22px 下坠
                 float alpha = 1.0F - 0.8F * ease;                          // 1 → 0.2
                 String sign = signDir > 0 ? "+" : "-";
-                int rgb = signDir > 0 ? 0xFFFFFF55 : 0xFF55FF55;               // 增加黄 / 减少绿
+                int rgb = signDir > 0 ? 0xFFFF55 : 0x55FF55;   // 增加黄 / 减少绿
+                // 注意：rgb 必须保持 6 位（无 alpha）——下一行要用 (alpha<<24) | rgb 组合，
+                // 若这里带 0xFF alpha，按位或会把 alpha 位钉死成 FF，导致淡出动画失效
                 int color = ((int) (alpha * 255.0F) & 0xFF) << 24 | rgb;
                 int sw = minecraft.font.width(sign);
                 float ax = textX + tw + 3 + sw / 2.0F;

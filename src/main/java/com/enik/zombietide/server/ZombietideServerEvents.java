@@ -371,7 +371,7 @@ public class ZombietideServerEvents {
         // 检查玩家尸潮：如果该玩家正在波次中，禁止睡眠
         var playerHordeData = ModAttachments.getPlayerHordeData(player);
         if (config.playerHordeEnabled() && playerHordeData.waveActive()) {
-            event.setProblem(net.minecraft.world.entity.player.Player.BedSleepingProblem.OTHER_PROBLEM);
+            event.setProblem(net.minecraft.world.entity.player.Player.BedSleepingProblem.NOT_SAFE);
             player.sendSystemMessage(randomSleepBlockedMessage());
             return;
         }
@@ -384,7 +384,7 @@ public class ZombietideServerEvents {
                 if (!(entity instanceof Villager villager)) continue;
                 var villagerHordeData = ModAttachments.getVillagerHordeData(villager);
                 if (villagerHordeData.waveActive() && player.distanceToSqr(villager) <= range * range) {
-                    event.setProblem(net.minecraft.world.entity.player.Player.BedSleepingProblem.OTHER_PROBLEM);
+                    event.setProblem(net.minecraft.world.entity.player.Player.BedSleepingProblem.NOT_SAFE);
                     player.sendSystemMessage(randomSleepBlockedMessage());
                     return;
                 }
