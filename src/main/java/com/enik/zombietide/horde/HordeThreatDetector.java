@@ -56,7 +56,7 @@ public final class HordeThreatDetector {
 
             // 只认主世界、非和平、非创造/旁观
             boolean eligible = player.level().dimension() == Level.OVERWORLD
-                    && player.serverLevel().getDifficulty() != Difficulty.PEACEFUL
+                    && player.level().getDifficulty() != Difficulty.PEACEFUL
                     && !player.isCreative() && !player.isSpectator();
             int nearby = eligible ? countNearbyHordeZombies(overworld, player) : 0;
             // 【v0.2.122】不设封顶数量：渐近曲线 strength = count/(count+32)
@@ -114,7 +114,7 @@ public final class HordeThreatDetector {
         for (UUID zombieUuid : HordeSpawner.getHordeZombieIds()) {
             var entity = level.getEntity(zombieUuid);
             if (!(entity instanceof Mob mob) || !mob.isAlive()) continue;
-            if (mob.getPersistentData().getInt(HordeSpawner.hordeStateKey()) != 0) continue;
+            if (mob.getPersistentData().getIntOr(HordeSpawner.hordeStateKey(), 0) != 0) continue;
             if (mob.distanceToSqr(player) <= maxDistSq) count++;
         }
         return count;

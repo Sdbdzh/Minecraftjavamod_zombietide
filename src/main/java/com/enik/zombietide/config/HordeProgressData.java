@@ -14,6 +14,8 @@ import net.minecraft.world.level.saveddata.SavedData;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.saveddata.SavedDataType;
 
 /**
  * 尸潮刷怪进度世界级存储（SavedData，Level Data）。
@@ -37,14 +39,7 @@ public class HordeProgressData extends SavedData {
 
     public static final String ID = "enik_zombietide_horde_progress";
 
-    public static final SavedData.Factory<HordeProgressData> FACTORY = new SavedData.Factory<>(
-            HordeProgressData::new,
-            (tag, registries) -> {
-                HordeProgressData data = new HordeProgressData();
-                data.load(tag, registries);
-                return data;
-            }
-    );
+    // 【26.1 迁移】SavedData.Factory 已移除，改用 SavedDataType + Codec（定义见类末尾）
 
     public record Entry(int remaining, boolean villager) {
         public static final Codec<Entry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -60,7 +55,7 @@ public class HordeProgressData extends SavedData {
     }
 
     public static HordeProgressData get(ServerLevel overworld) {
-        return overworld.getDataStorage().computeIfAbsent(FACTORY, ID);
+        return overworld.getDataStorage().computeIfAbsent(TYPE);
     }
 
     /** 记录/更新某目标的剩余待刷数（每个写方法末尾 setDirty） */
@@ -97,7 +92,7 @@ public class HordeProgressData extends SavedData {
         return entries;
     }
 
-    @Override
+    /** 【26.1 迁移】保存已由 CODEC 接管，本方法不再被 SavedData 调用，保留备查。 */
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         CompoundTag entriesTag = new CompoundTag();
         for (var e : entries.entrySet()) {
@@ -117,14 +112,31 @@ public class HordeProgressData extends SavedData {
         if (tag == null || tag.isEmpty()) {
             return;
         }
-        CompoundTag entriesTag = tag.getCompound("entries");
-        for (String key : entriesTag.getAllKeys()) {
+        CompoundTag entriesTag = tag.getCompoundOrEmpty("entries");
+        for (String key : entriesTag.keySet()) {
             try {
                 UUID uuid = UUID.fromString(key);
-                DataResult<Entry> result = Entry.CODEC.parse(NbtOps.INSTANCE, entriesTag.getCompound(key));
+                DataResult<Entry> result = Entry.CODEC.parse(NbtOps.INSTANCE, entriesTag.getCompoundOrEmpty(key));
                 result.resultOrPartial(EnikZombietide.LOGGER::error).ifPresent(e -> entries.put(uuid, e));
             } catch (IllegalArgumentException ignored) {
             }
         }
     }
+
+    // ==================== 26.1 持久化（Codec 驱动） ====================
+
+    public static final Identifier ID_LOCATION =
+            Identifier.fromNamespaceAndPath("enik_zombietide", "horde_progress");
+
+    public static final Codec<HordeProgressData> CODEC = Codec.unboundedMap(
+                    net.minecraft.core.UUIDUtil.STRING_CODEC, Entry.CODEC)
+            .xmap(m -> {
+                HordeProgressData d = new HordeProgressData();
+                d.entries.putAll(m);
+                return d;
+            }, d -> Map.copyOf(d.entries));
+
+    public static final SavedDataType<HordeProgressData> TYPE =
+            new SavedDataType<>(ID_LOCATION, HordeProgressData::new, CODEC);
+
 }

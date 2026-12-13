@@ -24,7 +24,7 @@ public class ModAttachments {
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<PlayerHordeData>> PLAYER_HORDE =
             ATTACHMENT_TYPES.register("player_horde",
                     () -> AttachmentType.builder(() -> PlayerHordeData.defaults())
-                            .serialize(PlayerHordeData.CODEC)
+                            .serialize(PlayerHordeData.CODEC.fieldOf("player"))
                             // 【v0.1.60 修复 #111】死亡重生保留数据。
                             // 否则 waveActive 丢失 → 玩家可在尸潮中睡觉（禁睡检查依赖它），
                             // 且 lastTriggerDay 归零 → 同一黄昏窗口可二次触发。
@@ -34,7 +34,7 @@ public class ModAttachments {
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<VillagerHordeData>> VILLAGER_HORDE =
             ATTACHMENT_TYPES.register("villager_horde",
                     () -> AttachmentType.builder(() -> VillagerHordeData.defaults())
-                            .serialize(VillagerHordeData.CODEC)
+                            .serialize(VillagerHordeData.CODEC.fieldOf("villager"))
                             .build());
 
     public static void register(net.neoforged.bus.api.IEventBus modBus) {

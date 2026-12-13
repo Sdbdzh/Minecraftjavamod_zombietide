@@ -24,7 +24,7 @@ import java.util.UUID;
  *   <li><b>叫声</b>：{@link ModSounds#HORDE_CALL} 的 5 段变体，由 {@code HordeSpawner.maybePlaySpawnCall()}
  *       在僵尸出生时以 50% 概率触发（3 秒冷却），按生成坐标发包；受「僵尸出生叫声」独立开关控制。</li>
  * </ul>
- * 两条音轨用不同的 ResourceLocation，停止包互不误伤；波次结束时一起停。
+ * 两条音轨用不同的 Identifier，停止包互不误伤；波次结束时一起停。
  * <p>
  * drone 由**威胁态**（v0.2.86 起）<b>或波次进行中</b>（waveActive，<b>v0.2.171 起</b>）驱动：
  * 威胁态 = 玩家 64 格内存在 state==0 的活跃尸潮僵尸，<b>不限触发者、不限玩家尸潮还是村民尸潮</b>；

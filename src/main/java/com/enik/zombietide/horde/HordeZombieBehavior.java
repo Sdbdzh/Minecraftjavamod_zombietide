@@ -9,9 +9,9 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
-import net.minecraft.world.entity.monster.Husk;
-import net.minecraft.world.entity.monster.Stray;
-import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.monster.zombie.Husk;
+import net.minecraft.world.entity.monster.skeleton.Stray;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 
 import java.util.UUID;
 
@@ -59,8 +59,8 @@ public final class HordeZombieBehavior {
 
         // 3. NBT 身份标记（幂等：HordeSpawner.spawnZombie 已先行写入，此处仅补写缺失键，不覆盖权威值）
         CompoundTag tag = mob.getPersistentData();
-        if (!tag.hasUUID(NBT_KEY_TARGET)) {
-            tag.putUUID(NBT_KEY_TARGET, targetUUID);
+        if (!tag.contains(NBT_KEY_TARGET)) {
+            tag.putString(NBT_KEY_TARGET, targetUUID.toString());
         }
         if (!tag.contains(NBT_KEY_WAVE_ID)) {
             tag.putInt(NBT_KEY_WAVE_ID, 0);

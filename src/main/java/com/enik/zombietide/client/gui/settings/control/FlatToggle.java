@@ -1,7 +1,10 @@
 package com.enik.zombietide.client.gui.settings.control;
 
+import net.minecraft.client.input.MouseButtonEvent;
+
+
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
@@ -38,7 +41,7 @@ public class FlatToggle extends AbstractWidget {
     }
 
     @Override
-    protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         int x = getX();
         int y = getY();
         int w = getWidth();
@@ -59,7 +62,7 @@ public class FlatToggle extends AbstractWidget {
 
         Minecraft mc = Minecraft.getInstance();
         Component label = value ? onText : offText;
-        g.drawString(mc.font, label,
+        g.text(mc.font, label,
                 x + 6, y + (h - 8) / 2 + 1,
                 value ? 0xFFFFB3B3 : 0xFF9A9A9A, false);
 
@@ -71,7 +74,10 @@ public class FlatToggle extends AbstractWidget {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         if (button != 0 || !this.active || !this.visible || !isMouseOver(mouseX, mouseY)) return false;
         this.value = !this.value;
         this.handler.onToggle(this.value);

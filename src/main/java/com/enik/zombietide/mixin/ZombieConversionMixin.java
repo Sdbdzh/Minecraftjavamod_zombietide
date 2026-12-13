@@ -10,7 +10,7 @@ import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -44,7 +44,7 @@ public abstract class ZombieConversionMixin {
         Zombie old = (Zombie) (Object) this;
         if (!(old.level() instanceof ServerLevel level)) return;
         CompoundTag oldTag = old.getPersistentData();
-        if (!oldTag.hasUUID(HordeSpawner.targetKeyForMixin())) return;
+        if (!oldTag.contains(HordeSpawner.targetKeyForMixin())) return;
         if (converted == null || converted == old) return;
 
         // 复制尸潮 NBT 标记（convertTo 不复制 PersistentData）
@@ -55,7 +55,7 @@ public abstract class ZombieConversionMixin {
 
         // 重新注入尸潮 AI（转化后 goalSelector 是全新的）
         var config = ConfigManager.getConfigData(level).getConfig();
-        HordeZombieBehavior.apply(converted, oldTag.getUUID(HordeSpawner.targetKeyForMixin()), config);
+        HordeZombieBehavior.apply(converted, java.util.UUID.fromString(oldTag.getStringOr(HordeSpawner.targetKeyForMixin(), "")), config);
 
         // 重新纳入追踪集合（旧 UUID 已随实体 discard 移除）
         HordeSpawner.retrackConvertedZombie(level, converted.getUUID(), old.getUUID());

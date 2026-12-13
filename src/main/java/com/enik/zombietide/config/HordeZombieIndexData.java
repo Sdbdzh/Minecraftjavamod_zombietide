@@ -8,6 +8,10 @@ import net.minecraft.world.level.saveddata.SavedData;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.saveddata.SavedDataType;
 
 /**
  * 【v0.2.165 修 #322】尸潮僵尸索引（SavedData，Level Data）：僵尸 UUID → (尸潮目标 UUID, 波次序号)。
@@ -31,17 +35,14 @@ public class HordeZombieIndexData extends SavedData {
 
     public static final String ID = "enik_zombietide_horde_zombie_index";
 
-    public static final SavedData.Factory<HordeZombieIndexData> FACTORY = new SavedData.Factory<>(
-            HordeZombieIndexData::new,
-            (tag, registries) -> {
-                HordeZombieIndexData data = new HordeZombieIndexData();
-                data.load(tag, registries);
-                return data;
-            }
-    );
+    // 【26.1 迁移】SavedData.Factory 已移除，改用 SavedDataType + Codec（定义见类末尾）
 
     /** @param targetId 尸潮目标；@param waveSeq 生成时的波次序号（与僵尸 NBT {@code zombietide_wave_id} 一致） */
     public record Entry(UUID targetId, int waveSeq) {
+        public static final Codec<Entry> CODEC = RecordCodecBuilder.create(i -> i.group(
+                net.minecraft.core.UUIDUtil.STRING_CODEC.fieldOf("target").forGetter(Entry::targetId),
+                Codec.INT.fieldOf("wave").forGetter(Entry::waveSeq)
+        ).apply(i, Entry::new));
     }
 
     /** 僵尸 UUID → 目标 + 波次 */
@@ -51,7 +52,7 @@ public class HordeZombieIndexData extends SavedData {
     }
 
     public static HordeZombieIndexData get(ServerLevel overworld) {
-        return overworld.getDataStorage().computeIfAbsent(FACTORY, ID);
+        return overworld.getDataStorage().computeIfAbsent(TYPE);
     }
 
     /** 生成僵尸时登记 */
@@ -90,7 +91,7 @@ public class HordeZombieIndexData extends SavedData {
         return entries.size();
     }
 
-    @Override
+    /** 【26.1 迁移】保存已由 CODEC 接管，本方法不再被 SavedData 调用，保留备查。 */
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         CompoundTag entriesTag = new CompoundTag();
         for (var e : entries.entrySet()) {
@@ -108,18 +109,18 @@ public class HordeZombieIndexData extends SavedData {
         if (tag == null || tag.isEmpty()) {
             return;
         }
-        CompoundTag entriesTag = tag.getCompound("entries");
-        for (String key : entriesTag.getAllKeys()) {
+        CompoundTag entriesTag = tag.getCompoundOrEmpty("entries");
+        for (String key : entriesTag.keySet()) {
             try {
                 UUID zombieId = UUID.fromString(key);
                 String targetText;
                 int wave;
                 if (entriesTag.get(key) instanceof CompoundTag item) {
-                    targetText = item.getString("target");
-                    wave = item.getInt("wave");
+                    targetText = item.getStringOr("target", "");
+                    wave = item.getIntOr("wave", 0);
                 } else {
                     // v0.2.165 首版格式：值直接是 target 的字符串
-                    targetText = entriesTag.getString(key);
+                    targetText = entriesTag.getStringOr(key, "");
                     wave = 0;
                 }
                 UUID targetId = UUID.fromString(targetText);
@@ -129,4 +130,21 @@ public class HordeZombieIndexData extends SavedData {
             }
         }
     }
+
+    // ==================== 26.1 持久化（Codec 驱动） ====================
+
+    public static final Identifier ID_LOCATION =
+            Identifier.fromNamespaceAndPath("enik_zombietide", "horde_zombie_index");
+
+    public static final Codec<HordeZombieIndexData> CODEC = Codec.unboundedMap(
+                    net.minecraft.core.UUIDUtil.STRING_CODEC, Entry.CODEC)
+            .xmap(m -> {
+                HordeZombieIndexData d = new HordeZombieIndexData();
+                d.entries.putAll(m);
+                return d;
+            }, d -> Map.copyOf(d.entries));
+
+    public static final SavedDataType<HordeZombieIndexData> TYPE =
+            new SavedDataType<>(ID_LOCATION, HordeZombieIndexData::new, CODEC);
+
 }

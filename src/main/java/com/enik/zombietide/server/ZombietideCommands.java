@@ -22,11 +22,12 @@ import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.villager.Villager;
 
 import java.util.List;
 import java.util.UUID;
 import java.util.Collection;
+import com.enik.zombietide.config.VillagerScheduleData;
 
 /**
  * 管理命令 /zombietide（需要 op 权限 level 2）。
@@ -53,7 +54,7 @@ public class ZombietideCommands {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("zombietide")
                 // 需要 op 权限（level 2）
-                .requires(src -> src.hasPermission(2))
+                .requires(src -> src.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER))
                 // status
                 .then(Commands.literal("status")
                         .executes(ctx -> status(ctx.getSource()))
@@ -204,7 +205,7 @@ public class ZombietideCommands {
             if (entity instanceof ServerPlayer player) {
                 // 玩家尸潮：与常规触发保持一致，仅主世界 + 非和平
                 if (player.level().dimension() != net.minecraft.world.level.Level.OVERWORLD
-                        || player.serverLevel().getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL) {
+                        || player.level().getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL) {
                     source.sendSuccess(() -> Component.literal("跳过玩家 " + player.getScoreboardName()
                             + "：仅主世界且非和平模式可触发").withStyle(ChatFormatting.GRAY), false);
                     continue;
@@ -228,7 +229,7 @@ public class ZombietideCommands {
                 // HordeSpawner.update() 立即作废（一只都刷不出来），提前拦截避免静默 no-op。
                 // 【v0.2.153 自查修正】此拦截必须在 setDebt(0) 之前——否则拦截命中时
                 // 血债已被清零但波次没开，血债凭空丢失。
-                long phase = player.serverLevel().getDayTime() % 24000L;
+                long phase = player.level().getOverworldClockTime() % 24000L;
                 // 【v0.2.168 修 #340】要把首批延迟（batchTick）算进去：
                 // startHorde 的第一批不是立即生成，phase 接近四散起点时开波仍一只都刷不出。
                 long scatterStart = 23460L - config.despawnSeconds() * 20L
@@ -248,8 +249,8 @@ public class ZombietideCommands {
                 player.setData(ModAttachments.PLAYER_HORDE.get(),
                         new PlayerHordeData(data.modDay(), data.modDay(), data.waveCount() + 1, true, newWaveSeq));
 
-                HordeWarning.triggerPlayerHorde(player.serverLevel(), player, config);
-                HordeSpawner.startHorde(player.serverLevel(), player.getUUID(), player, totalHorde, config, false, config.playerRadius());
+                HordeWarning.triggerPlayerHorde(player.level(), player, config);
+                HordeSpawner.startHorde(player.level(), player.getUUID(), player, totalHorde, config, false, config.playerRadius());
 
                 source.sendSuccess(() -> Component.literal("【手动触发】已为玩家 " + player.getScoreboardName() + " (UUID=")
                         .append(clickableUUID(player.getUUID()))
@@ -274,7 +275,7 @@ public class ZombietideCommands {
                 // `phase >= 23460 - despawnSeconds*20` 时静默开出一波「一只都刷不出来」的尸潮
                 // （update() 立即移除 activeHordes，scatterZombies 又把 waveActive 重置），
                 // 命令却报成功、waveCount 被凭空 +1。玩家分支早已拦截（#284）。
-                long vPhase = villagerLevel.getDayTime() % 24000L;
+                long vPhase = villagerLevel.getOverworldClockTime() % 24000L;
                 // 【v0.2.168 修 #340】同玩家侧：留出首批延迟
                 long vScatterStart = 23460L - config.despawnSeconds() * 20L
                         - Math.max(1, config.batchTick());
@@ -296,9 +297,7 @@ public class ZombietideCommands {
                         new VillagerHordeData(data.modDay(), data.modDay(), data.waveCount() + 1, true, data.waveSeq() + 1));
                 // 同步权威调度表：HUD / 对账 / 区块重载都以调度表为准。
                 // 不写调度表的话，调试触发的村民尸潮会被 reconcileStaleWaves 当成孤儿在 2 秒内清掉。
-                var schedule = villagerLevel.getDataStorage().computeIfAbsent(
-                        com.enik.zombietide.config.VillagerScheduleData.FACTORY,
-                        com.enik.zombietide.config.VillagerScheduleData.ID);
+                var schedule = villagerLevel.getDataStorage().computeIfAbsent(VillagerScheduleData.TYPE);
                 schedule.put(villager.getUUID(), new com.enik.zombietide.config.VillagerScheduleData.ScheduleEntry(
                         data.modDay(), data.modDay(), data.waveCount() + 1, true, -1, data.waveSeq() + 1));
 
@@ -357,8 +356,8 @@ public class ZombietideCommands {
         return Component.literal(uuid.toString())
                 .withStyle(style -> style
                         .withColor(ChatFormatting.AQUA)
-                        .withClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, uuid.toString()))
-                        .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
+                        .withClickEvent(new ClickEvent.SuggestCommand(uuid.toString()))
+                        .withHoverEvent(new HoverEvent.ShowText(
                                 Component.literal("点击填入 UUID"))));
     }
 
@@ -509,9 +508,9 @@ public class ZombietideCommands {
         for (Entity entity : level.getEntities().getAll()) {
             if (entity == null) continue;  // getAll() 在实体并发 discard 时可能返回 null
             // Zombie 已覆盖 ZombieVillager/Husk/Drowned；Stray 不是 Zombie 子类，需单独计入
-            if (entity instanceof net.minecraft.world.entity.monster.Zombie
-                    || entity instanceof net.minecraft.world.entity.monster.Stray) {
-                if (entity.getPersistentData().hasUUID("zombietide_horde_target")) {
+            if (entity instanceof net.minecraft.world.entity.monster.zombie.Zombie
+                    || entity instanceof net.minecraft.world.entity.monster.skeleton.Stray) {
+                if (entity.getPersistentData().contains("zombietide_horde_target")) {
                     entity.discard();
                     cleared++;
                 }
@@ -537,10 +536,10 @@ public class ZombietideCommands {
         java.util.List<Entity> targets = new java.util.ArrayList<>();
         for (Entity entity : level.getEntities().getAll()) {
             if (entity == null) continue;
-            if (!(entity instanceof net.minecraft.world.entity.monster.Zombie
-                    || entity instanceof net.minecraft.world.entity.monster.Stray)) continue;
+            if (!(entity instanceof net.minecraft.world.entity.monster.zombie.Zombie
+                    || entity instanceof net.minecraft.world.entity.monster.skeleton.Stray)) continue;
             if (!entity.isAlive()) continue;
-            if (!entity.getPersistentData().hasUUID(HordeSpawner.HORDE_TARGET_UUID_KEY)) continue;
+            if (!entity.getPersistentData().contains(HordeSpawner.HORDE_TARGET_UUID_KEY)) continue;
             targets.add(entity);
         }
         if (targets.isEmpty()) {

@@ -20,10 +20,10 @@ import com.enik.zombietide.server.ZombietideCommands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.npc.Villager;
-import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.Level;
@@ -42,7 +42,7 @@ import java.util.UUID;
 /**
  * 服务端事件：世界加载/保存、附件初始化、配置同步、尸潮时机驱动。
  */
-@EventBusSubscriber(modid = EnikZombietide.MODID, bus = EventBusSubscriber.Bus.GAME)
+@EventBusSubscriber(modid = EnikZombietide.MODID)
 public class ZombietideServerEvents {
 
     /**
@@ -85,8 +85,8 @@ public class ZombietideServerEvents {
     public static void onLivingConversion(net.neoforged.neoforge.event.entity.living.LivingConversionEvent.Post event) {
         if (event.getEntity().level().isClientSide()) return;
         var outcome = event.getOutcome();
-        if (outcome instanceof net.minecraft.world.entity.monster.Zombie
-                || outcome instanceof net.minecraft.world.entity.monster.Stray) {
+        if (outcome instanceof net.minecraft.world.entity.monster.zombie.Zombie
+                || outcome instanceof net.minecraft.world.entity.monster.skeleton.Stray) {
             return;   // 尸潮僵尸之间的转化由 ZombieConversionMixin 处理（会迁移索引）
         }
         HordeSpawner.onHordeZombieDeath(event.getEntity());
@@ -130,10 +130,10 @@ public class ZombietideServerEvents {
     public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         // 【v0.1.60 修复 #125】配置是「世界级」的，必须从主世界读。
-        // 之前用 player.serverLevel()：从下界/末地登录会读到该维度的独立 SavedData
+        // 之前用 player.level()：从下界/末地登录会读到该维度的独立 SavedData
         // （未写过就是默认值），然后 broadcastConfig 把默认值广播给全服，覆盖主世界配置。
-        ServerLevel overworld = player.server.getLevel(net.minecraft.world.level.Level.OVERWORLD);
-        ServerLevel level = overworld != null ? overworld : player.serverLevel();
+        ServerLevel overworld = player.level().getServer().getLevel(net.minecraft.world.level.Level.OVERWORLD);
+        ServerLevel level = overworld != null ? overworld : player.level();
         ZombietideConfigData data = ConfigManager.getConfigData(level);
         ZombietideConfig config = data.getConfig();
         ModMessages.broadcastConfig(config);
@@ -193,10 +193,10 @@ public class ZombietideServerEvents {
         // 数据源与周期广播保持一致：优先读 VillagerScheduleData（权威），附件只是运行时镜像；
         // 只在调度表缺条目时回退附件，避免两处读不同来源导致 HUD 数值打架。
         VillagerScheduleData joinSchedule = level.getDataStorage().computeIfAbsent(
-                VillagerScheduleData.FACTORY, VillagerScheduleData.ID);
+                VillagerScheduleData.TYPE);
         for (var entity : level.getEntities().getAll()) {
             if (entity == null) continue;  // getAll() 在实体并发 discard 时可能返回 null
-            if (entity instanceof net.minecraft.world.entity.npc.Villager villager) {
+            if (entity instanceof net.minecraft.world.entity.npc.villager.Villager villager) {
                 if (player.distanceToSqr(villager) <= 128.0 * 128.0) {
                     var sched = joinSchedule.getScheduleOrNull(villager.getUUID());
                     var fallback = ModAttachments.getVillagerHordeData(villager);
@@ -208,8 +208,8 @@ public class ZombietideServerEvents {
                             vModDay,
                             villager.getX(), villager.getY(), villager.getZ(),
                             vActive,
-                            HordeTimer.isHordeDay(villager.getUUID(), vModDay, vLastTrigger, config, true, level.getDayTime()),
-                            HordeTimer.hordeProgress(villager.getUUID(), vModDay, vLastTrigger, config, true, level.getDayTime()),
+                            HordeTimer.isHordeDay(villager.getUUID(), vModDay, vLastTrigger, config, true, level.getOverworldClockTime()),
+                            HordeTimer.hordeProgress(villager.getUUID(), vModDay, vLastTrigger, config, true, level.getOverworldClockTime()),
                             HordeTimer.isHordeDay(villager.getUUID(), vModDay, vLastTrigger, config, true));
                 }
             }
@@ -221,7 +221,7 @@ public class ZombietideServerEvents {
     public static void onEntityJoinLevel(EntityJoinLevelEvent event) {
         if (event.getLevel().isClientSide()) return;
         ServerLevel level = (ServerLevel) event.getLevel();
-        int currentWorldDay = (int)(level.getDayTime() / 24000L);
+        int currentWorldDay = (int)(level.getOverworldClockTime() / 24000L);
         if (event.getEntity() instanceof Player player) {
             var data = ModAttachments.getPlayerHordeData(player);
             // 新玩家 modDay 直接 = 当前游戏日
@@ -233,15 +233,15 @@ public class ZombietideServerEvents {
             }
             ModLog.info("玩家 {} 进入世界（登录/换维度），modDay 对齐为当前游戏日={}", player.getScoreboardName(), currentWorldDay);
         } else if (event.getEntity() instanceof net.minecraft.world.entity.Mob mob
-                && (mob instanceof net.minecraft.world.entity.monster.Zombie
-                    || mob instanceof net.minecraft.world.entity.monster.Stray)) {
+                && (mob instanceof net.minecraft.world.entity.monster.zombie.Zombie
+                    || mob instanceof net.minecraft.world.entity.monster.skeleton.Stray)) {
             // 【重启恢复】尸潮僵尸重注册：重启后 hordeZombieUuids / scatteringZombies 清空，
             // 已生成的僵尸既不被四散清理也不锁定目标（Goal 不持久化），会变成孤儿。
             // 这里按 NBT 标记重新纳入追踪集合并重注入 AI。
             net.minecraft.nbt.CompoundTag tag = mob.getPersistentData();
-            if (tag.hasUUID("zombietide_horde_target")) {
+            if (tag.contains("zombietide_horde_target")) {
                 UUID zombieUuid = mob.getUUID();
-                UUID targetId = tag.getUUID("zombietide_horde_target");
+                UUID targetId = UUID.fromString(tag.getStringOr("zombietide_horde_target", ""));
                 // 【v0.1.63 修复 #179】上一个 23460 结算时该僵尸所在区块未加载，
                 // 现在区块加载了就立即清掉，不再 retrack 进四散集合等下一个 23460。
                 if (HordeSpawner.consumePendingDespawn(zombieUuid)) {
@@ -252,7 +252,7 @@ public class ZombietideServerEvents {
                     mob.discard();
                     return;
                 }
-                int state = tag.getInt("zombietide_state");
+                int state = tag.getIntOr("zombietide_state", 0);
                 // pending 集合随服务器重启丢失：state==1 只应存在于当天的四散窗口内，
                 // 已过窗口却仍是 state==1，说明是上一轮 23460 漏清的残留。
                 if (state == 1 && !HordeSpawner.isInScatterWindow(level)) {
@@ -273,9 +273,9 @@ public class ZombietideServerEvents {
             // 用实体所在维度会在异维度写出孤儿表（永不推进也永不清理），
             // 而所有读取点（HordeTimer / HordeSpawner / ModMessages）都固定读主世界。
             ServerLevel scheduleLevel = level.getServer() != null ? level.getServer().overworld() : level;
-            int scheduleWorldDay = (int) (scheduleLevel.getDayTime() / 24000L);
+            int scheduleWorldDay = (int) (scheduleLevel.getOverworldClockTime() / 24000L);
             VillagerScheduleData schedule = scheduleLevel.getDataStorage().computeIfAbsent(
-                    VillagerScheduleData.FACTORY, VillagerScheduleData.ID);
+                    VillagerScheduleData.TYPE);
             // touch 同时刷新 lastSeenDay（村民确实加载了），供调度表陈旧条目清理使用
             VillagerScheduleData.ScheduleEntry sched = schedule.touch(villager.getUUID(), scheduleWorldDay);
             if (sched.modDay() != scheduleWorldDay) {
@@ -371,7 +371,7 @@ public class ZombietideServerEvents {
         // 检查玩家尸潮：如果该玩家正在波次中，禁止睡眠
         var playerHordeData = ModAttachments.getPlayerHordeData(player);
         if (config.playerHordeEnabled() && playerHordeData.waveActive()) {
-            event.setProblem(net.minecraft.world.entity.player.Player.BedSleepingProblem.NOT_POSSIBLE_NOW);
+            event.setProblem(net.minecraft.world.entity.player.Player.BedSleepingProblem.OTHER_PROBLEM);
             player.sendSystemMessage(randomSleepBlockedMessage());
             return;
         }
@@ -384,7 +384,7 @@ public class ZombietideServerEvents {
                 if (!(entity instanceof Villager villager)) continue;
                 var villagerHordeData = ModAttachments.getVillagerHordeData(villager);
                 if (villagerHordeData.waveActive() && player.distanceToSqr(villager) <= range * range) {
-                    event.setProblem(net.minecraft.world.entity.player.Player.BedSleepingProblem.NOT_POSSIBLE_NOW);
+                    event.setProblem(net.minecraft.world.entity.player.Player.BedSleepingProblem.OTHER_PROBLEM);
                     player.sendSystemMessage(randomSleepBlockedMessage());
                     return;
                 }
@@ -411,7 +411,7 @@ public class ZombietideServerEvents {
         if (!config.blockNaturalSpawn()) return;
 
         // 仅拦截自然生成
-        if (event.getSpawnType() != MobSpawnType.NATURAL) return;
+        if (event.getSpawnType() != EntitySpawnReason.NATURAL) return;
 
         // 检查实体类型：僵尸、尸壳、溺尸、僵尸村民
         EntityType<?> type = event.getEntityType();

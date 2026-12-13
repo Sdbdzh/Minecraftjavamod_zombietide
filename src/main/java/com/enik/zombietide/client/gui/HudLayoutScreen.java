@@ -1,10 +1,13 @@
 package com.enik.zombietide.client.gui;
 
+import net.minecraft.client.input.MouseButtonEvent;
+
+
 import com.enik.zombietide.client.ZombietideHud;
 import com.enik.zombietide.client.gui.settings.control.FlatButton;
 import com.enik.zombietide.config.ClientHudConfig;
 import com.enik.zombietide.config.ZombietideConfig;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
@@ -83,12 +86,12 @@ public class HudLayoutScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         // 半透明黑遮罩：压暗世界但不完全挡住，便于对齐
         g.fill(0, 0, this.width, this.height, 0x99000000);
 
         // 顶部提示
-        g.drawString(this.font, tr("zombietide.hudlayout.hint"), 8, 8, 0xFFFF55, true);
+        g.text(this.font, tr("zombietide.hudlayout.hint"), 8, 8, 0xFFFF55, true);
 
         // 【v0.2.178】HUD 由 ZombietideHud（RenderGuiEvent.Post）用示例数据渲染，
         // 本屏幕**不自己画**，只画框——这样示例与真实 HUD 是同一套代码，绝不重叠、决不串版。
@@ -100,12 +103,12 @@ public class HudLayoutScreen extends Screen {
             drawDragBox(g, this.faceX, this.faceY, faceSize(), faceBoxH(), 0x6600FFFF);
         }
 
-        this.cancelBtn.render(g, mouseX, mouseY, partialTick);
-        this.saveBtn.render(g, mouseX, mouseY, partialTick);
+        this.cancelBtn.extractRenderState(g, mouseX, mouseY, partialTick);
+        this.saveBtn.extractRenderState(g, mouseX, mouseY, partialTick);
     }
 
     /** 画一个 1px 淡色框 */
-    private static void drawDragBox(GuiGraphics g, int x, int y, int w, int h, int color) {
+    private static void drawDragBox(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
         g.fill(x, y, x + w, y + 1, color);
         g.fill(x, y + h - 1, x + w, y + h, color);
         g.fill(x, y, x + 1, y + h, color);
@@ -189,16 +192,19 @@ public class HudLayoutScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button != 0) return super.mouseClicked(mouseX, mouseY, button);
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
+        if (button != 0) return super.mouseClicked(event, doubleClick);
 
         // 按钮优先（在屏幕中心，可能压住 HUD）
         if (isInside(this.saveBtn, mouseX, mouseY)) {
-            this.saveBtn.mouseClicked(mouseX, mouseY, button);
+            this.saveBtn.mouseClicked(event, false);
             return true;
         }
         if (isInside(this.cancelBtn, mouseX, mouseY)) {
-            this.cancelBtn.mouseClicked(mouseX, mouseY, button);
+            this.cancelBtn.mouseClicked(event, false);
             return true;
         }
 
@@ -225,12 +231,15 @@ public class HudLayoutScreen extends Screen {
             this.grabDy = (int) mouseY - this.faceY;
             return true;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        if (this.dragging == 0) return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
+        if (this.dragging == 0) return super.mouseDragged(event, dragX, dragY);
 
         int nx = (int) mouseX - this.grabDx;
         int ny = (int) mouseY - this.grabDy;
@@ -256,12 +265,15 @@ public class HudLayoutScreen extends Screen {
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+    public boolean mouseReleased(MouseButtonEvent event) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         if (this.dragging != 0) {
             this.dragging = 0;
             return true;
         }
-        return super.mouseReleased(mouseX, mouseY, button);
+        return super.mouseReleased(event);
     }
 
     /** 限制在屏幕内，避免拖出边界后再也点不到 */

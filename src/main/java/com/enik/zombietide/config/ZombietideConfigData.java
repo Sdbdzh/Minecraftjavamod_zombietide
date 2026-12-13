@@ -6,11 +6,13 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.saveddata.SavedData;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import com.mojang.serialization.Codec;
+import net.minecraft.world.level.saveddata.SavedDataType;
 
 
 /**
@@ -30,18 +32,11 @@ import java.nio.file.Path;
 public class ZombietideConfigData extends SavedData {
 
     public static final String ID = "enik_zombietide_config";
-    public static final ResourceLocation ID_LOCATION = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+    public static final Identifier ID_LOCATION = net.minecraft.resources.Identifier.fromNamespaceAndPath(
             "enik_zombietide", "config");
 
     /** SavedData 工厂，用于 computeIfAbsent */
-    public static final SavedData.Factory<ZombietideConfigData> FACTORY = new SavedData.Factory<>(
-            ZombietideConfigData::new,
-            (tag, registries) -> {
-                ZombietideConfigData data = new ZombietideConfigData();
-                data.load(tag, registries);
-                return data;
-            }
-    );
+    // 【26.1 迁移】SavedData.Factory 已移除，改用 SavedDataType + Codec（定义见类末尾）
 
     private ZombietideConfig config = ZombietideConfig.defaults();
 
@@ -61,13 +56,13 @@ public class ZombietideConfigData extends SavedData {
         setDirty();
     }
 
-    @Override
+    /** 【26.1 迁移】保存已由 CODEC 接管，本方法不再被 SavedData 调用，保留备查。 */
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         // 使用 Codec 将配置编码到 NBT
         DataResult<Tag> result = ZombietideConfig.CODEC.encodeStart(NbtOps.INSTANCE, config);
         result.resultOrPartial(EnikZombietide.LOGGER::error).ifPresent(encoded -> {
             if (encoded instanceof CompoundTag compound) {
-                for (String key : compound.getAllKeys()) {
+                for (String key : compound.keySet()) {
                     tag.put(key, compound.get(key));
                 }
             }
@@ -172,4 +167,13 @@ public class ZombietideConfigData extends SavedData {
         // 后续 save() 仍会补写，不影响正确性。
         writeTomlMirror();
     }
+
+    // ==================== 26.1 持久化（Codec 驱动） ====================
+
+    public static final Codec<ZombietideConfigData> CODEC =
+            ZombietideConfig.CODEC.xmap(ZombietideConfigData::new, ZombietideConfigData::getConfig);
+
+    public static final SavedDataType<ZombietideConfigData> TYPE =
+            new SavedDataType<>(ID_LOCATION, ZombietideConfigData::new, CODEC);
+
 }

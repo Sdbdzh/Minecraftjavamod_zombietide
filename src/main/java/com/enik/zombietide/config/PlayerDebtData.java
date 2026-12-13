@@ -20,6 +20,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.saveddata.SavedDataType;
 
 /**
  * 玩家血债世界级存储（SavedData，Level Data）。
@@ -42,14 +44,7 @@ public class PlayerDebtData extends SavedData {
 
     public static final String ID = "enik_zombietide_player_debt";
 
-    public static final SavedData.Factory<PlayerDebtData> FACTORY = new SavedData.Factory<>(
-            PlayerDebtData::new,
-            (tag, registries) -> {
-                PlayerDebtData data = new PlayerDebtData();
-                data.load(tag, registries);
-                return data;
-            }
-    );
+    // 【26.1 迁移】SavedData.Factory 已移除，改用 SavedDataType + Codec（定义见类末尾）
 
     /**
      * @param settledWave 【v0.2.147 起启用】最近一次触发/结算的波次序号。
@@ -88,7 +83,7 @@ public class PlayerDebtData extends SavedData {
     }
 
     public static PlayerDebtData get(ServerLevel overworld) {
-        return overworld.getDataStorage().computeIfAbsent(FACTORY, ID);
+        return overworld.getDataStorage().computeIfAbsent(TYPE);
     }
 
     /**
@@ -246,7 +241,7 @@ public class PlayerDebtData extends SavedData {
         setDirty();
     }
 
-    @Override
+    /** 【26.1 迁移】保存已由 CODEC 接管，本方法不再被 SavedData 调用，保留备查。 */
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         CompoundTag entriesTag = new CompoundTag();
         for (var e : entries.entrySet()) {
@@ -274,22 +269,43 @@ public class PlayerDebtData extends SavedData {
             return;
         }
 
-        CompoundTag entriesTag = tag.getCompound("entries");
-        for (String key : entriesTag.getAllKeys()) {
+        CompoundTag entriesTag = tag.getCompoundOrEmpty("entries");
+        for (String key : entriesTag.keySet()) {
             try {
                 UUID uuid = UUID.fromString(key);
-                DataResult<Entry> result = Entry.CODEC.parse(NbtOps.INSTANCE, entriesTag.getCompound(key));
+                DataResult<Entry> result = Entry.CODEC.parse(NbtOps.INSTANCE, entriesTag.getCompoundOrEmpty(key));
                 result.resultOrPartial(EnikZombietide.LOGGER::error).ifPresent(e -> entries.put(uuid, e));
             } catch (IllegalArgumentException ignored) {
             }
         }
 
-        ListTag pendingTag = tag.getList("pending", Tag.TAG_STRING);
+        ListTag pendingTag = tag.getList("pending").orElseGet(net.minecraft.nbt.ListTag::new);
         for (int i = 0; i < pendingTag.size(); i++) {
             try {
-                pending.add(UUID.fromString(pendingTag.getString(i)));
+                pending.add(UUID.fromString(pendingTag.getStringOr(i, "")));
             } catch (IllegalArgumentException ignored) {
             }
         }
     }
+
+    // ==================== 26.1 持久化（Codec 驱动） ====================
+
+    public static final Identifier ID_LOCATION =
+            Identifier.fromNamespaceAndPath("enik_zombietide", "player_debt");
+
+    public static final Codec<PlayerDebtData> CODEC = RecordCodecBuilder.create(i -> i.group(
+                    Codec.unboundedMap(net.minecraft.core.UUIDUtil.STRING_CODEC, Entry.CODEC)
+                            .fieldOf("entries").forGetter(d -> Map.copyOf(d.entries)),
+                    Codec.list(net.minecraft.core.UUIDUtil.STRING_CODEC)
+                            .fieldOf("pending").forGetter(d -> List.copyOf(d.pending)))
+            .apply(i, (entries, pending) -> {
+                PlayerDebtData d = new PlayerDebtData();
+                d.entries.putAll(entries);
+                d.pending.addAll(pending);
+                return d;
+            }));
+
+    public static final SavedDataType<PlayerDebtData> TYPE =
+            new SavedDataType<>(ID_LOCATION, PlayerDebtData::new, CODEC);
+
 }

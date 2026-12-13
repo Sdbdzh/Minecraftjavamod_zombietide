@@ -13,7 +13,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -23,13 +23,14 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import java.util.UUID;
+import com.enik.zombietide.config.VillagerScheduleData;
 
 /**
  * 客户端 <-> 服务端 自定义网络通道。
  * 主要用途：客户端按键打开的设置界面修改配置后，发送 ConfigToServerPayload 给服务端，
  * 服务端修改 Level Data 并通过 PacketDistributor 广播给所有在线客户端，实现“应用后生效”（v0.2.174 起两阶段提交）。
  */
-@EventBusSubscriber(modid = EnikZombietide.MODID, bus = EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(modid = EnikZombietide.MODID)
 public class ModMessages {
 
     /** 【v0.2.137】权限下发缓存：UUID -> "level:host"，只在变化时发包，避免每 tick 刷屏 */
@@ -37,13 +38,13 @@ public class ModMessages {
             new java.util.HashMap<>();
 
     /** 客户端 -> 服务端：请求同步配置（独立 ID，避免与下行方向冲突） */
-    public static final ResourceLocation CONFIG_TO_SERVER_ID = ResourceLocation.fromNamespaceAndPath(
+    public static final Identifier CONFIG_TO_SERVER_ID = Identifier.fromNamespaceAndPath(
             "enik_zombietide", "config_to_server");
     /** 服务端 -> 客户端：广播配置 */
-    public static final ResourceLocation CONFIG_TO_CLIENT_ID = ResourceLocation.fromNamespaceAndPath(
+    public static final Identifier CONFIG_TO_CLIENT_ID = Identifier.fromNamespaceAndPath(
             "enik_zombietide", "config_to_client");
     /** 【v0.2.137】服务端 -> 客户端：当前玩家权限（单独发，不能随广播配置） */
-    public static final ResourceLocation PERMISSION_ID = ResourceLocation.fromNamespaceAndPath(
+    public static final Identifier PERMISSION_ID = Identifier.fromNamespaceAndPath(
             "enik_zombietide", "permission");
 
     /** 客户端 -> 服务端：请求同步配置 */
@@ -93,7 +94,7 @@ public class ModMessages {
     }
 
     /** 服务端 -> 客户端：同步玩家模组天数 */
-    public static final ResourceLocation PLAYER_MOD_DAY_ID = ResourceLocation.fromNamespaceAndPath(
+    public static final Identifier PLAYER_MOD_DAY_ID = Identifier.fromNamespaceAndPath(
             "enik_zombietide", "player_mod_day");
 
     /** 玩家 HUD 状态同步（共 11 个字段 = playerUuid + 10 项数据）。
@@ -152,24 +153,24 @@ public class ModMessages {
     }
 
     /** 服务端 -> 客户端：同步村民模组天数 */
-    public static final ResourceLocation VILLAGER_MOD_DAY_ID = ResourceLocation.fromNamespaceAndPath(
+    public static final Identifier VILLAGER_MOD_DAY_ID = Identifier.fromNamespaceAndPath(
             "enik_zombietide", "villager_mod_day");
 
     /** 服务端 -> 客户端：mod info 常驻显示开关 */
-    public static final ResourceLocation INFO_OVERLAY_ID = ResourceLocation.fromNamespaceAndPath(
+    public static final Identifier INFO_OVERLAY_ID = Identifier.fromNamespaceAndPath(
             "enik_zombietide", "info_overlay");
 
     /** 服务端 -> 客户端：尸潮触发瞬间的一次性视觉冲击（暗红闪烁/火光抖动，v0.2.73）。
      *  无字段：收到即触发一次。 */
-    public static final ResourceLocation HORDE_FLASH_ID = ResourceLocation.fromNamespaceAndPath(
+    public static final Identifier HORDE_FLASH_ID = Identifier.fromNamespaceAndPath(
             "enik_zombietide", "horde_flash");
 
     /** 服务端 -> 客户端：尸潮预兆强度（v0.2.78）。0=无预兆，0~1=黄昏前逐渐增强。 */
-    public static final ResourceLocation OMEN_ID = ResourceLocation.fromNamespaceAndPath(
+    public static final Identifier OMEN_ID = Identifier.fromNamespaceAndPath(
             "enik_zombietide", "omen");
 
     /** 服务端 -> 客户端：尸潮威胁强度（v0.2.121 起为 0~1 连续值，见 ThreatPayload）。 */
-    public static final ResourceLocation THREAT_ID = ResourceLocation.fromNamespaceAndPath(
+    public static final Identifier THREAT_ID = Identifier.fromNamespaceAndPath(
             "enik_zombietide", "threat");
 
     /** 村民职业 registry key 的编解码长度上限（两侧必须一致）。原版最长约 21 字符，64 留足余量 */
@@ -319,7 +320,7 @@ public class ModMessages {
     }
 
     /** 服务端 -> 客户端：村民广播批次开始（清理旧缓存） */
-    public static final ResourceLocation VILLAGER_BROADCAST_START_ID = ResourceLocation.fromNamespaceAndPath(
+    public static final Identifier VILLAGER_BROADCAST_START_ID = Identifier.fromNamespaceAndPath(
             "enik_zombietide", "villager_broadcast_start");
     public record VillagerBroadcastStartPayload() implements CustomPacketPayload {
         public static final Type<VillagerBroadcastStartPayload> TYPE = new Type<>(VILLAGER_BROADCAST_START_ID);
@@ -333,7 +334,7 @@ public class ModMessages {
     }
 
     /** 服务端 -> 客户端：村民广播批次结束（清理不在本批次的村民） */
-    public static final ResourceLocation VILLAGER_BROADCAST_END_ID = ResourceLocation.fromNamespaceAndPath(
+    public static final Identifier VILLAGER_BROADCAST_END_ID = Identifier.fromNamespaceAndPath(
             "enik_zombietide", "villager_broadcast_end");
     public record VillagerBroadcastEndPayload() implements CustomPacketPayload {
         public static final Type<VillagerBroadcastEndPayload> TYPE = new Type<>(VILLAGER_BROADCAST_END_ID);
@@ -543,11 +544,11 @@ public class ModMessages {
                                     // 权限校验：与 /zombietide 命令保持一致（OP 2）。
                                     // 单机/局域网仅房主放行（isSingleplayer 对同一进程的所有玩家都为 true，
                                     // 因此还要比对 UUID，避免局域网访客改全服配置）。
-                                    net.minecraft.server.MinecraftServer server = serverPlayer.server;
+                                    net.minecraft.server.MinecraftServer server = serverPlayer.level().getServer();
                                     boolean isHost = server.isSingleplayer()
                                             && server.getSingleplayerProfile() != null
-                                            && serverPlayer.getUUID().equals(server.getSingleplayerProfile().getId());
-                                    if (!isHost && !serverPlayer.hasPermissions(2)) {
+                                            && serverPlayer.getUUID().equals(server.getSingleplayerProfile().id());
+                                    if (!isHost && !serverPlayer.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER)) {
                                         ModLog.warn("拒绝 {} 的配置修改请求：权限不足（需要 OP 2 或单机房主）",
                                                 serverPlayer.getScoreboardName());
                                         serverPlayer.sendSystemMessage(
@@ -559,9 +560,9 @@ public class ModMessages {
                                     // （HordeTimer / ZombietideServerEvents / 命令）都固定用主世界。
                                     // 之前这里用 serverLevel()，在下界/末地改设置会写到该维度的
                                     // SavedData，主世界玩法参数不变；客户端却回显新值（点了没效果）。
-                                    ServerLevel overworld = serverPlayer.server.getLevel(
+                                    ServerLevel overworld = serverPlayer.level().getServer().getLevel(
                                             net.minecraft.world.level.Level.OVERWORLD);
-                                    ServerLevel level = overworld != null ? overworld : serverPlayer.serverLevel();
+                                    ServerLevel level = overworld != null ? overworld : serverPlayer.level();
                                     ConfigManager.applyRemoteConfig(payload.config(), level);
                                     // 广播给所有在线客户端
                                     PacketDistributor.sendToAllPlayers(
@@ -666,17 +667,22 @@ public class ModMessages {
     }
 
     private static void sendPermissionIfChanged(ServerPlayer player, boolean force) {
-        net.minecraft.server.MinecraftServer server = player.server;
+        net.minecraft.server.MinecraftServer server = player.level().getServer();
         boolean isHost = server.isSingleplayer()
                 && server.getSingleplayerProfile() != null
-                && player.getUUID().equals(server.getSingleplayerProfile().getId());
+                && player.getUUID().equals(server.getSingleplayerProfile().id());
         // ServerPlayer 只暴露 hasPermissions(int)，从高到低反推等级
+        // 【26.1 迁移】hasPermissions(int) 已移除，改用 PermissionSet 常量逐级判定
         int level = 0;
-        for (int candidate = 4; candidate >= 1; candidate--) {
-            if (player.hasPermissions(candidate)) {
-                level = candidate;
-                break;
-            }
+        var perms = player.permissions();
+        if (perms.hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_OWNER)) {
+            level = 4;
+        } else if (perms.hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_ADMIN)) {
+            level = 3;
+        } else if (perms.hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER)) {
+            level = 2;
+        } else if (perms.hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_MODERATOR)) {
+            level = 1;
         }
         String key = level + ":" + isHost;
         if (!force && key.equals(LAST_PERMISSION_SENT.get(player.getUUID()))) return;
@@ -697,9 +703,9 @@ public class ModMessages {
 
     /** 客户端 -> 服务端：发送配置修改（设置页点「应用 / 完成」后提交）。
      * 客户端没有 ServerLifecycleHooks（无服务端实例），故不做 null 检查，
-     * 始终通过 PacketDistributor.sendToServer() 将配置发给服务端处理。 */
+     * 始终通过 net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer() 将配置发给服务端处理。 */
     public static void sendConfigToServer(ZombietideConfig config) {
-        PacketDistributor.sendToServer(new ConfigToServerPayload(config));
+        net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new ConfigToServerPayload(config));
     }
 
     /** 发送玩家模组天数给特定玩家 */
@@ -729,14 +735,13 @@ public class ModMessages {
 
         // 权威数据：调度表
         com.enik.zombietide.config.VillagerScheduleData schedule = overworld.getDataStorage().computeIfAbsent(
-                com.enik.zombietide.config.VillagerScheduleData.FACTORY,
-                com.enik.zombietide.config.VillagerScheduleData.ID);
+                VillagerScheduleData.TYPE);
 
         // 收集主世界所有村民实体（仅一次遍历实体列表）
-        java.util.List<net.minecraft.world.entity.npc.Villager> villagers = new java.util.ArrayList<>();
+        java.util.List<net.minecraft.world.entity.npc.villager.Villager> villagers = new java.util.ArrayList<>();
         for (var entity : overworld.getEntities().getAll()) {
             if (entity == null) continue;  // getAll() 在实体并发 discard 时可能返回 null
-            if (entity instanceof net.minecraft.world.entity.npc.Villager villager) {
+            if (entity instanceof net.minecraft.world.entity.npc.villager.Villager villager) {
                 villagers.add(villager);
             }
         }
@@ -748,9 +753,9 @@ public class ModMessages {
         // 【v0.2.91 性能改造】先按村民算一次（O(V)），再逐玩家只做距离判断+发包，
         // 避免原来「玩家 × 村民」重复查调度表 / 重算 hordeDay / 重算进度 / 重复取职业键。
         var config = com.enik.zombietide.config.ConfigManager.getConfigData(overworld).getConfig();
-        long dayTime = overworld.getDayTime();
+        long dayTime = overworld.getOverworldClockTime();
         java.util.List<VillagerSnapshot> snapshots = new java.util.ArrayList<>(villagers.size());
-        for (net.minecraft.world.entity.npc.Villager villager : villagers) {
+        for (net.minecraft.world.entity.npc.villager.Villager villager : villagers) {
             var sched = schedule.get(villager.getUUID());
             // 当天触发过就显示红色：常规触发由 isHordeDay 给出，
             // 手动触发（可在任意时刻）靠 waveActive 补充，与玩家 HUD 口径一致。
@@ -804,14 +809,14 @@ public class ModMessages {
     }
 
     /** 将村民职业 registry key 提取，返回标准格式 "namespace:path"，保证不泄露 Holder 包装格式到 UI */
-    public static String extractVillagerRegistryKey(net.minecraft.world.entity.npc.Villager villager) {
-        var profession = villager.getVillagerData().getProfession();
+    public static String extractVillagerRegistryKey(net.minecraft.world.entity.npc.villager.Villager villager) {
+        var profession = villager.getVillagerData().profession();
         // VillagerProfession 是记录类，toString() 仅返回职业名（如 "librarian"）而不含命名空间。
         // 使用 BuiltInRegistries.VILLAGER_PROFESSION.getKey() 获取完整 registry key（如 "minecraft:librarian"），最稳健可靠
         // Registry#getKey(T) 标注 @Nullable：必须先判空再 toString()，
         // 否则未注册职业会先 NPE，下面的兜底分支永远执行不到。
-        net.minecraft.resources.ResourceLocation key =
-                net.minecraft.core.registries.BuiltInRegistries.VILLAGER_PROFESSION.getKey(profession);
+        net.minecraft.resources.Identifier key =
+                net.minecraft.core.registries.BuiltInRegistries.VILLAGER_PROFESSION.getKey(profession.value());
         if (key != null) {
             String keyStr = key.toString();
             if (!keyStr.isEmpty()) {

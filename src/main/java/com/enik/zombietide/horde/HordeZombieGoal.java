@@ -7,9 +7,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.Goal;
-import net.minecraft.world.entity.monster.Zombie;
-import net.minecraft.world.entity.animal.IronGolem;
-import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.core.BlockPos;
@@ -74,7 +74,7 @@ public class HordeZombieGoal extends Goal {
     @Override
     public boolean canUse() {
         CompoundTag tag = mob.getPersistentData();
-        int state = tag.getInt(HORDE_STATE_KEY);
+        int state = tag.getIntOr(HORDE_STATE_KEY, 0);
         // state==2（despawned，预留值，当前无任何写入点，分支不可达）：停止本 Goal（保留备查）
         if (state == 2) return false;
         // state==1（scattering）：持续运行，不依赖主目标是否存在
@@ -98,7 +98,7 @@ public class HordeZombieGoal extends Goal {
     public void start() {
         refreshTimer = 0;
         CompoundTag tag = mob.getPersistentData();
-        int state = tag.getInt(HORDE_STATE_KEY);
+        int state = tag.getIntOr(HORDE_STATE_KEY, 0);
         if (state == 1) {
             // 四散状态下不重新锁定攻击目标，避免与四散逃跑逻辑冲突
             mob.setTarget(null);
@@ -131,14 +131,14 @@ public class HordeZombieGoal extends Goal {
     @Override
     public void tick() {
         CompoundTag tag = mob.getPersistentData();
-        int state = tag.getInt(HORDE_STATE_KEY);
+        int state = tag.getIntOr(HORDE_STATE_KEY, 0);
 
         // ===== 四散状态：持续逃离，不攻击 =====
         if (state == 1) {
             mob.setTarget(null);
             // 被打后 HurtByTargetGoal 会重新锁定攻击者报仇，这里清掉防止边逃边打
             mob.setLastHurtByMob(null);
-            mob.setLastHurtByPlayer(null);
+            mob.setLastHurtByPlayer((java.util.UUID) null, 0);
 
             // 阻止原版漫游类 Goal（WaterAvoidingRandomStrollGoal 等，带 MOVE flag）抢占导航。
             // 四散期间导航只能由本 Goal 驱动，否则两个 Goal 互相覆盖 → 走走停停。
@@ -296,7 +296,7 @@ public class HordeZombieGoal extends Goal {
     private static Set<BlockPos> spawnCandidates(Mob mob) {
         CompoundTag tag = mob.getPersistentData();
         if (!tag.contains(HordeSpawner.HORDE_SPAWN_POS_KEY)) return null;
-        BlockPos base = BlockPos.of(tag.getLong(HordeSpawner.HORDE_SPAWN_POS_KEY));
+        BlockPos base = BlockPos.of(tag.getLongOr(HordeSpawner.HORDE_SPAWN_POS_KEY, 0L));
         Set<BlockPos> set = new HashSet<>();
         set.add(base);
         for (int i = 0; i < 6; i++) {

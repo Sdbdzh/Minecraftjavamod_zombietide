@@ -20,8 +20,7 @@ public class ConfigManager {
         // 那时要用它拿存档根目录写 TOML。level::getServer 一定非空，比 ServerLifecycleHooks 可靠。
         ZombietideConfigData.setServerSupplier(level::getServer);
         ZombietideConfigData data = level.getDataStorage().computeIfAbsent(
-                ZombietideConfigData.FACTORY,
-                ZombietideConfigData.ID
+                ZombietideConfigData.TYPE
         );
         // 【v0.2.144】同步日志开关到 ModLog 静态字段（设置页点「应用 / 完成」后随提交生效）
         ModLog.refresh(data.getConfig());

@@ -1,7 +1,10 @@
 package com.enik.zombietide.client.gui.settings.control;
 
+import net.minecraft.client.input.MouseButtonEvent;
+
+
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
@@ -44,7 +47,7 @@ public class FlatButton extends AbstractWidget {
     }
 
     @Override
-    protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         if (!this.visible) return;   // 【v0.2.175】本按钮由设置页手动 render，需自己挡不可见态
         int x = getX();
         int y = getY();
@@ -69,12 +72,15 @@ public class FlatButton extends AbstractWidget {
         Minecraft mc = Minecraft.getInstance();
         Component label = label();
         int tw = mc.font.width(label);
-        g.drawString(mc.font, label,
+        g.text(mc.font, label,
                 x + (w - tw) / 2, y + (h - 8) / 2 + 1, textColor, false);
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         if (button != 0 || !this.active || !this.visible || !isMouseOver(mouseX, mouseY)) return false;
         this.onPress.run();
         return true;

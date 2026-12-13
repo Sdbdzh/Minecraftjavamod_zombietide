@@ -6,11 +6,11 @@ import com.enik.zombietide.config.ClientHudConfig;
 import com.enik.zombietide.config.ZombietideConfig;
 import com.enik.zombietide.network.ModMessages;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.villager.Villager;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -161,9 +161,9 @@ public class ZombietideHud {
      * 两层叠起来才是完整脸。用 {@code pose().scale(size/8)} 放大到配置的边长。
      * <p>{@code zombieFaceX == -1} 表示水平居中（屏幕宽度变化时仍居中）。
      */
-    private static void renderZombieFace(GuiGraphics guiGraphics, Minecraft minecraft,
+    private static void renderZombieFace(GuiGraphicsExtractor guiGraphics, Minecraft minecraft,
                                          ZombietideConfig.HudConfig hud, int aliveCount) {
-        net.minecraft.resources.ResourceLocation tex = zombieFaceTexture(minecraft);
+        net.minecraft.resources.Identifier tex = zombieFaceTexture(minecraft);
         if (tex == null) return;
 
         int size = Math.max(8, hud.zombieFaceSize());
@@ -173,7 +173,7 @@ public class ZombietideHud {
         int faceY = hud.zombieFaceY();
 
         // ---- 脸脉冲：增加时放大、减少时缩小，两者都变红（350ms 内 sin 曲线往返） ----
-        long nowMs = net.minecraft.Util.getMillis();
+        long nowMs = System.currentTimeMillis();
         float pulse = 1.0F;
         float red = 0.0F;
         if (facePulseStartMs > 0L) {
@@ -192,27 +192,28 @@ public class ZombietideHud {
         float cy = faceY + size / 2.0F;
         float scl = (size / 8.0F) * pulse;
 
-        guiGraphics.pose().pushPose();
-        guiGraphics.pose().translate(cx, cy, 0);
-        guiGraphics.pose().scale(scl, scl, 1.0F);
-        guiGraphics.pose().translate(-4.0F, -4.0F, 0);   // 8×8 皮肤区域中心
+        guiGraphics.pose().pushMatrix();
+        guiGraphics.pose().translate(cx, cy);
+        guiGraphics.pose().scale(scl, scl);
+        guiGraphics.pose().translate(-4.0F, -4.0F);   // 8×8 皮肤区域中心
+        // 【26.1 迁移】GuiGraphics 的全局 setColor（着色）已移除，blit 也无 color 参数，
+        // 改为在脸部叠加半透明红覆盖：强度随 red 变化，视觉上近似原来的「压绿蓝通道」。
+        guiGraphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
+                tex, 0, 0, 0.0F, 0.0F, 8, 8, 64, 64, 64, 64);    // base layer（脸）
+        guiGraphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
+                tex, 0, 0, 40.0F, 8.0F, 8, 8, 64, 64, 64, 64);   // hat layer（眼睛/嘴/头发）
         if (red > 0.0F) {
-            // 只压绿/蓝通道 → 偏红；alpha 不变
-            guiGraphics.setColor(1.0F, 1.0F - 0.65F * red, 1.0F - 0.65F * red, 1.0F);
+            int alpha = Math.min(180, (int) (0.65F * red * 180.0F));
+            guiGraphics.fill(0, 0, 8, 8, (alpha << 24) | 0x00FF2020);
         }
-        guiGraphics.blit(tex, 0, 0, 8, 8, 8, 8, 64, 64);    // base layer（脸）
-        guiGraphics.blit(tex, 0, 0, 40, 8, 8, 8, 64, 64);   // hat layer（眼睛/嘴/头发）
-        if (red > 0.0F) {
-            guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);   // 必须重置，否则后续绘制全被染色
-        }
-        guiGraphics.pose().popPose();
+        guiGraphics.pose().popMatrix();
 
         // ---- 剩余数量（与脸水平居中） ----
         String text = "§c剩余僵尸：" + aliveCount;
         int tw = minecraft.font.width(text);
         int textX = faceX + (size - tw) / 2;
         int textY = faceY + size + 2;
-        guiGraphics.drawString(minecraft.font, text, textX, textY, 0xFFFFFF, true);
+        guiGraphics.text(minecraft.font, text, textX, textY, 0xFFFFFF, true);
 
         // ---- +/- 符号：出现时最大最亮，随后缩小 + 下坠（先快后慢）+ 变淡，共 1 秒 ----
         if (signStartMs > 0L) {
@@ -231,12 +232,12 @@ public class ZombietideHud {
                 int sw = minecraft.font.width(sign);
                 float ax = textX + tw + 3 + sw / 2.0F;
                 float ay = textY + minecraft.font.lineHeight / 2.0F;
-                guiGraphics.pose().pushPose();
-                guiGraphics.pose().translate(ax, ay + fallY, 0);
-                guiGraphics.pose().scale(scale, scale, 1.0F);
-                guiGraphics.drawString(minecraft.font, sign,
+                guiGraphics.pose().pushMatrix();
+                guiGraphics.pose().translate(ax, ay + fallY);
+                guiGraphics.pose().scale(scale, scale);
+                guiGraphics.text(minecraft.font, sign,
                         (int) (-sw / 2.0F), (int) (-minecraft.font.lineHeight / 2.0F), color, true);
-                guiGraphics.pose().popPose();
+                guiGraphics.pose().popMatrix();
             }
         }
     }
@@ -247,7 +248,7 @@ public class ZombietideHud {
      * 实际内容由资源管理器按材质包优先级解析——所以玩家装了僵尸材质包，
      * 这里画出来的就是材质包的脸，无需特殊处理。
      */
-    private static net.minecraft.world.entity.monster.Zombie faceProbe;
+    private static net.minecraft.world.entity.monster.zombie.Zombie faceProbe;
 
     // ==================== 僵尸数量变化动画（v0.2.183） ====================
 
@@ -278,16 +279,17 @@ public class ZombietideHud {
     }
 
     /** 取僵尸脸的贴图路径（失败返回 null）；实体只构造一次 */
-    private static net.minecraft.resources.ResourceLocation zombieFaceTexture(
+    private static net.minecraft.resources.Identifier zombieFaceTexture(
             net.minecraft.client.Minecraft mc) {
         if (mc.level == null) return null;
         if (faceProbe == null) {
-            faceProbe = new net.minecraft.world.entity.monster.Zombie(
+            faceProbe = new net.minecraft.world.entity.monster.zombie.Zombie(
                     net.minecraft.world.entity.EntityType.ZOMBIE, mc.level);
         }
         var renderer = mc.getEntityRenderDispatcher().getRenderer(faceProbe);
         if (renderer == null) return null;
-        return renderer.getTextureLocation(faceProbe);
+        // 【26.1 迁移】EntityRenderer.getTextureLocation 已移除（渲染状态化），僵尸脸纹理直接硬编码
+        return net.minecraft.resources.Identifier.withDefaultNamespace("textures/entity/zombie/zombie.png");
     }
 
     /** 【v0.2.179】当前是否处于 HUD 位置编辑的示例模式（氛围系统据此暂停） */
@@ -520,7 +522,7 @@ public class ZombietideHud {
      * @param guiGraphics GUI 绘图上下文
      * @param minecraft   客户端实例
      */
-    public static void render(GuiGraphics guiGraphics, Minecraft minecraft) {
+    public static void render(GuiGraphicsExtractor guiGraphics, Minecraft minecraft) {
         if (minecraft.level == null || minecraft.player == null) return;
         // F1 隐藏 GUI 时一并隐藏（原版 HUD 层用 () -> !options.hideGui 控制，自定义 HUD 需自己判断）
         if (minecraft.options.hideGui) return;
@@ -573,11 +575,11 @@ public class ZombietideHud {
         } else {
             dayText = "DAY --";
         }
-        guiGraphics.pose().pushPose();
-        guiGraphics.pose().scale(dayScale, dayScale, 1.0f);
-        guiGraphics.drawString(minecraft.font, dayText,
+        guiGraphics.pose().pushMatrix();
+        guiGraphics.pose().scale(dayScale, dayScale);
+        guiGraphics.text(minecraft.font, dayText,
                 (int)(x / dayScale), (int)(y / dayScale), dayColor);
-        guiGraphics.pose().popPose();
+        guiGraphics.pose().popMatrix();
 
         // 【v0.2.138】DAY X 次行：血债 / 存活尸潮僵尸数。
         // 只在有意义时显示：血债>0 或 波次中；都为 0/非波次时保持极简（只有 DAY X）。
@@ -590,7 +592,7 @@ public class ZombietideHud {
         boolean showDebt = ClientHudConfig.showDebt() && debt > 0 && !waveActive;
         if (showDebt) {
             int subY = y + Math.round(10 * dayScale);
-            guiGraphics.drawString(minecraft.font, "§c血债 " + debt, x, subY, 0xFFFFFF, false);
+            guiGraphics.text(minecraft.font, "§c血债 " + debt, x, subY, 0xFFFFFF, false);
         }
 
         // ==================== 僵尸脸部件（v0.2.182） ====================
@@ -610,7 +612,7 @@ public class ZombietideHud {
             lastAliveUuid = playerUuid;
             lastAliveCount = alive;
         } else if (lastAliveCount >= 0 && alive != lastAliveCount) {
-            long nowMs = net.minecraft.Util.getMillis();
+            long nowMs = System.currentTimeMillis();
             facePulseStartMs = nowMs;
             signStartMs = nowMs;
             facePulseDir = alive > lastAliveCount ? 1 : -1;
@@ -734,16 +736,16 @@ public class ZombietideHud {
 
                 // 【v0.2.91】三段独立绘制（颜色不同），用 font.width 推进光标。
                 // 空格计入前一段宽度，避免相邻段重叠。
-                guiGraphics.pose().pushPose();
-                guiGraphics.pose().scale(villagerScale, villagerScale, 1.0f);
+                guiGraphics.pose().pushMatrix();
+                guiGraphics.pose().scale(villagerScale, villagerScale);
                 int cursorX = (int) (villagerX / villagerScale);
                 int rowY = (int) ((villagerY + rowOffset * (rowCount + 1)) / villagerScale);
-                guiGraphics.drawString(minecraft.font, professionSegment, cursorX, rowY, 0xFFFFFF);
+                guiGraphics.text(minecraft.font, professionSegment, cursorX, rowY, 0xFFFFFF);
                 cursorX += minecraft.font.width(professionSegment + " ");
-                guiGraphics.drawString(minecraft.font, dayPartSegment, cursorX, rowY, daySegmentColor);
+                guiGraphics.text(minecraft.font, dayPartSegment, cursorX, rowY, daySegmentColor);
                 cursorX += minecraft.font.width(dayPartSegment + " ");
-                guiGraphics.drawString(minecraft.font, distSegment, cursorX, rowY, 0xFFFFFF);
-                guiGraphics.pose().popPose();
+                guiGraphics.text(minecraft.font, distSegment, cursorX, rowY, 0xFFFFFF);
+                guiGraphics.pose().popMatrix();
                 rowCount++;
             }
         }
@@ -769,7 +771,7 @@ public class ZombietideHud {
     }
 
     /** 绘制 mod info 常驻屏幕信息（右上角，实时刷新，内容与 debug info 逐区对应） */
-    private static void drawModInfoOverlay(GuiGraphics guiGraphics, Minecraft minecraft, ZombietideConfig config, int modDay) {
+    private static void drawModInfoOverlay(GuiGraphicsExtractor guiGraphics, Minecraft minecraft, ZombietideConfig config, int modDay) {
         // 必须用 GUI 缩放后的宽度：drawString 用的是 GUI 坐标，用物理像素宽度会把面板推到屏幕外。
         // 宽度取 360：配置摘要在「随机间隔」模式下（如 5~9天(随机)）文字最宽，280 会被右侧裁掉。
         // Math.max 保证窄屏时贴左边，不会因为负数坐标画到屏幕外。
@@ -785,13 +787,13 @@ public class ZombietideHud {
         UUID playerUuid = player.getUUID();
 
         // 标题
-        guiGraphics.drawString(minecraft.font, "§r§c§l尸潮 实时信息§r", startX, startY, 0xFFFFFF);
+        guiGraphics.text(minecraft.font, "§r§c§l尸潮 实时信息§r", startX, startY, 0xFFFFFF);
         lineCount++;
 
         // --- 配置摘要（与 debug info 的「配置摘要」区字段一致；间隔在各目标区单独显示）---
-        guiGraphics.drawString(minecraft.font, "§b--- 配置摘要 ---", startX, startY + lineCount * lineHeight, 0xFFFFFF);
+        guiGraphics.text(minecraft.font, "§b--- 配置摘要 ---", startX, startY + lineCount * lineHeight, 0xFFFFFF);
         lineCount++;
-        guiGraphics.drawString(minecraft.font, "§e玩家尸潮: §f" + (config.playerHordeEnabled() ? "§a开启" : "§c关闭")
+        guiGraphics.text(minecraft.font, "§e玩家尸潮: §f" + (config.playerHordeEnabled() ? "§a开启" : "§c关闭")
                 + " §e村民尸潮: §f" + (config.villagerHordeEnabled() ? "§a开启" : "§c关闭")
                 + " §e全局上限: §f" + config.globalCap()
                 + " §e血债模式: §f" + config.debtMode(), startX, startY + lineCount * lineHeight, 0xFFFFFF);
@@ -805,12 +807,12 @@ public class ZombietideHud {
         boolean playerWaveActive = Boolean.TRUE.equals(syncedWaveActive.get(playerUuid));
         int playerDebt = syncedDebt.getOrDefault(playerUuid, 0);
 
-        guiGraphics.drawString(minecraft.font, "§b--- 玩家尸潮 ---", startX, startY + lineCount * lineHeight, 0xFFFFFF);
+        guiGraphics.text(minecraft.font, "§b--- 玩家尸潮 ---", startX, startY + lineCount * lineHeight, 0xFFFFFF);
         lineCount++;
-        guiGraphics.drawString(minecraft.font, "§e玩家名: §f" + player.getScoreboardName()
+        guiGraphics.text(minecraft.font, "§e玩家名: §f" + player.getScoreboardName()
                 + " §eUUID: §f" + player.getStringUUID(), startX, startY + lineCount * lineHeight, 0xFFFFFF);
         lineCount++;
-        guiGraphics.drawString(minecraft.font, "§eModDay: §f" + pModDay + "天"
+        guiGraphics.text(minecraft.font, "§eModDay: §f" + pModDay + "天"
                 + (playerHordeDay ? " §c§l←尸潮日" : "")
                 + " §e间隔: §f" + intervalText(config, false)
                 + " §e血债: §f" + playerDebt
@@ -818,7 +820,7 @@ public class ZombietideHud {
         lineCount++;
 
         // --- 村民尸潮（字段与 debug info 的「村民尸潮」区一致，每个村民两行）---
-        guiGraphics.drawString(minecraft.font, "§b--- 村民尸潮 ---", startX, startY + lineCount * lineHeight, 0xFFFFFF);
+        guiGraphics.text(minecraft.font, "§b--- 村民尸潮 ---", startX, startY + lineCount * lineHeight, 0xFFFFFF);
         lineCount++;
 
         double playerX = player.getX(), playerY = player.getY(), playerZ = player.getZ();
@@ -843,12 +845,12 @@ public class ZombietideHud {
             boolean vHordeDay = Boolean.TRUE.equals(villagerHordeDayMap.get(entry.getKey()));
             boolean vWaveActive = villagerWaveActive.getOrDefault(entry.getKey(), false);
 
-            guiGraphics.drawString(minecraft.font, "§e职业名: §f" + prof
+            guiGraphics.text(minecraft.font, "§e职业名: §f" + prof
                     + " §eUUID: §f" + entry.getKey()
                     + " §e坐标: §f" + (int) Math.floor(pos[0]) + "," + (int) Math.floor(pos[1]) + "," + (int) Math.floor(pos[2]),
                     startX, startY + lineCount * lineHeight, 0xFFFFFF);
             lineCount++;
-            guiGraphics.drawString(minecraft.font, "§eModDay: §f" + vModDay + "天"
+            guiGraphics.text(minecraft.font, "§eModDay: §f" + vModDay + "天"
                     + (vHordeDay ? " §c§l←尸潮日" : "")
                     + " §e间隔: §f" + intervalText(config, true)
                     + " §e进行中: §f" + (vWaveActive ? "§a是" : "§c否"),
@@ -857,19 +859,19 @@ public class ZombietideHud {
             villagerShown++;
         }
         if (villagerShown == 0) {
-            guiGraphics.drawString(minecraft.font, "§7(当前世界无村民)", startX, startY + lineCount * lineHeight, 0xFFFFFF);
+            guiGraphics.text(minecraft.font, "§7(当前世界无村民)", startX, startY + lineCount * lineHeight, 0xFFFFFF);
             lineCount++;
         }
 
         // --- 全局统计 ---
-        guiGraphics.drawString(minecraft.font, "§b--- 全局统计 ---", startX, startY + lineCount * lineHeight, 0xFFFFFF);
+        guiGraphics.text(minecraft.font, "§b--- 全局统计 ---", startX, startY + lineCount * lineHeight, 0xFFFFFF);
         lineCount++;
-        guiGraphics.drawString(minecraft.font, "§e存活尸潮僵尸: §f" + syncedAliveHordeZombies.getOrDefault(playerUuid, 0)
+        guiGraphics.text(minecraft.font, "§e存活尸潮僵尸: §f" + syncedAliveHordeZombies.getOrDefault(playerUuid, 0)
                 + " §e活跃玩家尸潮: §f" + syncedActivePlayerHordes.getOrDefault(playerUuid, 0)
                 + " §e活跃村民尸潮: §f" + syncedActiveVillagerHordes.getOrDefault(playerUuid, 0)
                 + " §e全局僵尸上限: §f" + config.globalCap(), startX, startY + lineCount * lineHeight, 0xFFFFFF);
         lineCount++;
-        guiGraphics.drawString(minecraft.font, "§e血债上限: §f" + config.debtCap() + " 只"
+        guiGraphics.text(minecraft.font, "§e血债上限: §f" + config.debtCap() + " 只"
                 + " §e自然生成屏蔽: §f" + (config.blockNaturalSpawn() ? "§a开启" : "§c关闭")
                 + " §e阳光燃烧: §f" + (config.daylightBurn() ? "§a开启" : "§c关闭"), startX, startY + lineCount * lineHeight, 0xFFFFFF);
     }

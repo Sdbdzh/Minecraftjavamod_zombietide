@@ -10,11 +10,12 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.saveddata.SavedData;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import net.minecraft.world.level.saveddata.SavedDataType;
 
 /**
  * 村民模组天数世界级调度表（SavedData，Level Data）。
@@ -23,17 +24,10 @@ import java.util.UUID;
 public class VillagerScheduleData extends SavedData {
 
     public static final String ID = "enik_zombietide_villager_schedule";
-    public static final ResourceLocation ID_LOCATION = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+    public static final Identifier ID_LOCATION = net.minecraft.resources.Identifier.fromNamespaceAndPath(
             "enik_zombietide", "villager_schedule");
 
-    public static final SavedData.Factory<VillagerScheduleData> FACTORY = new SavedData.Factory<>(
-            VillagerScheduleData::new,
-            (tag, registries) -> {
-                VillagerScheduleData data = new VillagerScheduleData();
-                data.load(tag, registries);
-                return data;
-            }
-    );
+    // 【26.1 迁移】SavedData.Factory 已移除，改用 SavedDataType + Codec（定义见类末尾）
 
     /** 村民 UUID -> 调度条目（无血债） */
     private final Map<UUID, ScheduleEntry> schedules = new HashMap<>();
@@ -191,7 +185,7 @@ public class VillagerScheduleData extends SavedData {
         return schedules;
     }
 
-    @Override
+    /** 【26.1 迁移】保存已由 CODEC 接管，本方法不再被 SavedData 调用，保留备查。 */
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         CompoundTag schedulesTag = new CompoundTag();
         for (var entry : schedules.entrySet()) {
@@ -209,14 +203,28 @@ public class VillagerScheduleData extends SavedData {
     public void load(CompoundTag tag, HolderLookup.Provider registries) {
         schedules.clear();
         if (tag == null || tag.isEmpty()) return;
-        CompoundTag schedulesTag = tag.getCompound("schedules");
-        for (String key : schedulesTag.getAllKeys()) {
+        CompoundTag schedulesTag = tag.getCompoundOrEmpty("schedules");
+        for (String key : schedulesTag.keySet()) {
             try {
                 UUID uuid = UUID.fromString(key);
-                CompoundTag entryTag = schedulesTag.getCompound(key);
+                CompoundTag entryTag = schedulesTag.getCompoundOrEmpty(key);
                 DataResult<ScheduleEntry> result = ScheduleEntry.CODEC.parse(NbtOps.INSTANCE, entryTag);
                 result.resultOrPartial(EnikZombietide.LOGGER::error).ifPresent(entry -> schedules.put(uuid, entry));
             } catch (IllegalArgumentException ignored) {}
         }
     }
+
+    // ==================== 26.1 持久化（Codec 驱动） ====================
+
+    public static final Codec<VillagerScheduleData> CODEC = Codec.unboundedMap(
+                    net.minecraft.core.UUIDUtil.STRING_CODEC, ScheduleEntry.CODEC)
+            .xmap(m -> {
+                VillagerScheduleData d = new VillagerScheduleData();
+                d.schedules.putAll(m);
+                return d;
+            }, d -> Map.copyOf(d.schedules));
+
+    public static final SavedDataType<VillagerScheduleData> TYPE =
+            new SavedDataType<>(ID_LOCATION, VillagerScheduleData::new, CODEC);
+
 }

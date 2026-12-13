@@ -73,6 +73,7 @@ processResources {
 // Ensure Java compilation and resource processing use UTF-8
 tasks.withType(JavaCompile) {
     options.encoding = 'UTF-8'
+    options.compilerArgs << '-Xmaxerrs' << '500' << '-Xmaxwarns' << '500'
 }
 
 compileJava.options.encoding = 'UTF-8'

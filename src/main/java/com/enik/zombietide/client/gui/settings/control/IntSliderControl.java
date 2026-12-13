@@ -1,7 +1,10 @@
 package com.enik.zombietide.client.gui.settings.control;
 
+import net.minecraft.client.input.MouseButtonEvent;
+
+
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
@@ -102,7 +105,7 @@ public class IntSliderControl extends AbstractWidget {
 
     // ---------- 【v0.2.193】数值区命中与编辑状态 ----------
 
-    /** 数值文字保留区左边界（与 renderWidget 的右对齐绘制一致） */
+    /** 数值文字保留区左边界（与 extractWidgetRenderState 的右对齐绘制一致） */
     public int valueAreaLeft() {
         return getX() + getWidth() - VALUE_W;
     }
@@ -180,7 +183,8 @@ public class IntSliderControl extends AbstractWidget {
     // ---------- 【v0.2.193】内联编辑的键盘输入 ----------
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        int keyCode = event.key();
         if (!editing) return false;
         if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER
                 || keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) {
@@ -201,7 +205,8 @@ public class IntSliderControl extends AbstractWidget {
     }
 
     @Override
-    public boolean charTyped(char c, int modifiers) {
+    public boolean charTyped(net.minecraft.client.input.CharacterEvent event) {
+        char c = (char) event.codepoint();
         if (!editing) return false;
         if (Character.isDigit(c) && editBuffer.length() < 9) {
             editBuffer += c;
@@ -211,7 +216,7 @@ public class IntSliderControl extends AbstractWidget {
     }
 
     @Override
-    protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         int cy = getY() + getHeight() / 2;
         int tw = trackWidth();
         // 轨道底色
@@ -230,18 +235,21 @@ public class IntSliderControl extends AbstractWidget {
             String shown = editBuffer.isEmpty() ? "0" : editBuffer;
             int tw2 = mc.font.width(shown);
             int tx = getX() + getWidth() - tw2;
-            g.drawString(mc.font, shown, tx, textY, 0xFFFFD24D, false);
-            if ((net.minecraft.Util.getMillis() / 500L) % 2L == 0L) {
+            g.text(mc.font, shown, tx, textY, 0xFFFFD24D, false);
+            if ((System.currentTimeMillis() / 500L) % 2L == 0L) {
                 g.fill(tx + tw2 + 1, textY - 1, tx + tw2 + 2, textY + 9, 0xFFFFD24D);
             }
         } else {
             String txt = String.valueOf(value);
-            g.drawString(mc.font, txt, getX() + getWidth() - mc.font.width(txt), textY, 0xFFFFFF, false);
+            g.text(mc.font, txt, getX() + getWidth() - mc.font.width(txt), textY, 0xFFFFFF, false);
         }
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         if (button != 0 || !this.active || !this.visible || !isMouseOver(mouseX, mouseY)) return false;
 
         // 【v0.2.193】编辑中：点击即提交并吞掉，不进入拖动
@@ -252,7 +260,7 @@ public class IntSliderControl extends AbstractWidget {
 
         // 【v0.2.193】数值区：双击进入内联编辑；单击只记录（不跳转轨道，避免误把值推到最大）
         if (isOverValue(mouseX, mouseY)) {
-            long now = net.minecraft.Util.getMillis();
+            long now = System.currentTimeMillis();
             boolean dbl = now - lastValueClickMs < DOUBLE_CLICK_MS
                     && Math.abs((int) mouseX - lastValueClickX) <= DOUBLE_CLICK_TOL
                     && Math.abs((int) mouseY - lastValueClickY) <= DOUBLE_CLICK_TOL;
@@ -264,7 +272,14 @@ public class IntSliderControl extends AbstractWidget {
         }
 
         this.dragging = true;
-        this.fineDrag = net.minecraft.client.gui.screens.Screen.hasShiftDown();
+        // 【26.1 迁移】Screen.hasShiftDown() 静态方法已移除，改用 InputConstants 直查 GLFW
+        this.fineDrag = net.minecraft.client.Minecraft.getInstance().getWindow() != null
+                && (com.mojang.blaze3d.platform.InputConstants.isKeyDown(
+                        net.minecraft.client.Minecraft.getInstance().getWindow(),
+                        org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SHIFT)
+                || com.mojang.blaze3d.platform.InputConstants.isKeyDown(
+                        net.minecraft.client.Minecraft.getInstance().getWindow(),
+                        org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_SHIFT));
         this.dragStartX = (int) mouseX;
         this.dragStartValue = this.value;
         // 点击轨道直接跳转（精调模式下不跳转，避免起手就把值推走）
@@ -275,7 +290,10 @@ public class IntSliderControl extends AbstractWidget {
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         if (!this.dragging || button != 0) return false;
         if (this.fineDrag) {
             // 精调：按位移比例缩放，约 1/7 灵敏度
@@ -290,7 +308,10 @@ public class IntSliderControl extends AbstractWidget {
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+    public boolean mouseReleased(MouseButtonEvent event) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         if (!this.dragging) return false;
         this.dragging = false;
         // 【v0.2.161 修 #302】apply 内部会与 committedValue 比较，值未变则不重复提交

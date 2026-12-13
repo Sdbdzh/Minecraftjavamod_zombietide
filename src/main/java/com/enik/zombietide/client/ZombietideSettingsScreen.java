@@ -1,5 +1,8 @@
 package com.enik.zombietide.client;
 
+import net.minecraft.client.input.MouseButtonEvent;
+
+
 import com.enik.zombietide.EnikZombietide;
 import com.enik.zombietide.client.gui.settings.OptionEntry;
 import com.enik.zombietide.client.gui.settings.OptionScope;
@@ -15,10 +18,9 @@ import com.enik.zombietide.config.ZombietideConfig;
 import com.enik.zombietide.network.ModMessages;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.Util;
 import net.minecraft.client.resources.language.I18n;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.Identifier;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Checkbox;
 import net.minecraft.client.gui.components.EditBox;
@@ -142,8 +144,8 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
     private static final int SCROLLBAR_GAP = 4;
     // ==================== 背景壁纸 ====================
     /** 壁纸纹理（完整资源路径；SimpleTexture 不做前缀/后缀转换）。图片为 rgb24，无 alpha 通道。 */
-    private static final ResourceLocation BG_TEXTURE =
-            ResourceLocation.fromNamespaceAndPath(EnikZombietide.MODID, "textures/gui/settings_bg.png");
+    private static final Identifier BG_TEXTURE =
+            Identifier.fromNamespaceAndPath(EnikZombietide.MODID, "textures/gui/settings_bg.png");
     /** 原始图片尺寸：5504×1112 的宽幅长图（超分辨率版，比例与旧版 1376×278 一致） */
     private static final int BG_TEX_W = 5504;
     private static final int BG_TEX_H = 1112;
@@ -160,8 +162,8 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
      * <p>原始 2311×335 大图在入包前已等比压到 1024×156，避免几 MB 的图直接进 jar；
      * 背景为透明（RGBA），叠在壁纸上不会出现方形色块。
      */
-    private static final ResourceLocation COVER_TEXTURE =
-            ResourceLocation.fromNamespaceAndPath(EnikZombietide.MODID, "textures/gui/settings_cover.png");
+    private static final Identifier COVER_TEXTURE =
+            Identifier.fromNamespaceAndPath(EnikZombietide.MODID, "textures/gui/settings_cover.png");
     /** 封面贴图的真实像素尺寸：必须与 settings_cover.png 完全一致，否则采样会错位 */
     private static final int COVER_TEX_W = 1024;
     private static final int COVER_TEX_H = 156;
@@ -457,7 +459,7 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
      *       每帧平滑插值，首次打开/窗口尺寸变化时直接吸附到目标位置。</li>
      * </ul>
      */
-    private void renderWallpaper(GuiGraphics g) {
+    private void renderWallpaper(GuiGraphicsExtractor g) {
         int w = this.width;
         int h = this.height;
 
@@ -494,17 +496,16 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
         float scrollX = Math.max(0.0F, Math.min(maxScroll, this.bgScroll));
         float scrollY = Math.max(0.0F, (drawH - h) / 2.0F); // 垂直居中裁剪
 
-        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-        g.pose().pushPose();
-        g.pose().scale(scale, scale, 1.0F);
-        g.pose().translate(-scrollX / scale, -scrollY / scale, 0.0F);
+        g.pose().pushMatrix();
+        g.pose().scale(scale, scale);
+        g.pose().translate(-scrollX / scale, -scrollY / scale);
         // 整张纹理按 pose 的 scale 放大；blit 的纹理采样与屏幕区域 1:1，缩放由 pose 完成
-        g.blit(BG_TEXTURE, 0, 0, 0, 0.0F, 0.0F, BG_TEX_W, BG_TEX_H, BG_TEX_W, BG_TEX_H);
-        g.pose().popPose();
+        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, BG_TEXTURE, 0, 0, 0.0F, 0.0F, BG_TEX_W, BG_TEX_H, BG_TEX_W, BG_TEX_H);
+        g.pose().popMatrix();
     }
 
     @Override
-    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
         // 【v0.2.158】实时同步外部变化：权限升降 / 服务端广播新配置（如 OP 改了村民列表开关）
         // 都会改变「可见行集合」。侧栏每帧现算所以会变，但右侧控件只在 rebuild 时生成——
         // 必须在这里比对并重建，否则会出现「页签已变、右侧仍是旧权限的内容」。
@@ -524,7 +525,7 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
             // 普通玩家只有 HUD/氛围两页（纯本机），服务端配置对他们没有意义，不该被打扰。
             if (!mine && canWorldConfig()) {
                 this.bannerText = tr("zombietide.settings.banner.server_synced");
-                this.bannerUntilMs = Util.getMillis() + 5000L;
+                this.bannerUntilMs = System.currentTimeMillis() + 5000L;
                 this.rebuildWidgets();
             }
         }
@@ -541,22 +542,22 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
         this.renderWallpaper(guiGraphics);
 
         // 标题固定在顶栏上部（y=16），下方留给两行常驻提示
-        guiGraphics.drawCenteredString(this.font, this.title, this.width / 2, 16, 0xFFFFFF);
+        guiGraphics.centeredText(this.font, this.title, this.width / 2, 16, 0xFFFFFF);
 
         // 【v0.2.194】常驻操作提示：原先只藏在 tooltip 第三行，玩家根本不知道有滚轮微调与双击输入。
         // 现在固定显示在标题下方，内容区整体下移（CONTENT_TOP 已同步加大）。
         int hintX = contentLeft() + LABEL_PAD;
-        guiGraphics.drawString(this.font,
+        guiGraphics.text(this.font,
                 Component.literal("§8" + tr("zombietide.settings.tooltip.number_hint")),
                 hintX, 36, 0xFFFFFF, false);
-        guiGraphics.drawString(this.font,
+        guiGraphics.text(this.font,
                 Component.literal("§8" + tr("zombietide.settings.tooltip.reset_hint")),
                 hintX, 48, 0xFFFFFF, false);
 
         // 【v0.2.137】左上角权限标识：房主 / OP N / 普通玩家
         int permissionX = 8;
         int permissionY = 16;   // 【v0.2.194】与标题同高：不能再用 CONTENT_TOP 推算（加高后会掉到提示行上）
-        guiGraphics.drawString(this.font,
+        guiGraphics.text(this.font,
                 Component.literal(com.enik.zombietide.network.ClientPermission.label()),
                 permissionX, permissionY, 0xFFFFFF, false);
 
@@ -564,7 +565,7 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
         if (this.searchBox != null) {
             // 搜索框垂直居中于顶栏
             this.searchBox.setY((CONTENT_TOP - 16) / 2);
-            this.searchBox.render(guiGraphics, mouseX, mouseY, partialTick);
+            this.searchBox.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
         }
 
         int scissorTop = CONTENT_TOP;
@@ -603,10 +604,10 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
                 guiGraphics.fill(ix, iy, ix + iw, iy + ih, 0x26FFFFFF);
             }
 
-            guiGraphics.drawString(this.font, (selected ? "§f§l" : "§7") + tr(cat.key()),
+            guiGraphics.text(this.font, (selected ? "§f§l" : "§7") + tr(cat.key()),
                     ix + 10, iy + 7, 0xFFFFFF, false);
             String cnt = String.valueOf(optionCountOf(cat));
-            guiGraphics.drawString(this.font, "§8" + cnt,
+            guiGraphics.text(this.font, "§8" + cnt,
                     ix + iw - 9 - this.font.width(cnt), iy + 7, 0xFFFFFF, false);
         }
         guiGraphics.disableScissor();
@@ -624,8 +625,8 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
 
         if (scissorBottom > scissorTop) {
             guiGraphics.enableScissor(contentLeft() - 8, scissorTop, this.width - 8, scissorBottom);
-            guiGraphics.pose().pushPose();
-            guiGraphics.pose().translate(0.0F, -this.scrollOffset, 0.0F);
+            guiGraphics.pose().pushMatrix();
+            guiGraphics.pose().translate(0.0F, -this.scrollOffset);
 
             // 【P2 修】悬停高亮：整行淡色底；必须先确认鼠标在内容区，避免侧栏串区
             double contentCy = mouseY + this.scrollOffset;
@@ -662,7 +663,7 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
                     guiGraphics.fill(s.x() - 12, s.y() + 9, s.x() - 2, s.y() + 10, 0x33FFFFFF);
                     guiGraphics.fill(s.x() + textW + 6, s.y() + 9,
                             this.width - 20, s.y() + 10, 0x33FFFFFF);
-                    guiGraphics.drawString(this.font, Component.literal(title),
+                    guiGraphics.text(this.font, Component.literal(title),
                             s.x(), s.y(), 0xFFFFFF, false);
                 }
             }
@@ -670,30 +671,30 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
             // 仅渲染内容控件，不能调用 super.render：
             // Screen.render 内部会再次调用 renderBackground，在 scissor+translate 下重复绘制背景。
             for (Renderable renderable : this.renderables) {
-                renderable.render(guiGraphics, mouseX, mouseY + this.scrollOffset, partialTick);
+                renderable.extractRenderState(guiGraphics, mouseX, mouseY + this.scrollOffset, partialTick);
             }
 
             // 设置名（左对齐，只偏移一次）
             for (LabelData label : this.tabLabels) {
                 int screenY = label.y() - this.scrollOffset;
                 if (screenY + 9 >= scissorTop && screenY <= scissorBottom) {
-                    guiGraphics.drawString(this.font, Component.literal(label.text()),
+                    guiGraphics.text(this.font, Component.literal(label.text()),
                             label.x(), label.y(), 0xFFFFFF, false);
                 }
             }
 
-            guiGraphics.pose().popPose();
+            guiGraphics.pose().popMatrix();
             guiGraphics.disableScissor();
         }
 
         drawScrollBar(guiGraphics);
 
         // 【v0.2.175】页面内横幅（黄色）：替代聊天栏提示，几秒后自动消失
-        if (this.bannerText != null && Util.getMillis() < this.bannerUntilMs) {
+        if (this.bannerText != null && System.currentTimeMillis() < this.bannerUntilMs) {
             int bw = this.font.width(this.bannerText);
             int bx = Math.max(8, (this.width - bw) / 2);
             guiGraphics.fill(bx - 8, 6, bx + bw + 8, 22, 0xAA1A1400);
-            guiGraphics.drawString(this.font, this.bannerText, bx, 10, 0xFFFF55, true);
+            guiGraphics.text(this.font, this.bannerText, bx, 10, 0xFFFF55, true);
         }
 
         // 【v0.2.174】按钮状态每帧按 hasChanges() 刷新（Sodium 的联动语义）
@@ -701,15 +702,15 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
         if (this.resetPageBtn != null) {
             this.resetPageBtn.visible = changed;             // 放弃：有改动才显示
             if (this.resetPageBtn.visible) {
-                this.resetPageBtn.render(guiGraphics, mouseX, mouseY, partialTick);
+                this.resetPageBtn.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
             }
         }
         if (this.applyBtn != null) {
             this.applyBtn.active = changed;                  // 应用：有改动才可用
-            this.applyBtn.render(guiGraphics, mouseX, mouseY, partialTick);
+            this.applyBtn.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
         }
         if (this.doneBtn != null) {
-            this.doneBtn.render(guiGraphics, mouseX, mouseY, partialTick);
+            this.doneBtn.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
         }
 
         // 【P2】悬停提示：描述与详细说明都搬到这里。
@@ -723,7 +724,7 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
                     lines.add(Component.literal("§f" + tr(rb.entry().descKey())));
                     lines.add(Component.literal("§7" + tr(rb.entry().tipKey())));
                     // 【v0.2.194】操作提示已移到顶栏常驻，tooltip 只保留「这项是什么 + 详细说明」
-                    guiGraphics.renderTooltip(this.font, lines,
+                    guiGraphics.setTooltipForNextFrame(this.font, lines,
                             java.util.Optional.empty(), mouseX, mouseY);
                     break;
                 }
@@ -757,7 +758,7 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
      * 这样封面能任意缩小而不会只画出左上角一块（blit 的 width/height 同时参与 UV 计算）。
      * 尺寸随窗口宽度收缩；横向空间不足时继续等比缩小，小到没有意义就整块不画。
      */
-    private void renderCoverAndVersion(GuiGraphics g) {
+    private void renderCoverAndVersion(GuiGraphicsExtractor g) {
         String versionText = tr("zombietide.settings.version") + " " + modVersion();
         int textW = this.font.width(versionText);
 
@@ -786,24 +787,19 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
         int coverY = this.height - COVER_MARGIN_BOTTOM - drawH;
 
         // 封面带 alpha 通道，必须开混合，否则透明区域会渲染成黑块
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-        g.pose().pushPose();
-        g.pose().translate(coverX, coverY, 0.0F);
-        g.pose().scale((float) drawW / COVER_TEX_W, (float) drawH / COVER_TEX_H, 1.0F);
-        g.blit(COVER_TEXTURE, 0, 0, 0, 0.0F, 0.0F, COVER_TEX_W, COVER_TEX_H, COVER_TEX_W, COVER_TEX_H);
-        g.pose().popPose();
-        RenderSystem.disableBlend();
-        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+        g.pose().pushMatrix();
+        g.pose().translate(coverX, coverY);
+        g.pose().scale((float) drawW / COVER_TEX_W, (float) drawH / COVER_TEX_H);
+        g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, COVER_TEXTURE, 0, 0, 0.0F, 0.0F, COVER_TEX_W, COVER_TEX_H, COVER_TEX_W, COVER_TEX_H);
+        g.pose().popMatrix();
 
         // 版本号在封面右侧，与封面垂直居中对齐
         int textX = coverX + drawW + COVER_TEXT_GAP;
         int textY = coverY + (drawH - this.font.lineHeight) / 2;
-        g.drawString(this.font, versionText, textX, textY, 0xFFFFFF, true);
+        g.text(this.font, versionText, textX, textY, 0xFFFFFF, true);
     }
 
-    private void drawScrollBar(GuiGraphics guiGraphics) {
+    private void drawScrollBar(GuiGraphicsExtractor guiGraphics) {
         int vh = viewHeight();
         if (this.contentHeight <= vh || vh <= 0) return;
         int right = this.width - SCROLLBAR_GAP;
@@ -818,7 +814,10 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
     // ==================== 输入 ====================
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         // 【v0.2.193】有滑块正在内联编辑：这次点击只用来「提交并失焦」，不触发其它控件
         for (var child : this.children()) {
             if (child instanceof com.enik.zombietide.client.gui.settings.control.IntSliderControl sl
@@ -830,7 +829,7 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
         // 【P4】搜索框优先命中
         if (this.searchBox != null && isInside(this.searchBox, mouseX, mouseY)) {
             this.setFocused(this.searchBox);
-            this.searchBox.mouseClicked(mouseX, mouseY, button);
+            this.searchBox.mouseClicked(event, false);
             return true;
         }
 
@@ -862,18 +861,18 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
             if (this.resetPageBtn != null && this.resetPageBtn.visible
                     && isInside(this.resetPageBtn, mouseX, mouseY)) {
                 this.setFocused(null);
-                this.resetPageBtn.mouseClicked(mouseX, mouseY, button);
+                this.resetPageBtn.mouseClicked(event, false);
                 return true;
             }
             if (this.applyBtn != null && this.applyBtn.active
                     && isInside(this.applyBtn, mouseX, mouseY)) {
                 this.setFocused(null);
-                this.applyBtn.mouseClicked(mouseX, mouseY, button);
+                this.applyBtn.mouseClicked(event, false);
                 return true;
             }
             if (this.doneBtn != null && isInside(this.doneBtn, mouseX, mouseY)) {
                 this.setFocused(null);
-                this.doneBtn.mouseClicked(mouseX, mouseY, button);
+                this.doneBtn.mouseClicked(event, false);
                 return true;
             }
         }
@@ -891,7 +890,8 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
         }
 
         if (isOverContent(mouseY)) {
-            boolean handled = super.mouseClicked(mouseX, mouseY + this.scrollOffset, button);
+            boolean handled = super.mouseClicked(new MouseButtonEvent(mouseX, mouseY + this.scrollOffset,
+                    new net.minecraft.client.input.MouseButtonInfo(button, 0)), doubleClick);
             flushPendingRebuild();   // 【v0.2.156】必须在 super 之后，避免焦点指向已销毁控件
             if (!handled) this.setFocused(null);
             return handled;
@@ -902,7 +902,10 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         if (this.draggingScrollBar && button == 0) {
             int ms = maxScroll();
             int range = Math.max(0, viewHeight() - thumbHeight());
@@ -914,20 +917,25 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
             return true;
         }
         if (isOverContent(mouseY)) {
-            return super.mouseDragged(mouseX, mouseY + this.scrollOffset, button, dragX, dragY);
+            return super.mouseDragged(new MouseButtonEvent(mouseX, mouseY + this.scrollOffset,
+                    new net.minecraft.client.input.MouseButtonInfo(button, 0)), dragX, dragY);
         }
         return false;
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+    public boolean mouseReleased(MouseButtonEvent event) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+        int button = event.button();
         if (this.draggingScrollBar && button == 0) {
             this.draggingScrollBar = false;
             return true;
         }
         // 【v0.2.161 修 #302】鼠标移出内容区再松手也要转发：否则滑块 dragging 卡住、值不提交。
         // super.mouseReleased 只看控件自身的 dragging 状态，不判 isMouseOver，安全。
-        boolean handled = super.mouseReleased(mouseX, mouseY + this.scrollOffset, button);
+        boolean handled = super.mouseReleased(new MouseButtonEvent(mouseX, mouseY + this.scrollOffset,
+                new net.minecraft.client.input.MouseButtonInfo(button, 0)));
         flushPendingRebuild();   // 【v0.2.156】滑块路径通常无挂起请求，天然不触发
         return handled || isOverContent(mouseY);
     }
@@ -948,8 +956,13 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
             if (isOverContent(mouseY)
                     && child instanceof com.enik.zombietide.client.gui.settings.control.IntSliderControl sl
                     && sl.visible && sl.active && sl.isOverValue(mouseX, contentY)) {
-                sl.nudge(scrollY > 0 ? 1 : -1,
-                        net.minecraft.client.gui.screens.Screen.hasShiftDown());
+                boolean shift = com.mojang.blaze3d.platform.InputConstants.isKeyDown(
+                        net.minecraft.client.Minecraft.getInstance().getWindow(),
+                        org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SHIFT)
+                || com.mojang.blaze3d.platform.InputConstants.isKeyDown(
+                        net.minecraft.client.Minecraft.getInstance().getWindow(),
+                        org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_SHIFT);
+                sl.nudge(scrollY > 0 ? 1 : -1, shift);
                 return true;
             }
         }
@@ -973,22 +986,25 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
     }
 
     @Override
-    public boolean charTyped(char codePoint, int modifiers) {
+    public boolean charTyped(net.minecraft.client.input.CharacterEvent event) {
         // 【P4】搜索框聚焦时接收字符
         if (this.searchBox != null && this.searchBox.isFocused()
-                && this.searchBox.charTyped(codePoint, modifiers)) {
+                && this.searchBox.charTyped(event)) {
             return true;
         }
-        return super.charTyped(codePoint, modifiers);
+        return super.charTyped(event);
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        int keyCode = event.key();
+        int scanCode = event.scancode();
+        int modifiers = event.modifiers();
         // 【v0.2.193】数值内联编辑优先：编辑中的数字/退格/回车/ESC 全部归该滑块，
         // 否则 ESC 会直接「放弃并关闭界面」、回车会被搜索框逻辑吞掉。
         for (var child : this.children()) {
             if (child instanceof com.enik.zombietide.client.gui.settings.control.IntSliderControl sl
-                    && sl.isEditing() && sl.keyPressed(keyCode, scanCode, modifiers)) {
+                    && sl.isEditing() && sl.keyPressed(event)) {
                 return true;
             }
         }
@@ -1011,14 +1027,14 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
                 this.setFocused(null);
                 return true;
             }
-            if (this.searchBox.keyPressed(keyCode, scanCode, modifiers)) return true;
+            if (this.searchBox.keyPressed(event)) return true;
         }
 
         if (keyCode == InputConstants.KEY_ESCAPE) {
             this.onClose();
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
     // ==================== 权限过滤（v0.2.137） ====================
@@ -1551,11 +1567,11 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
     }
 
     private void toast(String msg) {
-        long now = Util.getMillis();
+        long now = System.currentTimeMillis();
         if (now - this.lastToastMs < 800L) return;
         this.lastToastMs = now;
         if (this.minecraft != null && this.minecraft.player != null) {
-            this.minecraft.player.displayClientMessage(Component.literal(msg), false);
+            this.minecraft.player.sendSystemMessage(Component.literal(msg));
         }
     }
 

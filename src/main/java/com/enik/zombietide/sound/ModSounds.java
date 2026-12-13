@@ -6,7 +6,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.game.ClientboundSoundEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.network.protocol.game.ClientboundStopSoundPacket;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
@@ -51,8 +51,8 @@ public final class ModSounds {
 
     /** 音效分类：中文「环境」(AMBIENT)，不是「音乐」(MUSIC)；停止包必须与之保持一致 */
     public static final SoundSource BGM_SOURCE = SoundSource.AMBIENT;
-    public static final ResourceLocation DRONE_ID =
-            ResourceLocation.fromNamespaceAndPath(EnikZombietide.MODID, "horde_drone");
+    public static final Identifier DRONE_ID =
+            Identifier.fromNamespaceAndPath(EnikZombietide.MODID, "horde_drone");
 
     private ModSounds() {
     }
@@ -68,7 +68,7 @@ public final class ModSounds {
     /** @param fixedRange 正数 = 固定半径（超出不闻、范围内恒定）；-1 = 默认可变范围 */
     private static DeferredHolder<SoundEvent, SoundEvent> register(String name, float fixedRange) {
         return SOUNDS.register(name, () -> {
-            ResourceLocation id = ResourceLocation.fromNamespaceAndPath(EnikZombietide.MODID, name);
+            Identifier id = Identifier.fromNamespaceAndPath(EnikZombietide.MODID, name);
             return fixedRange > 0
                     ? SoundEvent.createFixedRangeEvent(id, fixedRange)
                     : SoundEvent.createVariableRangeEvent(id);

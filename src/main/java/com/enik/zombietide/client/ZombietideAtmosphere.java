@@ -3,7 +3,7 @@ package com.enik.zombietide.client;
 import com.enik.zombietide.EnikZombietide;
 import com.enik.zombietide.config.ClientAtmosphereConfig;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.FogRenderer;
+import net.minecraft.client.renderer.fog.FogRenderer;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -190,7 +190,7 @@ public final class ZombietideAtmosphere {
         if (mc.player != null && mc.level != null) {
             // ② 事件层：波次进行中 → 0.35 起，随夜深线性加重到 0.50
             if (ZombietideHud.isWaveActiveFor(mc.player.getUUID())) {
-                long phase = Math.floorMod(mc.level.getDayTime(), 24000L);
+                long phase = Math.floorMod(mc.level.getOverworldClockTime(), 24000L);
                 float t = (phase - EVENT_PHASE_START) / (float) (EVENT_PHASE_END - EVENT_PHASE_START);
                 t = Math.max(0.0F, Math.min(1.0F, t));
                 target = Math.max(target, EVENT_BASE_START + (EVENT_BASE_END - EVENT_BASE_START) * t);
@@ -274,7 +274,7 @@ public final class ZombietideAtmosphere {
     @SubscribeEvent
     public static void onRenderFog(ViewportEvent.RenderFog event) {
         if (!ClientAtmosphereConfig.fogEnabled()) return;
-        if (event.getMode() != FogRenderer.FogMode.FOG_TERRAIN) return;
+        if (event.getType() != net.minecraft.world.level.material.FogType.ATMOSPHERIC) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
         if (!inOverworld(mc)) return;
@@ -288,7 +288,6 @@ public final class ZombietideAtmosphere {
         float targetFar = farForDrive(fogDrive, originalFar);
         event.setNearPlaneDistance(8.0F);
         event.setFarPlaneDistance(originalFar + (targetFar - originalFar) * k);
-        event.setCanceled(true);
     }
 
     /** 触发瞬间的镜头轻微下沉，1 秒内正弦回位。 */
@@ -393,14 +392,30 @@ public final class ZombietideAtmosphere {
      * MC 自带 fillGradient 只做垂直渐变；逐列 fill 有可见竖条纹。
      * 直接塞 4 个顶点（左两个用 leftColor、右两个用 rightColor），插值天然平滑。
      */
-    private static void drawHorizontalGradient(net.minecraft.client.gui.GuiGraphics g,
+    private static void drawHorizontalGradient(net.minecraft.client.gui.GuiGraphicsExtractor g,
                                                int x1, int x2, int y1, int y2,
                                                int leftColor, int rightColor) {
-        var vc = g.bufferSource().getBuffer(net.minecraft.client.renderer.RenderType.gui());
-        var matrix = g.pose().last().pose();
-        vc.addVertex(matrix, (float) x1, (float) y1, 0.0F).setColor(leftColor);
-        vc.addVertex(matrix, (float) x1, (float) y2, 0.0F).setColor(leftColor);
-        vc.addVertex(matrix, (float) x2, (float) y2, 0.0F).setColor(rightColor);
-        vc.addVertex(matrix, (float) x2, (float) y1, 0.0F).setColor(rightColor);
+        // 【26.1 迁移】GuiGraphicsExtractor 已移除立即模式顶点绘制（bufferSource / RenderType / VertexConsumer
+        // 全部删除，改为 RenderPipeline 渲染状态），且新 API 只有垂直渐变 fillGradient。
+        // 这里改为分段竖条 fill 近似水平渐变：段宽 2px，在 1080p 下肉眼不可见。
+        int width = x2 - x1;
+        if (width <= 0) return;
+        int segments = Math.max(1, width / 2);
+        for (int i = 0; i < segments; i++) {
+            float t = (i + 0.5F) / segments;
+            int col = lerpArgb(leftColor, rightColor, t);
+            int sx = x1 + width * i / segments;
+            int ex = x1 + width * (i + 1) / segments;
+            g.fill(sx, y1, ex, y2, col);
+        }
+    }
+
+    /** ARGB 线性插值（供分段渐变用）。 */
+    private static int lerpArgb(int c1, int c2, float t) {
+        int a = (int) (((c1 >>> 24) & 0xFF) + ((((c2 >>> 24) & 0xFF) - ((c1 >>> 24) & 0xFF)) * t));
+        int r = (int) (((c1 >> 16) & 0xFF) + ((((c2 >> 16) & 0xFF) - ((c1 >> 16) & 0xFF)) * t));
+        int gg = (int) (((c1 >> 8) & 0xFF) + ((((c2 >> 8) & 0xFF) - ((c1 >> 8) & 0xFF)) * t));
+        int b = (int) ((c1 & 0xFF) + (((c2 & 0xFF) - (c1 & 0xFF)) * t));
+        return (a << 24) | (r << 16) | (gg << 8) | b;
     }
 }

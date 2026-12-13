@@ -20,17 +20,17 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.SpawnGroupData;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
-import net.minecraft.world.entity.monster.Drowned;
-import net.minecraft.world.entity.monster.Husk;
-import net.minecraft.world.entity.monster.Stray;
-import net.minecraft.world.entity.monster.Zombie;
-import net.minecraft.world.entity.monster.ZombieVillager;
-import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.monster.zombie.Drowned;
+import net.minecraft.world.entity.monster.zombie.Husk;
+import net.minecraft.world.entity.monster.skeleton.Stray;
+import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.entity.monster.zombie.ZombieVillager;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
@@ -184,11 +184,8 @@ public class HordeSpawner {
         net.minecraft.network.chat.Component targetUuidComp = net.minecraft.network.chat.Component.literal(targetId.toString())
                 .withStyle(net.minecraft.network.chat.Style.EMPTY
                         .withColor(net.minecraft.ChatFormatting.AQUA)
-                        .withClickEvent(new net.minecraft.network.chat.ClickEvent(
-                                net.minecraft.network.chat.ClickEvent.Action.SUGGEST_COMMAND, targetId.toString()))
-                        .withHoverEvent(new net.minecraft.network.chat.HoverEvent(
-                                net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT,
-                                net.minecraft.network.chat.Component.literal("点击填入 UUID"))));
+                        .withClickEvent(new net.minecraft.network.chat.ClickEvent.SuggestCommand(targetId.toString()))
+                        .withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(net.minecraft.network.chat.Component.literal("点击填入 UUID"))));
         net.minecraft.network.chat.Component hordeMsg = net.minecraft.network.chat.Component.literal("[尸潮已触发] ")
                 .append(net.minecraft.network.chat.Component.literal("触发者=")
                         .withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(net.minecraft.ChatFormatting.RED)))
@@ -223,7 +220,7 @@ public class HordeSpawner {
         // 校验目标仍处于当天波次中才恢复；校验不过（波次已结束/跨天）则 remove 自愈。
         var progress = com.enik.zombietide.config.HordeProgressData.get(level);
         if (!progress.getAll().isEmpty()) {
-            long today = level.getDayTime() / 24000L;
+            long today = level.getOverworldClockTime() / 24000L;
             for (var it = progress.getAll().entrySet().iterator(); it.hasNext(); ) {
                 var e = it.next();
                 UUID targetId = e.getKey();
@@ -235,8 +232,7 @@ public class HordeSpawner {
                 boolean stillActive;
                 if (entry.villager()) {
                     var sched = level.getDataStorage().computeIfAbsent(
-                            com.enik.zombietide.config.VillagerScheduleData.FACTORY,
-                            com.enik.zombietide.config.VillagerScheduleData.ID).getScheduleOrNull(targetId);
+                            VillagerScheduleData.TYPE).getScheduleOrNull(targetId);
                     stillActive = sched != null && sched.waveActive() && sched.lastTriggerDay() == (int) today;
                 } else {
                     var player = level.getServer().getPlayerList().getPlayer(targetId);
@@ -289,7 +285,7 @@ public class HordeSpawner {
                 // scatterZombies 每 20 tick 可重扫一次，若它已执行过，本函数不应再产出新僵尸
                 // （新僵尸不会被 23460 的 scatteringZombies 清除，却仍会被 settleDebtAtBurnTime
                 // 计入血债并活到白天；血债唯一结算点是 23460，onDawn 只重置 waveActive，不会二次结算）。
-                long phaseNow = level.getDayTime() % 24000L;
+                long phaseNow = level.getOverworldClockTime() % 24000L;
                 if (phaseNow >= 23460L - config.despawnSeconds() * 20L) {
                     activeHordes.remove(targetId);
                     batchTimer.remove(targetId);
@@ -383,7 +379,7 @@ public class HordeSpawner {
         if (entity == null) return;
         if (!(entity.level() instanceof ServerLevel level)) return;
         CompoundTag tag = entity.getPersistentData();
-        if (!tag.hasUUID(HORDE_TARGET_UUID_KEY)) return;
+        if (!tag.contains(HORDE_TARGET_UUID_KEY)) return;
         UUID uuid = entity.getUUID();
         hordeZombieUuids.remove(uuid);
         scatteringZombies.remove(uuid);
@@ -476,7 +472,7 @@ public class HordeSpawner {
             }
         } else {
             mob = new Zombie(EntityType.ZOMBIE, level);
-            mob.finalizeSpawn(level, level.getCurrentDifficultyAt(target.blockPosition()), MobSpawnType.NATURAL, null);
+            mob.finalizeSpawn(level, level.getCurrentDifficultyAt(target.blockPosition()), EntitySpawnReason.NATURAL, null);
         }
 
         // 玩家尸潮半径直接取配置；villagerHordeRadii 只保存村民尸潮的临时覆盖值
@@ -497,11 +493,11 @@ public class HordeSpawner {
             return false;
         }
 
-        mob.moveTo(feetPos.getX() + 0.5, feetPos.getY(), feetPos.getZ() + 0.5, 0, 0);
+        mob.snapTo(feetPos.getX() + 0.5, feetPos.getY(), feetPos.getZ() + 0.5, 0, 0);
 
         // 标记该僵尸属于这场尸潮（用于黎明清理与血债结算）
         CompoundTag tag = mob.getPersistentData();
-        tag.putUUID(HORDE_TARGET_UUID_KEY, targetId);
+        tag.putString(HORDE_TARGET_UUID_KEY, targetId.toString());
         // 【v0.2.146】波次 ID 改为真正的波次序号（每波自增、唯一）。
         // 旧实现写的是 totalCount（本波总数量），不同波可能撞车（都是 20 只），
         // 导致 last_only 无法区分「本波新增」与「上波残留」。
@@ -530,7 +526,7 @@ public class HordeSpawner {
         maybePlaySpawnCall(level, mob, config);
 
         // 刷怪提醒：记录日志（不再每只僵尸发聊天消息，避免大波次刷屏；波次详情已在 startHorde() 中一次性发送）
-        ModLog.debug("尸潮僵尸生成：目标={} 位置={} 维度={} 半径={}", targetId, spawnPos, level.dimension().location(), radius);
+        ModLog.debug("尸潮僵尸生成：目标={} 位置={} 维度={} 半径={}", targetId, spawnPos, level.dimension().identifier(), radius);
         
         return true;
     }
@@ -600,22 +596,22 @@ public class HordeSpawner {
         // 尸潮实体包括：Zombie、ZombieVillager、Husk、Drowned、Stray（均带有 horde 标记）
         for (var entity : level.getEntities().getAll()) {
             if (entity == null) continue;  // getAll() 在实体并发 discard 时可能返回 null
-            if (!(entity instanceof net.minecraft.world.entity.monster.Zombie ||
-                  entity instanceof net.minecraft.world.entity.monster.ZombieVillager ||
-                  entity instanceof net.minecraft.world.entity.monster.Husk ||
-                  entity instanceof net.minecraft.world.entity.monster.Drowned ||
-                  entity instanceof net.minecraft.world.entity.monster.Stray)) continue;
+            if (!(entity instanceof net.minecraft.world.entity.monster.zombie.Zombie ||
+                  entity instanceof net.minecraft.world.entity.monster.zombie.ZombieVillager ||
+                  entity instanceof net.minecraft.world.entity.monster.zombie.Husk ||
+                  entity instanceof net.minecraft.world.entity.monster.zombie.Drowned ||
+                  entity instanceof net.minecraft.world.entity.monster.skeleton.Stray)) continue;
             CompoundTag tag = entity.getPersistentData();
-            if (!tag.hasUUID(HORDE_TARGET_UUID_KEY)) continue;
+            if (!tag.contains(HORDE_TARGET_UUID_KEY)) continue;
 
-            UUID targetId = tag.getUUID(HORDE_TARGET_UUID_KEY);
+            UUID targetId = java.util.UUID.fromString(tag.getStringOr(HORDE_TARGET_UUID_KEY, ""));
             allHordeTargets.add(targetId);
 
             if (!entity.isAlive()) continue;
 
             // 已进入四散状态（state==1）的僵尸由 23460 的 settleDebtAtBurnTime 统一清除；
             // 黎明这里只做 waveActive 重置，不做存活统计与血债结算（此处不发送任何消息）
-            if (tag.getInt(HORDE_STATE_KEY) == 1) continue;
+            if (tag.getIntOr(HORDE_STATE_KEY, 0) == 1) continue;
 
             survivorCount.merge(targetId, 1, Integer::sum);
         }
@@ -630,14 +626,14 @@ public class HordeSpawner {
         }
 
         // 3. 【BUG9 修复】遍历所有村民，收集 waveActive=true 的村民目标
-        java.util.List<net.minecraft.world.entity.npc.Villager> villagers = new java.util.ArrayList<>();
+        java.util.List<net.minecraft.world.entity.npc.villager.Villager> villagers = new java.util.ArrayList<>();
         for (var entity : level.getEntities().getAll()) {
             if (entity == null) continue;  // getAll() 在实体并发 discard 时可能返回 null
-            if (entity instanceof net.minecraft.world.entity.npc.Villager v) {
+            if (entity instanceof net.minecraft.world.entity.npc.villager.Villager v) {
                 villagers.add(v);
             }
         }
-        for (net.minecraft.world.entity.npc.Villager villager : villagers) {
+        for (net.minecraft.world.entity.npc.villager.Villager villager : villagers) {
             var vData = com.enik.zombietide.attachments.ModAttachments.getVillagerHordeData(villager);
             if (vData.waveActive()) {
                 allHordeTargets.add(villager.getUUID());
@@ -646,12 +642,12 @@ public class HordeSpawner {
 
         // 【v0.1.56】黎明不再累加血债，只重置 waveActive（唯一结算点是 23460）
         // 【当前未使用，保留备查】v0.1.63 议题 #180：此局部变量声明后无读取，保留原行。
-        long today = level.getDayTime() / 24000L;
+        long today = level.getOverworldClockTime() / 24000L;
         com.enik.zombietide.config.PlayerDebtData debtData =
                 com.enik.zombietide.config.PlayerDebtData.get(level);
         // 村民尸潮：按设计不累加血债，只重置 waveActive 并同步 HUD（血债表里没有村民，isKnown=false）
         // 【v0.2.169 修 #403】复用上面已收集的 villagers 列表建映射，避免 O(村民数 × 实体数)
-        Map<UUID, net.minecraft.world.entity.npc.Villager> dawnVillagerMap = new HashMap<>();
+        Map<UUID, net.minecraft.world.entity.npc.villager.Villager> dawnVillagerMap = new HashMap<>();
         for (var v : villagers) {
             dawnVillagerMap.put(v.getUUID(), v);
         }
@@ -660,7 +656,7 @@ public class HordeSpawner {
             // 【v0.2.170 修 #405】改用 findTargetFast：v0.2.169 建了 dawnVillagerMap 却没在这里用，
             // 村民目标仍会走 findTarget 的全实体表兜底，#403 的优化在 onDawn 里等于没生效。
             if (!(findTargetFast(level, targetId, dawnVillagerMap)
-                    instanceof net.minecraft.world.entity.npc.Villager villager)) continue;
+                    instanceof net.minecraft.world.entity.npc.villager.Villager villager)) continue;
             int count = survivorCount.getOrDefault(targetId, 0);
             var vData = com.enik.zombietide.attachments.ModAttachments.getVillagerHordeData(villager);
             villager.setData(com.enik.zombietide.attachments.ModAttachments.VILLAGER_HORDE.get(),
@@ -676,8 +672,8 @@ public class HordeSpawner {
                             ModMessages.extractVillagerRegistryKey(villager),
                             vData.modDay(),
                             villager.getX(), villager.getY(), villager.getZ(), false,
-                            HordeTimer.isHordeDay(villager.getUUID(), vData.modDay(), vData.lastTriggerDay(), config, true, level.getDayTime()),
-                            HordeTimer.hordeProgress(villager.getUUID(), vData.modDay(), vData.lastTriggerDay(), config, true, level.getDayTime()),
+                            HordeTimer.isHordeDay(villager.getUUID(), vData.modDay(), vData.lastTriggerDay(), config, true, level.getOverworldClockTime()),
+                            HordeTimer.hordeProgress(villager.getUUID(), vData.modDay(), vData.lastTriggerDay(), config, true, level.getOverworldClockTime()),
                             HordeTimer.isHordeDay(villager.getUUID(), vData.modDay(), vData.lastTriggerDay(), config, true));
                 }
             }
@@ -702,7 +698,7 @@ public class HordeSpawner {
         // 之前只在「实体已消失/跨维度」时重置调度表，已加载村民的调度条目会一直是 true；
         // 区块重新加载时 onEntityJoinLevel 会把 true 再抄回实体附件 → 白天仍显示「尸潮进行中」。
         com.enik.zombietide.config.VillagerScheduleData schedule = level.getDataStorage().computeIfAbsent(
-                com.enik.zombietide.config.VillagerScheduleData.FACTORY, com.enik.zombietide.config.VillagerScheduleData.ID);
+                com.enik.zombietide.config.VillagerScheduleData.TYPE);
         for (var entry : schedule.getAllSchedules().entrySet()) {
             com.enik.zombietide.config.VillagerScheduleData.ScheduleEntry sched = entry.getValue();
             if (sched.waveActive()) {
@@ -803,22 +799,22 @@ public class HordeSpawner {
                 continue;
             }
             // 尸潮实体包括：Zombie、ZombieVillager、Husk、Drowned、Stray（均带有 horde 标记）
-            if (!(entity instanceof net.minecraft.world.entity.monster.Zombie ||
-                  entity instanceof net.minecraft.world.entity.monster.ZombieVillager ||
-                  entity instanceof net.minecraft.world.entity.monster.Husk ||
-                  entity instanceof net.minecraft.world.entity.monster.Drowned ||
-                  entity instanceof net.minecraft.world.entity.monster.Stray)) continue;
+            if (!(entity instanceof net.minecraft.world.entity.monster.zombie.Zombie ||
+                  entity instanceof net.minecraft.world.entity.monster.zombie.ZombieVillager ||
+                  entity instanceof net.minecraft.world.entity.monster.zombie.Husk ||
+                  entity instanceof net.minecraft.world.entity.monster.zombie.Drowned ||
+                  entity instanceof net.minecraft.world.entity.monster.skeleton.Stray)) continue;
             if (!entity.isAlive()) continue;
 
             CompoundTag tag = entity.getPersistentData();
-            if (!tag.hasUUID(HORDE_TARGET_UUID_KEY)) continue;
+            if (!tag.contains(HORDE_TARGET_UUID_KEY)) continue;
 
-            UUID targetId = tag.getUUID(HORDE_TARGET_UUID_KEY);
+            UUID targetId = java.util.UUID.fromString(tag.getStringOr(HORDE_TARGET_UUID_KEY, ""));
 
             // v0.2.90：四散改走各自出生点（NBT），不再需要 Marker 诱饵。
             // 已经进入四散状态的僵尸：只需跳过「转入四散」的动作（通知/状态/scatteringZombies）。
             // newlyScattered 仍只统计新转入的，防止通知刷屏。
-            if (tag.getInt(HORDE_STATE_KEY) == 1) continue;
+            if (tag.getIntOr(HORDE_STATE_KEY, 0) == 1) continue;
 
             scatterTargets.add(targetId);
             scatterCountByTarget.merge(targetId, 1, Integer::sum);
@@ -883,7 +879,7 @@ public class HordeSpawner {
         // 【t37 修复】四散开始时重置目标 waveActive=false，避免 debug info 始终显示“进行中”。
         // 调用时刻不是固定的 23260：由 HordeTimer 按 `23460 - despawnSeconds*20` 触发（默认 10 秒 → 23260）。
         // 【v0.2.169 修 #403】先建一次村民映射，避免每个 target 都兜底扫全实体表
-        Map<UUID, net.minecraft.world.entity.npc.Villager> scatterVillagerMap = buildLoadedVillagerMap(level);
+        Map<UUID, net.minecraft.world.entity.npc.villager.Villager> scatterVillagerMap = buildLoadedVillagerMap(level);
         for (UUID targetId : scatterTargets) {
             var target = findTargetFast(level, targetId, scatterVillagerMap);
             if (target instanceof ServerPlayer player) {
@@ -895,7 +891,7 @@ public class HordeSpawner {
                             ));
                     ModLog.debug("玩家 {} waveActive 已重置为 false（四散完成）", targetId);
                 }
-            } else if (target instanceof net.minecraft.world.entity.npc.Villager villager) {
+            } else if (target instanceof net.minecraft.world.entity.npc.villager.Villager villager) {
                 var vData = com.enik.zombietide.attachments.ModAttachments.getVillagerHordeData(villager);
                 if (vData.waveActive()) {
                     villager.setData(com.enik.zombietide.attachments.ModAttachments.VILLAGER_HORDE.get(),
@@ -911,7 +907,7 @@ public class HordeSpawner {
         // 之前实体存在时只重置附件、不写调度表，导致调度表一直 true；
         // 区块重载时 onEntityJoinLevel 会把 true 抄回附件，白天仍显示「尸潮进行中」。
         VillagerScheduleData schedule = level.getDataStorage().computeIfAbsent(
-                VillagerScheduleData.FACTORY, VillagerScheduleData.ID
+                VillagerScheduleData.TYPE
         );
         for (var entry : schedule.getAllSchedules().entrySet()) {
             UUID villagerUuid = entry.getKey();
@@ -925,7 +921,7 @@ public class HordeSpawner {
                 ));
                 // 2) 若实体已加载，同步重置附件
                 var villagerEntity = findTarget(level, villagerUuid);
-                if (villagerEntity instanceof net.minecraft.world.entity.npc.Villager villager) {
+                if (villagerEntity instanceof net.minecraft.world.entity.npc.villager.Villager villager) {
                     var vData = com.enik.zombietide.attachments.ModAttachments.getVillagerHordeData(villager);
                     if (vData.waveActive()) {
                         villager.setData(com.enik.zombietide.attachments.ModAttachments.VILLAGER_HORDE.get(),
@@ -972,7 +968,7 @@ public class HordeSpawner {
             return com.enik.zombietide.attachments.ModAttachments.getPlayerHordeData(p).waveSeq();
         }
         VillagerScheduleData schedule = level.getDataStorage().computeIfAbsent(
-                VillagerScheduleData.FACTORY, VillagerScheduleData.ID);
+                VillagerScheduleData.TYPE);
         var sched = schedule.getScheduleOrNull(targetId);
         return sched == null ? 0 : sched.waveSeq();
     }
@@ -1034,7 +1030,7 @@ public class HordeSpawner {
     /** 起火时刻血债结算（dayPhase >= 23460，僵尸开始着火，按实时存活数结算血债） */
     public static void settleDebtAtBurnTime(ServerLevel level, ZombietideConfig config) {
         // 【当前未使用，保留备查】v0.1.63 议题 #180：此局部变量声明后无读取，保留原行。
-        long today = level.getDayTime() / 24000L;
+        long today = level.getOverworldClockTime() / 24000L;
         com.enik.zombietide.config.PlayerDebtData debtData =
                 com.enik.zombietide.config.PlayerDebtData.get(level);
         java.util.List<UUID> toSettle = debtData.drainPending();
@@ -1121,8 +1117,8 @@ public class HordeSpawner {
                         entity instanceof Drowned ||
                         entity instanceof Stray)) {
                     CompoundTag tag = entity.getPersistentData();
-                    if (tag.hasUUID(HORDE_TARGET_UUID_KEY)) {
-                        clearedTargets.add(tag.getUUID(HORDE_TARGET_UUID_KEY));
+                    if (tag.contains(HORDE_TARGET_UUID_KEY)) {
+                        clearedTargets.add(java.util.UUID.fromString(tag.getStringOr(HORDE_TARGET_UUID_KEY, "")));
                     }
                     entity.discard();
                     ModLog.debug("四散僵尸 {} 23460 起火时刻同步清除", zombieUuid);
@@ -1162,9 +1158,9 @@ public class HordeSpawner {
                   entity instanceof Stray)) continue;
             if (!entity.isAlive()) continue;
             CompoundTag tag = entity.getPersistentData();
-            if (!tag.hasUUID(HORDE_TARGET_UUID_KEY)) continue;
-            if (!tag.getUUID(HORDE_TARGET_UUID_KEY).equals(targetId)) continue;
-            if (tag.getInt(HORDE_WAVE_ID_KEY) != waveSeq) continue;
+            if (!tag.contains(HORDE_TARGET_UUID_KEY)) continue;
+            if (!java.util.UUID.fromString(tag.getStringOr(HORDE_TARGET_UUID_KEY, "")).equals(targetId)) continue;
+            if (tag.getIntOr(HORDE_WAVE_ID_KEY, 0) != waveSeq) continue;
             count++;
         }
         return count;
@@ -1198,8 +1194,8 @@ public class HordeSpawner {
                   entity instanceof Stray)) continue;
             if (!entity.isAlive()) continue;
             CompoundTag tag = entity.getPersistentData();
-            if (!tag.hasUUID(HORDE_TARGET_UUID_KEY)) continue;
-            if (tag.getUUID(HORDE_TARGET_UUID_KEY).equals(targetId)) {
+            if (!tag.contains(HORDE_TARGET_UUID_KEY)) continue;
+            if (java.util.UUID.fromString(tag.getStringOr(HORDE_TARGET_UUID_KEY, "")).equals(targetId)) {
                 // 起火时刻血债结算：四散状态的僵尸即为幸存者，全部计入
                 count++;
             }
@@ -1222,7 +1218,7 @@ public class HordeSpawner {
      */
     public static void forceClearAllHordes(ServerLevel level, ZombietideConfig config) {
         // 【当前未使用，保留备查】v0.1.63 议题 #180：此局部变量声明后无读取，保留原行。
-        long today = level.getDayTime() / 24000L;
+        long today = level.getOverworldClockTime() / 24000L;
         com.enik.zombietide.config.PlayerDebtData debtData =
                 com.enik.zombietide.config.PlayerDebtData.get(level);
         com.enik.zombietide.config.HordeProgressData progressData =
@@ -1235,16 +1231,16 @@ public class HordeSpawner {
             if (entity == null) continue;  // getAll() 在实体并发 discard 时可能返回 null
             // instanceof Zombie 已覆盖 ZombieVillager / Husk / Drowned（均为其子类）；
             // Stray 不是 Zombie 子类，必须单独列出（防御性保留：当前 createBiomeZombie 不生成 Stray）。
-            if (!(entity instanceof net.minecraft.world.entity.monster.Zombie
-                    || entity instanceof net.minecraft.world.entity.monster.Stray)) continue;
+            if (!(entity instanceof net.minecraft.world.entity.monster.zombie.Zombie
+                    || entity instanceof net.minecraft.world.entity.monster.skeleton.Stray)) continue;
             CompoundTag tag = entity.getPersistentData();
-            if (!tag.hasUUID(HORDE_TARGET_UUID_KEY)) continue;
+            if (!tag.contains(HORDE_TARGET_UUID_KEY)) continue;
             // 【v0.2.162 修 #309】只统计**活着**的：死亡动画中的僵尸（health<=0 但尚未移除，
             // 约 20 tick）会被 getEntities 扫到，若计入幸存者，跳变结算的血债会比 23460 结算虚高
             // （后者在 countHordeZombiesByTarget* 里已过滤 isAlive）。死亡中的实体也不 discard，
             // 让动画自然播完。
             if (!entity.isAlive()) continue;
-            survivorsByTarget.merge(tag.getUUID(HORDE_TARGET_UUID_KEY), 1, Integer::sum);
+            survivorsByTarget.merge(java.util.UUID.fromString(tag.getStringOr(HORDE_TARGET_UUID_KEY, "")), 1, Integer::sum);
             toDiscard.add(entity);
         }
 
@@ -1327,7 +1323,7 @@ public class HordeSpawner {
                             new com.enik.zombietide.attachments.PlayerHordeData(
                                     data.modDay(), clearedDay, data.waveCount(), false));
                 }
-            } else if (target instanceof net.minecraft.world.entity.npc.Villager villager) {
+            } else if (target instanceof net.minecraft.world.entity.npc.villager.Villager villager) {
                 var vData = com.enik.zombietide.attachments.ModAttachments.getVillagerHordeData(villager);
                 if (vData.waveActive()) {
                     // 【v0.2.140】与玩家侧一致：跳变清场记为当天已处理，顺延下一周期
@@ -1390,7 +1386,7 @@ public class HordeSpawner {
 
         // 调度表 waveActive 无条件写回 false（权威数据源，避免区块重载把 true 抄回附件）
         VillagerScheduleData schedule = level.getDataStorage().computeIfAbsent(
-                VillagerScheduleData.FACTORY, VillagerScheduleData.ID);
+                VillagerScheduleData.TYPE);
         for (var entry : schedule.getAllSchedules().entrySet()) {
             UUID villagerUuid = entry.getKey();
             var sched = entry.getValue();
@@ -1415,7 +1411,7 @@ public class HordeSpawner {
                     sched.modDay(), newLastTrigger, sched.waveCount(), false,
                     sched.lastSeenDay(), sched.waveSeq()));
             var villagerEntity = findTarget(level, villagerUuid);
-            if (villagerEntity instanceof net.minecraft.world.entity.npc.Villager villager) {
+            if (villagerEntity instanceof net.minecraft.world.entity.npc.villager.Villager villager) {
                 var vData = com.enik.zombietide.attachments.ModAttachments.getVillagerHordeData(villager);
                 villager.setData(com.enik.zombietide.attachments.ModAttachments.VILLAGER_HORDE.get(),
                         new com.enik.zombietide.attachments.VillagerHordeData(
@@ -1440,14 +1436,12 @@ public class HordeSpawner {
             var targetEntity = findTarget(level, targetId);
             if (targetEntity == null) continue;
 
-            boolean isVillagerTarget = targetEntity instanceof net.minecraft.world.entity.npc.Villager;
+            boolean isVillagerTarget = targetEntity instanceof net.minecraft.world.entity.npc.villager.Villager;
             net.minecraft.network.chat.Component scatterUuid = net.minecraft.network.chat.Component.literal(targetId.toString())
                     .withStyle(net.minecraft.network.chat.Style.EMPTY
                             .withColor(net.minecraft.ChatFormatting.AQUA)
-                            .withClickEvent(new net.minecraft.network.chat.ClickEvent(
-                                    net.minecraft.network.chat.ClickEvent.Action.SUGGEST_COMMAND, targetId.toString()))
-                            .withHoverEvent(new net.minecraft.network.chat.HoverEvent(
-                                    net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT,
+                            .withClickEvent(new net.minecraft.network.chat.ClickEvent.SuggestCommand(targetId.toString()))
+                            .withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(
                                     net.minecraft.network.chat.Component.literal("点击填入 UUID"))));
             net.minecraft.network.chat.Component scatterMsg = net.minecraft.network.chat.Component.literal("[尸潮] 黎明四散！")
                     .withStyle(net.minecraft.network.chat.Style.EMPTY.withColor(net.minecraft.ChatFormatting.RED))
@@ -1523,11 +1517,11 @@ public class HordeSpawner {
      * @param config 配置
      */
     public static void checkNightBeforeWarning(ServerLevel level, ZombietideConfig config) {
-        long dayTime = level.getDayTime() % 24000;
+        long dayTime = level.getOverworldClockTime() % 24000;
         // 黄昏时段：12000-14000（精确一次，防止每 tick 重复）
         if (dayTime < 12000 || dayTime > 14000) return;
 
-        int tickDay = (int)(level.getDayTime() / 24000);
+        int tickDay = (int)(level.getOverworldClockTime() / 24000);
 
         // 检查玩家：今天（模组天数）是否为尸潮日
         if (config.playerHordeEnabled() && config.playerIntervalDays() > 0) {
@@ -1603,7 +1597,7 @@ public class HordeSpawner {
                 mob = new ZombieVillager(EntityType.ZOMBIE_VILLAGER, level);
             }
             // 沼泽已按概率直接确定变体，跳过通用 5% 替换逻辑
-            mob.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.NATURAL, null);
+            mob.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), EntitySpawnReason.NATURAL, null);
             return mob;
         }
         // 其他所有主世界生物群系（含雪原、针叶林、冻原、林地、平原、山地等） → 普通僵尸（5% 概率转僵尸村民）
@@ -1618,7 +1612,7 @@ public class HordeSpawner {
         }
 
         // 应用原版自然生成逻辑：装备、困难模式装备等（对应 Zombie.finalizeSpawn）
-        mob.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.NATURAL, null);
+        mob.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), EntitySpawnReason.NATURAL, null);
 
         return mob;
     }
@@ -1656,9 +1650,9 @@ public class HordeSpawner {
         for (net.minecraft.world.entity.Entity entity : level.getEntities().getAll()) {
             if (entity == null) continue;  // getAll() 在实体并发 discard 时可能返回 null
             if (!entity.isAlive()) continue;   // 【v0.2.162 修 #309】死亡动画中的不算存活
-            if (entity instanceof net.minecraft.world.entity.monster.Zombie
-                    || entity instanceof net.minecraft.world.entity.monster.Stray) {
-                if (entity.getPersistentData().hasUUID("zombietide_horde_target")) {
+            if (entity instanceof net.minecraft.world.entity.monster.zombie.Zombie
+                    || entity instanceof net.minecraft.world.entity.monster.skeleton.Stray) {
+                if (entity.getPersistentData().contains("zombietide_horde_target")) {
                     count++;
                 }
             }
@@ -1675,12 +1669,12 @@ public class HordeSpawner {
         int count = 0;
         for (net.minecraft.world.entity.Entity entity : level.getEntities().getAll()) {
             if (entity == null) continue;
-            if (!(entity instanceof net.minecraft.world.entity.monster.Zombie
-                    || entity instanceof net.minecraft.world.entity.monster.Stray)) continue;
+            if (!(entity instanceof net.minecraft.world.entity.monster.zombie.Zombie
+                    || entity instanceof net.minecraft.world.entity.monster.skeleton.Stray)) continue;
             if (!entity.isAlive()) continue;   // 【v0.2.162 修 #309】与全局版同口径
             CompoundTag tag = entity.getPersistentData();
-            if (!tag.hasUUID(HORDE_TARGET_UUID_KEY)) continue;
-            if (targetId.equals(tag.getUUID(HORDE_TARGET_UUID_KEY))) count++;
+            if (!tag.contains(HORDE_TARGET_UUID_KEY)) continue;
+            if (targetId.equals(java.util.UUID.fromString(tag.getStringOr(HORDE_TARGET_UUID_KEY, "")))) count++;
         }
         return count;
     }
@@ -1702,12 +1696,12 @@ public class HordeSpawner {
         var target = findTarget(level, targetId);   // 只查一次，避免循环内 O(n²)
         for (net.minecraft.world.entity.Entity entity : level.getEntities().getAll()) {
             if (entity == null) continue;  // getAll() 在实体并发 discard 时可能返回 null
-            if (!(entity instanceof net.minecraft.world.entity.monster.Zombie
-                    || entity instanceof net.minecraft.world.entity.monster.Stray)) continue;
+            if (!(entity instanceof net.minecraft.world.entity.monster.zombie.Zombie
+                    || entity instanceof net.minecraft.world.entity.monster.skeleton.Stray)) continue;
             if (!entity.isAlive()) continue;
             CompoundTag tag = entity.getPersistentData();
-            if (!tag.hasUUID(HORDE_TARGET_UUID_KEY)) continue;
-            if (!targetId.equals(tag.getUUID(HORDE_TARGET_UUID_KEY))) continue;
+            if (!tag.contains(HORDE_TARGET_UUID_KEY)) continue;
+            if (!targetId.equals(java.util.UUID.fromString(tag.getStringOr(HORDE_TARGET_UUID_KEY, "")))) continue;
             if (target == null) return entity;   // 目标不在线，随便一只即可
             // 选离目标最近的：叫声从最贴近玩家的僵尸传来，方位感最明确
             double d2 = entity.distanceToSqr(target);
@@ -1753,10 +1747,10 @@ public class HordeSpawner {
                 it.remove();
                 continue;
             }
-            if (entity instanceof net.minecraft.world.entity.monster.Zombie) {
+            if (entity instanceof net.minecraft.world.entity.monster.zombie.Zombie) {
                 // Zombie 已覆盖 ZombieVillager / Husk / Drowned（均为其子类）
                 count++;
-            } else if (entity instanceof net.minecraft.world.entity.monster.Stray) {
+            } else if (entity instanceof net.minecraft.world.entity.monster.skeleton.Stray) {
                 // 防御性保留：当前 createBiomeZombie 不生成 Stray；但若带尸潮标记的 Stray 存在
                 // （其他模组/指令生成），仍需计入全局上限，否则 UUID 会被误删
                 count++;
@@ -1947,7 +1941,7 @@ public class HordeSpawner {
         int count = 0;
         for (var entity : level.getEntities().getAll()) {
             if (entity == null) continue;  // getAll() 在实体并发 discard 时可能返回 null
-            if (entity instanceof net.minecraft.world.entity.npc.Villager villager) {
+            if (entity instanceof net.minecraft.world.entity.npc.villager.Villager villager) {
                 var vData = com.enik.zombietide.attachments.ModAttachments.getVillagerHordeData(villager);
                 if (vData.waveActive()) count++;
             }
@@ -2016,7 +2010,7 @@ public class HordeSpawner {
      */
     private static net.minecraft.world.entity.Entity findTargetFast(
             ServerLevel level, UUID id,
-            Map<UUID, net.minecraft.world.entity.npc.Villager> villagerMap) {
+            Map<UUID, net.minecraft.world.entity.npc.villager.Villager> villagerMap) {
         if (level.getServer() != null) {
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(id);
             if (player != null) {
@@ -2028,11 +2022,11 @@ public class HordeSpawner {
     }
 
     /** 构建已加载村民 UUID -> 实体映射（ServerLevel.getEntity 的 UUID 索引对已加载村民不可靠，须遍历实体表） */
-    private static Map<UUID, net.minecraft.world.entity.npc.Villager> buildLoadedVillagerMap(ServerLevel level) {
-        Map<UUID, net.minecraft.world.entity.npc.Villager> map = new HashMap<>();
+    private static Map<UUID, net.minecraft.world.entity.npc.villager.Villager> buildLoadedVillagerMap(ServerLevel level) {
+        Map<UUID, net.minecraft.world.entity.npc.villager.Villager> map = new HashMap<>();
         for (var entity : level.getEntities().getAll()) {
             if (entity == null) continue;  // getAll() 在实体并发 discard 时可能返回 null
-            if (entity instanceof net.minecraft.world.entity.npc.Villager v && v.isAlive()) {
+            if (entity instanceof net.minecraft.world.entity.npc.villager.Villager v && v.isAlive()) {
                 map.put(v.getUUID(), v);
             }
         }
@@ -2061,7 +2055,7 @@ public class HordeSpawner {
      * 由 {@code HordeTimer} 每 2 秒调用一次，玩家登录时也调用一次。
      */
     public static void reconcileStaleWaves(ServerLevel level, ZombietideConfig config) {
-        int currentDay = (int) (level.getDayTime() / 24000L);
+        int currentDay = (int) (level.getOverworldClockTime() / 24000L);
         Set<UUID> stillActive = new HashSet<>();
         // 【v0.2.139】记录被对账改过 waveActive 的玩家，方法末尾必须重发 HUD 状态。
         // 登录流程是「先 sync 再 reconcile」，此前对账改完不重发 →
@@ -2103,8 +2097,8 @@ public class HordeSpawner {
 
         // 2) 村民：以调度表（权威数据源）为准
         VillagerScheduleData schedule = level.getDataStorage().computeIfAbsent(
-                VillagerScheduleData.FACTORY, VillagerScheduleData.ID);
-        Map<UUID, net.minecraft.world.entity.npc.Villager> loadedVillagers = buildLoadedVillagerMap(level);
+                VillagerScheduleData.TYPE);
+        Map<UUID, net.minecraft.world.entity.npc.villager.Villager> loadedVillagers = buildLoadedVillagerMap(level);
         for (var entry : schedule.getAllSchedules().entrySet()) {
             UUID villagerUuid = entry.getKey();
             var sched = entry.getValue();
@@ -2138,16 +2132,16 @@ public class HordeSpawner {
         // 4) 丢弃目标已失效的孤儿尸潮僵尸
         for (var entity : level.getEntities().getAll()) {
             if (entity == null) continue;  // getAll() 在实体并发 discard 时可能返回 null
-            if (!(entity instanceof net.minecraft.world.entity.monster.Zombie ||
-                  entity instanceof net.minecraft.world.entity.monster.ZombieVillager ||
-                  entity instanceof net.minecraft.world.entity.monster.Husk ||
-                  entity instanceof net.minecraft.world.entity.monster.Drowned ||
-                  entity instanceof net.minecraft.world.entity.monster.Stray)) continue;
+            if (!(entity instanceof net.minecraft.world.entity.monster.zombie.Zombie ||
+                  entity instanceof net.minecraft.world.entity.monster.zombie.ZombieVillager ||
+                  entity instanceof net.minecraft.world.entity.monster.zombie.Husk ||
+                  entity instanceof net.minecraft.world.entity.monster.zombie.Drowned ||
+                  entity instanceof net.minecraft.world.entity.monster.skeleton.Stray)) continue;
             CompoundTag tag = entity.getPersistentData();
-            if (!tag.hasUUID(HORDE_TARGET_UUID_KEY)) continue;
+            if (!tag.contains(HORDE_TARGET_UUID_KEY)) continue;
             // 已进入四散状态（state=1）的僵尸由 settleDebtAtBurnTime 在 23460 统一清除，不在此提前丢弃
-            if (tag.getInt(HORDE_STATE_KEY) == 1) continue;
-            UUID targetId = tag.getUUID(HORDE_TARGET_UUID_KEY);
+            if (tag.getIntOr(HORDE_STATE_KEY, 0) == 1) continue;
+            UUID targetId = java.util.UUID.fromString(tag.getStringOr(HORDE_TARGET_UUID_KEY, ""));
             if (!stillActive.contains(targetId)) {
                 hordeZombieUuids.remove(entity.getUUID());
                 scatteringZombies.remove(entity.getUUID());
@@ -2185,7 +2179,7 @@ public class HordeSpawner {
                                 data.modDay(), data.lastTriggerDay(), data.waveCount(), false));
                 ModLog.debug("玩家 {} waveActive 已重置为 false（尸潮完成）", targetId);
             }
-        } else if (target instanceof net.minecraft.world.entity.npc.Villager villager) {
+        } else if (target instanceof net.minecraft.world.entity.npc.villager.Villager villager) {
             var vData = com.enik.zombietide.attachments.ModAttachments.getVillagerHordeData(villager);
             if (vData.waveActive()) {
                 villager.setData(com.enik.zombietide.attachments.ModAttachments.VILLAGER_HORDE.get(),
@@ -2195,7 +2189,7 @@ public class HordeSpawner {
             }
             // 同步权威调度表：否则区块重载后 onEntityJoinLevel 会把 true 抄回附件
             VillagerScheduleData schedule = level.getDataStorage().computeIfAbsent(
-                    VillagerScheduleData.FACTORY, VillagerScheduleData.ID);
+                    VillagerScheduleData.TYPE);
             if (schedule.getAllSchedules().containsKey(targetId)) {
                 VillagerScheduleData.ScheduleEntry sched = schedule.getScheduleOrNull(targetId);
                 if (sched != null && sched.waveActive()) {
@@ -2235,7 +2229,7 @@ public class HordeSpawner {
             }
         }
         VillagerScheduleData schedule = level.getDataStorage().computeIfAbsent(
-                VillagerScheduleData.FACTORY, VillagerScheduleData.ID);
+                VillagerScheduleData.TYPE);
         for (var e : schedule.getAllSchedules().entrySet()) {
             if (e.getValue().waveActive()) out.add(e.getKey());
         }
@@ -2265,7 +2259,7 @@ public class HordeSpawner {
      *  用于重启兜底：pending 集合随进程重启丢失后，state==1 却已过窗口的僵尸即上一轮漏清残留。
      */
     public static boolean isInScatterWindow(ServerLevel level) {
-        long phase = level.getDayTime() % 24000L;
+        long phase = level.getOverworldClockTime() % 24000L;
         int despawnSeconds = com.enik.zombietide.config.ConfigManager
                 .getConfigData(level).getConfig().despawnSeconds();
         long start = 23460L - despawnSeconds * 20L;
@@ -2279,7 +2273,7 @@ public class HordeSpawner {
         hordeZombieUuids.add(zombieUuid);
         if (state == 1) {
             // 与 scatterZombies 相同的公式：倒计时到起火时刻 23460 移除
-            long dayPhase = level.getDayTime() % 24000L;
+            long dayPhase = level.getOverworldClockTime() % 24000L;
             int ticks = (int)(23460 - dayPhase);
             if (ticks < 1) ticks = 1;
             scatteringZombies.put(zombieUuid, ticks);
@@ -2307,8 +2301,7 @@ public class HordeSpawner {
             }
             // 同步重置村民调度表（触发判定读调度表，权威数据源）
             com.enik.zombietide.config.VillagerScheduleData schedule = level.getDataStorage().computeIfAbsent(
-                    com.enik.zombietide.config.VillagerScheduleData.FACTORY,
-                    com.enik.zombietide.config.VillagerScheduleData.ID);
+                    VillagerScheduleData.TYPE);
             for (var entry : schedule.getAllSchedules().entrySet()) {
                 var sched = entry.getValue();
                 int clearTriggerDay = Math.max(-1, sched.modDay() - 1);
@@ -2317,7 +2310,7 @@ public class HordeSpawner {
                         sched.modDay(), clearTriggerDay, sched.waveCount(), false,
                         sched.lastSeenDay(), sched.waveSeq()));
                 var villagerEntity = findTarget(level, entry.getKey());
-                if (villagerEntity instanceof net.minecraft.world.entity.npc.Villager villager) {
+                if (villagerEntity instanceof net.minecraft.world.entity.npc.villager.Villager villager) {
                     villager.setData(com.enik.zombietide.attachments.ModAttachments.VILLAGER_HORDE.get(),
                             new com.enik.zombietide.attachments.VillagerHordeData(
                                     sched.modDay(), clearTriggerDay, sched.waveCount(), false));

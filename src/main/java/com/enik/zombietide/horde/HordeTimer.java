@@ -15,7 +15,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import java.util.List;
@@ -94,7 +94,7 @@ public class HordeTimer {
         ServerLevel overworld = server.getLevel(Level.OVERWORLD);
         if (overworld == null) return;
 
-        long dayTime = overworld.getDayTime();
+        long dayTime = overworld.getOverworldClockTime();
         long currentGameDay = dayTime / 24000L;
 
         // 首次运行：仅记录基准，不触发任何事件
@@ -270,7 +270,7 @@ public class HordeTimer {
         // 手动触发（/zombietide trigger，可在任意时刻）靠 waveActive 补充——
         // 否则窗口外手动触发时 isHordeDay 恒 false，HUD 不红（村民侧尤其明显）。
         // 波次结束后 waveActive=false，红字自然熄灭，不影响 v0.1.66 的窗口判定。
-        long dayTime = overworld.getDayTime();
+        long dayTime = overworld.getOverworldClockTime();
         boolean playerHordeDay = isHordeDay(player.getUUID(), data.modDay(), data.lastTriggerDay(), config, false, dayTime)
                 || data.waveActive();
         float progress = hordeProgress(player.getUUID(), data.modDay(), data.lastTriggerDay(),
@@ -281,7 +281,7 @@ public class HordeTimer {
                 config, false) || data.waveActive();
         // 【v0.2.141】DAY X 次行的僵尸数必须是「当前玩家自己的」，不是全局统计。
         // 全局数仍保留给 debug overlay 的「全局统计」区。
-        // 【v0.2.197 修 #471】维度必须用 overworld 而不是 player.serverLevel()：
+        // 【v0.2.197 修 #471】维度必须用 overworld 而不是 player.level()：
         // 尸潮僵尸只在主世界生成，玩家进下界/末地后按当前维度扫实体表恒得 0，
         // 而 HUD 的 waveActive 仍为 true → 显示「剩余僵尸：0」但主世界还有僵尸在追。
         int ownAliveZombies = HordeSpawner.countAliveHordeZombiesFor(
@@ -330,7 +330,7 @@ public class HordeTimer {
 
         // 2. 推进所有村民（调度表全量，无论加载与否、无论维度）
         VillagerScheduleData schedule = overworld.getDataStorage().computeIfAbsent(
-                VillagerScheduleData.FACTORY, VillagerScheduleData.ID);
+                VillagerScheduleData.TYPE);
 
         // 构建"当前已加载村民"映射（一次性遍历，替代逐条 getEntity）
         java.util.Map<UUID, Villager> loadedVillagers = buildLoadedVillagerMap(overworld);
@@ -528,7 +528,7 @@ public class HordeTimer {
     private static void checkPlayerHordes(ServerLevel overworld, ZombietideConfig config) {
         if (!config.playerHordeEnabled()) return;
 
-        long dayTime = overworld.getDayTime() % 24000;
+        long dayTime = overworld.getOverworldClockTime() % 24000;
         // 【v0.2.164 修 #323】半开区间 + 四散窗口守卫：剩余时间不足以刷出一批时不开波，
         // 避免「触发标题已发、一只僵尸都没有、waveActive 卡到黎明」的幽灵波。
         if (dayTime < 13000 || dayTime >= 14000 || tooLateToSpawn(config, dayTime)) {
@@ -547,11 +547,11 @@ public class HordeTimer {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             // 守卫：仅主世界 + 非和平
             if (player.level().dimension() != Level.OVERWORLD) continue;
-            if (player.serverLevel().getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL) continue;
+            if (player.level().getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL) continue;
 
             var hordeData = ModAttachments.getPlayerHordeData(player);
             int modDay = hordeData.modDay();
-            if (!isHordeDay(player.getUUID(), modDay, hordeData.lastTriggerDay(), config, false, overworld.getDayTime())) continue;
+            if (!isHordeDay(player.getUUID(), modDay, hordeData.lastTriggerDay(), config, false, overworld.getOverworldClockTime())) continue;
             if (hordeData.lastTriggerDay() == modDay && hordeData.waveCount() > 0) {
                 // 今日已触发过：静默跳过（不再打印「已触发过」日志——它与 isHordeDay 的
                 // 「今天是尸潮日」判定放在一起读起来自相矛盾）
@@ -594,7 +594,7 @@ public class HordeTimer {
     private static void checkVillagerHordes(ServerLevel overworld, ZombietideConfig config) {
         if (!config.villagerHordeEnabled()) return;
 
-        long dayTime = overworld.getDayTime() % 24000;
+        long dayTime = overworld.getOverworldClockTime() % 24000;
         // 【v0.2.164 修 #323】同玩家侧：半开区间 + 四散窗口守卫
         if (dayTime < 13000 || dayTime >= 14000 || tooLateToSpawn(config, dayTime)) {
             loggedVillagerDuskCheckThisWindow = false;
@@ -612,14 +612,14 @@ public class HordeTimer {
 
         // 遍历调度表所有村民（无论是否加载、无论维度）
         VillagerScheduleData schedule = overworld.getDataStorage().computeIfAbsent(
-                VillagerScheduleData.FACTORY, VillagerScheduleData.ID);
+                VillagerScheduleData.TYPE);
 
         for (var entry : schedule.getAllSchedules().entrySet()) {
             UUID villagerUuid = entry.getKey();
             VillagerScheduleData.ScheduleEntry sched = entry.getValue();
 
             int modDay = sched.modDay();
-            if (!isHordeDay(villagerUuid, modDay, sched.lastTriggerDay(), config, true, overworld.getDayTime())) continue;
+            if (!isHordeDay(villagerUuid, modDay, sched.lastTriggerDay(), config, true, overworld.getOverworldClockTime())) continue;
             if (sched.lastTriggerDay() == modDay && sched.waveCount() > 0) continue;
 
             // 实体验证：从已加载村民映射中取（getEntity 的 UUID 索引不可靠）
@@ -655,8 +655,8 @@ public class HordeTimer {
                     ModMessages.sendVillagerModDay(p, villager.getUUID(),
                             ModMessages.extractVillagerRegistryKey(villager), modDay,
                             villager.getX(), villager.getY(), villager.getZ(), true,
-                            isHordeDay(villager.getUUID(), modDay, sched.lastTriggerDay(), config, true, overworld.getDayTime()),
-                            hordeProgress(villager.getUUID(), modDay, sched.lastTriggerDay(), config, true, overworld.getDayTime()),
+                            isHordeDay(villager.getUUID(), modDay, sched.lastTriggerDay(), config, true, overworld.getOverworldClockTime()),
+                            hordeProgress(villager.getUUID(), modDay, sched.lastTriggerDay(), config, true, overworld.getOverworldClockTime()),
                             isHordeDay(villager.getUUID(), modDay, sched.lastTriggerDay(), config, true) || sched.waveActive());
                 }
             }
@@ -707,7 +707,7 @@ public class HordeTimer {
 
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (player.level().dimension() != Level.OVERWORLD) continue;
-            if (player.serverLevel().getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL) continue;
+            if (player.level().getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL) continue;
 
             var hordeData = ModAttachments.getPlayerHordeData(player);
             if (hordeData.modDay() != targetModDay) continue;
@@ -749,7 +749,7 @@ public class HordeTimer {
         if (!config.villagerIntervalRandom() && targetModDay % interval != interval - 1) return;
 
         VillagerScheduleData schedule = overworld.getDataStorage().computeIfAbsent(
-                VillagerScheduleData.FACTORY, VillagerScheduleData.ID);
+                VillagerScheduleData.TYPE);
 
         // 构建"当前已加载村民"映射（一次性遍历，替代逐条 getEntity）
         java.util.Map<UUID, Villager> loadedVillagers = buildLoadedVillagerMap(overworld);
@@ -789,8 +789,8 @@ public class HordeTimer {
                     ModMessages.sendVillagerModDay(p, villager.getUUID(),
                             ModMessages.extractVillagerRegistryKey(villager), targetModDay,
                             villager.getX(), villager.getY(), villager.getZ(), true,
-                            isHordeDay(villager.getUUID(), targetModDay, sched.lastTriggerDay(), config, true, overworld.getDayTime()),
-                            hordeProgress(villager.getUUID(), targetModDay, sched.lastTriggerDay(), config, true, overworld.getDayTime()),
+                            isHordeDay(villager.getUUID(), targetModDay, sched.lastTriggerDay(), config, true, overworld.getOverworldClockTime()),
+                            hordeProgress(villager.getUUID(), targetModDay, sched.lastTriggerDay(), config, true, overworld.getOverworldClockTime()),
                             isHordeDay(villager.getUUID(), targetModDay, sched.lastTriggerDay(), config, true) || sched.waveActive());
                 }
             }
@@ -806,7 +806,7 @@ public class HordeTimer {
 
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (player.level().dimension() != Level.OVERWORLD) continue;
-            if (player.serverLevel().getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL) continue;
+            if (player.level().getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL) continue;
 
             var hordeData = ModAttachments.getPlayerHordeData(player);
             int modDay = hordeData.modDay();
@@ -843,7 +843,7 @@ public class HordeTimer {
         if (!config.villagerHordeEnabled()) return;
 
         VillagerScheduleData schedule = overworld.getDataStorage().computeIfAbsent(
-                VillagerScheduleData.FACTORY, VillagerScheduleData.ID);
+                VillagerScheduleData.TYPE);
 
         // 构建"当前已加载村民"映射（一次性遍历，替代逐条 getEntity）
         java.util.Map<UUID, Villager> loadedVillagers = buildLoadedVillagerMap(overworld);
@@ -883,8 +883,8 @@ public class HordeTimer {
                     ModMessages.sendVillagerModDay(p, villager.getUUID(),
                             ModMessages.extractVillagerRegistryKey(villager), modDay,
                             villager.getX(), villager.getY(), villager.getZ(), true,
-                            isHordeDay(villager.getUUID(), modDay, sched.lastTriggerDay(), config, true, overworld.getDayTime()),
-                            hordeProgress(villager.getUUID(), modDay, sched.lastTriggerDay(), config, true, overworld.getDayTime()),
+                            isHordeDay(villager.getUUID(), modDay, sched.lastTriggerDay(), config, true, overworld.getOverworldClockTime()),
+                            hordeProgress(villager.getUUID(), modDay, sched.lastTriggerDay(), config, true, overworld.getOverworldClockTime()),
                             isHordeDay(villager.getUUID(), modDay, sched.lastTriggerDay(), config, true) || sched.waveActive());
                 }
             }

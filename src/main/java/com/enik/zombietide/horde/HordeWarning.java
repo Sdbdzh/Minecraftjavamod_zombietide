@@ -12,7 +12,7 @@ import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.villager.Villager;
 
 import java.util.Random;
 
@@ -110,7 +110,7 @@ public class HordeWarning {
         // 【v0.2.79】触发瞬间立即同步一次 HUD：否则红字要等下一次 20 tick 定期同步（最多 1 秒），
         // 玩家会看到"标题/旁白都出来了，DAY X 却还没红"。此时 waveActive 刚被置 true，
         // HUD 的二态红 = hordeDayToday || waveActive、渐进红按 waveActive 强制满进度，立即同步即可变红。
-        HordeTimer.syncPlayerHudState(player.serverLevel(), config, player);
+        HordeTimer.syncPlayerHudState(player.level(), config, player);
 
         // 突袭旁白：无条件发送，从语言文件随机抽 1 段
         int index = RANDOM.nextInt(AMBUSH_LINE_COUNT) + 1;

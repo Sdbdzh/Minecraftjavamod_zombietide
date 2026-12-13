@@ -58,7 +58,7 @@ public final class HordeOmenScheduler {
         MinecraftServer server = overworld.getServer();
         if (server == null) return;
 
-        long phase = Math.floorMod(overworld.getDayTime(), 24000L);
+        long phase = Math.floorMod(overworld.getOverworldClockTime(), 24000L);
         boolean inWindow = phase >= OMEN_START_PHASE && phase < OMEN_END_PHASE;
         // 预兆窗口内强度从 0.30 线性升到 1.0（暗红→亮红 + 雾色渐变 + drone 铺垫）。
         // 0.30 起点是有意的：预兆一开始就要能被感知到，若从 0 起开头几乎无效果。
@@ -82,7 +82,7 @@ public final class HordeOmenScheduler {
                     && !player.isSpectator()   // 【v0.2.161 修 #303】与类注释一致：旁观玩家不参与预兆
                     && !data.waveActive()
                     && player.level().dimension() == Level.OVERWORLD
-                    && player.serverLevel().getDifficulty() != Difficulty.PEACEFUL;
+                    && player.level().getDifficulty() != Difficulty.PEACEFUL;
 
             // 是否今天是该玩家的尸潮日（绕过窗口，只看日历/间隔）
             boolean hordeDayToday = eligible && HordeTimer.isHordeDay(
