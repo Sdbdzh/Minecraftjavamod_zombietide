@@ -112,21 +112,29 @@ def main():
         print('  ... 共 %d 个' % len(res_synced))
 
     # 写同步锚点（供 check_sync.py 下次比对）
+    # 【v0.2.200 修 #490】只有**确实同步了文件**才推进锚点。
+    # 原来即使 0 个文件被同步（如清单为空、文件已一致）也会把锚点推到最新，
+    # 下次 check_sync 会误判「已同步」，掩盖未完成的同步。
+    # 键名沿用 main_commit（check_sync.py 读的就是它），语义为「基线分支（现 1.21.1）的提交」。
+    total_changed = len(synced) + len(res_synced)
     if not dry:
-        head = subprocess.check_output(['git', 'rev-parse', '1.21.1'],
-                                       text=True).strip()
-        ver = ''
-        try:
-            for line in io.open('gradle.properties', encoding='utf-8'):
-                if line.startswith('mod_version='):
-                    ver = line.strip().split('=', 1)[1]
-                    break
-        except OSError:
-            pass
-        ts = datetime.datetime.now().strftime('%Y-%m-%dT%H:%M:%S%z')
-        io.open('tools/last_sync.txt', 'w', encoding='utf-8', newline='').write(
-            'main_commit=%s\nsynced_at=%s\nmod_version=%s\n' % (head, ts, ver))
-        print('已记录同步锚点: %s' % head[:7])
+        if total_changed == 0:
+            print('未同步任何文件（已是最新或清单为空），不更新锚点。')
+        else:
+            head = subprocess.check_output(['git', 'rev-parse', '1.21.1'],
+                                           text=True).strip()
+            ver = ''
+            try:
+                for line in io.open('gradle.properties', encoding='utf-8'):
+                    if line.startswith('mod_version='):
+                        ver = line.strip().split('=', 1)[1]
+                        break
+            except OSError:
+                pass
+            ts = datetime.datetime.now().strftime('%Y-%m-%dT%H:%M:%S%z')
+            io.open('tools/last_sync.txt', 'w', encoding='utf-8', newline='').write(
+                'main_commit=%s\nsynced_at=%s\nmod_version=%s\n' % (head, ts, ver))
+            print('已记录同步锚点: %s（共同步 %d 个文件）' % (head[:7], total_changed))
 
     print()
     print('下一步：跑编译验证')
