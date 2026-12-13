@@ -3,12 +3,12 @@
 # Zombie Tide（尸潮）
 
 [![Build](https://github.com/Sdbdzh/Minecraftjavamod_zombietide/actions/workflows/build.yml/badge.svg)](https://github.com/Sdbdzh/Minecraftjavamod_zombietide/actions/workflows/build.yml)
-![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1%20%7C%201.20.1-62b47a)
-![NeoForge](https://img.shields.io/badge/NeoForge-21.1.x-ea8b1a)
+![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1%20%7C%201.20.1%20%7C%2026.1.2-62b47a)
+![NeoForge](https://img.shields.io/badge/NeoForge-21.1.x%20%7C%2026.1.x-ea8b1a)
 ![Forge](https://img.shields.io/badge/Forge-47.x-f16436)
 ![License](https://img.shields.io/badge/license-Apache--2.0-blue)
 
-> **双版本** ｜ `main`：Minecraft 1.21.1 · NeoForge 21.1.265 · Java 21 ｜ `1.20.1-forge`：Minecraft 1.20.1 · Forge 47.3.0 · Java 17
+> **三版本** ｜ `main`：Minecraft 1.21.1 · NeoForge 21.1.265 · Java 21 ｜ `1.20.1-forge`：Minecraft 1.20.1 · Forge 47.3.0 · Java 17 ｜ `26.1.2`：Minecraft 26.1.2 · NeoForge 26.1.2.130 · Java 25
 
 一个受《7 Days to Die》启发的周期性尸潮模组：每隔一段时间，成群的僵尸会在黄昏锁定你（或村民）穷追不舍；撑到日出它们会退散，没清掉的会变成下一波额外的压力。
 
@@ -28,6 +28,7 @@
 |------|-----------|--------|------|------------|
 | `main` | 1.21.1 | NeoForge 21.1.265（21.1.x） | 21 | `enik_zombietide-neoforge-1.21.1-<版本号>.jar`¹ |
 | `1.20.1-forge` | 1.20.1 | Forge 47.3.0（47.x） | 17 | `enik_zombietide-forge-1.20.1-<版本号>.jar` |
+| `26.1.2` | 26.1.2 | NeoForge 26.1.2.130（26.1.x） | 25 | `enik_zombietide-neoforge-26.1.2-<版本号>.jar` |
 
 > ¹ 产物命名规范（`<modid>-<loader>-<mcver>-<ver>[-fN].jar`）自 v0.2.197 起生效。
 > **在此之前发布的 Release 资产沿用旧名**（如 v0.2.197 的 `enik_zombietide-0.2.197.jar`），
@@ -37,13 +38,13 @@
 
 从 [Releases](https://github.com/Sdbdzh/Minecraftjavamod_zombietide/releases) 下载最新 jar，或自行构建。
 
-1. 按版本安装加载器：**1.21.1 + NeoForge 21.1.x**，或 **1.20.1 + Forge 47.x**（两版功能一致，各自独立分支构建）；
-2. 把对应 jar 放进 `.minecraft/mods/`（1.21.1 是 `enik_zombietide-neoforge-1.21.1-<版本号>.jar`，1.20.1 是 `enik_zombietide-forge-1.20.1-<版本号>.jar`，**别混用**）；
+1. 按版本安装加载器：**1.21.1 + NeoForge 21.1.x**、**1.20.1 + Forge 47.x** 或 **26.1.2 + NeoForge 26.1.x**（各版功能一致，各自独立分支构建）；
+2. 把对应 jar 放进 `.minecraft/mods/`（1.21.1 是 `enik_zombietide-neoforge-1.21.1-<版本号>.jar`，1.20.1 是 `enik_zombietide-forge-1.20.1-<版本号>.jar`，26.1.2 是 `enik_zombietide-neoforge-26.1.2-<版本号>.jar`，**别混用**）；
 3. 启动游戏。先到 **选项 → 控制 → 按键绑定 → 「尸潮」分类**，给「打开尸潮设置」绑定一个按键（**默认未绑定**）；进入存档后按该键打开设置界面。
 
 ## 构建
 
-需要 **JDK 21**。若系统默认 `java` 不是 21，任选一种方式指定：
+`main` 分支需要 **JDK 21**，`26.1.2` 分支需要 **JDK 25**（`1.20.1-forge` 为 JDK 17）。若系统默认 `java` 不匹配，任选一种方式指定：
 
 - **环境变量**（推荐，CI 走这条）：`JAVA_HOME=/path/to/jdk-21`
 - **用户级 Gradle 配置**（不改仓库文件）：在 `~/.gradle/gradle.properties` 中写 `org.gradle.java.home=/path/to/jdk-21`
