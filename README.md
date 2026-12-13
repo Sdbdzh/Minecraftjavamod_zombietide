@@ -33,6 +33,10 @@
 > **在此之前发布的 Release 资产沿用旧名**（如 v0.2.197 的 `enik_zombietide-0.2.197.jar`），
 > 下载旧版本时请以该 Release 页面的实际文件名为准。
 
+## 维护
+
+三版本的开发/同步/移植/发布流程见 **[docs/MAINTENANCE.md](docs/MAINTENANCE.md)**。
+
 ## 安装
 
 从 [Releases](https://github.com/Sdbdzh/Minecraftjavamod_zombietide/releases) 下载最新 jar，或自行构建。
