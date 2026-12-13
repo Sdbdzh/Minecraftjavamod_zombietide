@@ -16,6 +16,7 @@ import sys
 DIFF_LIST = 'tools/platform_diff.txt'
 ANCHOR = 'tools/last_sync.txt'
 ROOT = 'src/main/java'
+BASE_BRANCH = '1.21.1'   # 基线分支（原 main）
 BRANCH = '1.20.1'
 
 
@@ -60,7 +61,7 @@ def main():
         return 1
 
     anchor, synced_at, src = load_anchor()
-    ahead = sh1('git', 'rev-list', '--count', anchor + '..main')
+    ahead = sh1('git', 'rev-list', '--count', anchor + '..' + BASE_BRANCH)
     diff_set = load_diff_set()
 
     # 共享文件：当前工作区内容与 main 不同 → sync_shared.py 会覆盖
@@ -75,7 +76,7 @@ def main():
                 continue
             cur = io.open(path, encoding='utf-8', newline='').read()
             try:
-                mc = sh('git', 'show', 'main:' + path)
+                mc = sh('git', 'show', BASE_BRANCH + ':' + path)
             except subprocess.CalledProcessError:
                 continue
             if cur.replace('\r\n', '\n') != mc.replace('\r\n', '\n'):
@@ -85,7 +86,7 @@ def main():
     diff_changed = []
     for rel in sorted(diff_set):
         path = ROOT + '/' + rel
-        out = subprocess.run(['git', 'diff', '--numstat', anchor + '..main', '--', path],
+        out = subprocess.run(['git', 'diff', '--numstat', anchor + '..' + BASE_BRANCH, '--', path],
                              capture_output=True, text=True).stdout.strip()
         if out:
             parts = out.split('\t')
