@@ -63,7 +63,17 @@ public final class ClientConfigStore {
         if (lines.isEmpty()) return Map.of();
         StringBuilder sb = new StringBuilder("[").append(name).append("]\n");
         for (String line : lines) sb.append(line).append('\n');
-        return TomlFile.parse(sb.toString());
+        Map<String, String> parsed = TomlFile.parse(sb.toString());
+        // 【v0.2.200 修 #491】TomlFile.parse 会把段名拼进键（"hud.hudEnabled"），
+        // 而本方法语义是「取某段内的键值」，调用方按段内裸键取值。
+        // 这里统一剥掉 "段名." 前缀，否则取值全部落空、静默回退默认值。
+        String prefix = name + ".";
+        Map<String, String> out = new java.util.HashMap<>(parsed.size());
+        for (Map.Entry<String, String> e : parsed.entrySet()) {
+            String k = e.getKey();
+            out.put(k.startsWith(prefix) ? k.substring(prefix.length()) : k, e.getValue());
+        }
+        return out;
     }
 
     private static void load() {
