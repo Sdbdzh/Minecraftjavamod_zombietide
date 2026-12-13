@@ -893,7 +893,7 @@ public class HordeSpawner {
                             new com.enik.zombietide.attachments.PlayerHordeData(
                                     data.modDay(), data.lastTriggerDay(), data.waveCount(), false
                             ));
-                    ModLog.debug("玩家 {} waveActive 已重置为 false（四散完成）", targetId);
+                    ModLog.debug("玩家 {} waveActive 已重置为 false（波次结束·进入四散）", targetId);
                 }
             } else if (target instanceof net.minecraft.world.entity.npc.Villager villager) {
                 var vData = com.enik.zombietide.attachments.ModAttachments.getVillagerHordeData(villager);
@@ -902,7 +902,7 @@ public class HordeSpawner {
                             new com.enik.zombietide.attachments.VillagerHordeData(
                                     vData.modDay(), vData.lastTriggerDay(), vData.waveCount(), false
                             ));
-                    ModLog.debug("村民 {} waveActive 已重置为 false（四散完成）", targetId);
+                    ModLog.debug("村民 {} waveActive 已重置为 false（波次结束·进入四散）", targetId);
                 }
             }
         }
@@ -952,7 +952,7 @@ public class HordeSpawner {
                 com.enik.zombietide.attachments.ModAttachments.setPlayerHordeData(p,
                         new com.enik.zombietide.attachments.PlayerHordeData(
                                 pd.modDay(), pd.lastTriggerDay(), pd.waveCount(), false));
-                ModLog.debug("玩家 {} waveActive 已重置为 false（四散完成，僵尸全灭兜底）", p.getUUID());
+                ModLog.debug("玩家 {} waveActive 已重置为 false（波次结束·进入四散，僵尸全灭兜底）", p.getUUID());
             }
         }
     }
