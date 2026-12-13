@@ -91,7 +91,7 @@ public class HudLayoutScreen extends Screen {
         g.fill(0, 0, this.width, this.height, 0x99000000);
 
         // 顶部提示
-        g.text(this.font, tr("zombietide.hudlayout.hint"), 8, 8, 0xFFFF55, true);
+        g.text(this.font, tr("zombietide.hudlayout.hint"), 8, 8, 0xFFFFFF55, true);
 
         // 【v0.2.178】HUD 由 ZombietideHud（RenderGuiEvent.Post）用示例数据渲染，
         // 本屏幕**不自己画**，只画框——这样示例与真实 HUD 是同一套代码，绝不重叠、决不串版。

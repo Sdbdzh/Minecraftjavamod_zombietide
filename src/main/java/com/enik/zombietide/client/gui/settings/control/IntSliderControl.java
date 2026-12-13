@@ -241,7 +241,7 @@ public class IntSliderControl extends AbstractWidget {
             }
         } else {
             String txt = String.valueOf(value);
-            g.text(mc.font, txt, getX() + getWidth() - mc.font.width(txt), textY, 0xFFFFFF, false);
+            g.text(mc.font, txt, getX() + getWidth() - mc.font.width(txt), textY, 0xFFFFFFFF, false);
         }
     }
 

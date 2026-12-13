@@ -542,24 +542,24 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
         this.renderWallpaper(guiGraphics);
 
         // 标题固定在顶栏上部（y=16），下方留给两行常驻提示
-        guiGraphics.centeredText(this.font, this.title, this.width / 2, 16, 0xFFFFFF);
+        guiGraphics.centeredText(this.font, this.title, this.width / 2, 16, 0xFFFFFFFF);
 
         // 【v0.2.194】常驻操作提示：原先只藏在 tooltip 第三行，玩家根本不知道有滚轮微调与双击输入。
         // 现在固定显示在标题下方，内容区整体下移（CONTENT_TOP 已同步加大）。
         int hintX = contentLeft() + LABEL_PAD;
         guiGraphics.text(this.font,
                 Component.literal("§8" + tr("zombietide.settings.tooltip.number_hint")),
-                hintX, 36, 0xFFFFFF, false);
+                hintX, 36, 0xFFFFFFFF, false);
         guiGraphics.text(this.font,
                 Component.literal("§8" + tr("zombietide.settings.tooltip.reset_hint")),
-                hintX, 48, 0xFFFFFF, false);
+                hintX, 48, 0xFFFFFFFF, false);
 
         // 【v0.2.137】左上角权限标识：房主 / OP N / 普通玩家
         int permissionX = 8;
         int permissionY = 16;   // 【v0.2.194】与标题同高：不能再用 CONTENT_TOP 推算（加高后会掉到提示行上）
         guiGraphics.text(this.font,
                 Component.literal(com.enik.zombietide.network.ClientPermission.label()),
-                permissionX, permissionY, 0xFFFFFF, false);
+                permissionX, permissionY, 0xFFFFFFFF, false);
 
         // 【P4】搜索框（固定顶栏右侧）
         if (this.searchBox != null) {
@@ -605,10 +605,10 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
             }
 
             guiGraphics.text(this.font, (selected ? "§f§l" : "§7") + tr(cat.key()),
-                    ix + 10, iy + 7, 0xFFFFFF, false);
+                    ix + 10, iy + 7, 0xFFFFFFFF, false);
             String cnt = String.valueOf(optionCountOf(cat));
             guiGraphics.text(this.font, "§8" + cnt,
-                    ix + iw - 9 - this.font.width(cnt), iy + 7, 0xFFFFFF, false);
+                    ix + iw - 9 - this.font.width(cnt), iy + 7, 0xFFFFFFFF, false);
         }
         guiGraphics.disableScissor();
 
@@ -664,7 +664,7 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
                     guiGraphics.fill(s.x() + textW + 6, s.y() + 9,
                             this.width - 20, s.y() + 10, 0x33FFFFFF);
                     guiGraphics.text(this.font, Component.literal(title),
-                            s.x(), s.y(), 0xFFFFFF, false);
+                            s.x(), s.y(), 0xFFFFFFFF, false);
                 }
             }
 
@@ -679,7 +679,7 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
                 int screenY = label.y() - this.scrollOffset;
                 if (screenY + 9 >= scissorTop && screenY <= scissorBottom) {
                     guiGraphics.text(this.font, Component.literal(label.text()),
-                            label.x(), label.y(), 0xFFFFFF, false);
+                            label.x(), label.y(), 0xFFFFFFFF, false);
                 }
             }
 
@@ -694,7 +694,7 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
             int bw = this.font.width(this.bannerText);
             int bx = Math.max(8, (this.width - bw) / 2);
             guiGraphics.fill(bx - 8, 6, bx + bw + 8, 22, 0xAA1A1400);
-            guiGraphics.text(this.font, this.bannerText, bx, 10, 0xFFFF55, true);
+            guiGraphics.text(this.font, this.bannerText, bx, 10, 0xFFFFFF55, true);
         }
 
         // 【v0.2.174】按钮状态每帧按 hasChanges() 刷新（Sodium 的联动语义）
@@ -796,7 +796,7 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
         // 版本号在封面右侧，与封面垂直居中对齐
         int textX = coverX + drawW + COVER_TEXT_GAP;
         int textY = coverY + (drawH - this.font.lineHeight) / 2;
-        g.text(this.font, versionText, textX, textY, 0xFFFFFF, true);
+        g.text(this.font, versionText, textX, textY, 0xFFFFFFFF, true);
     }
 
     private void drawScrollBar(GuiGraphicsExtractor guiGraphics) {
