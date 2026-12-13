@@ -1,0 +1,137 @@
+# 维护手册（MAINTENANCE）
+
+> 本文件是**三版本维护的唯一权威流程**。`MEMORY.md` 只保留铁律与索引，细节都在这里。
+> 与代码冲突时以代码为准；流程变更请直接改本文件并提交。
+
+---
+
+## 0. 三版本定位
+
+| 分支 | MC / Loader / Java | 定位 | 更新节奏 |
+|---|---|---|---|
+| `1.21.1`（默认） | 1.21.1 / NeoForge 21.1.x / 21 | **唯一开发线**（主干） | 功能完成即发 |
+| `1.20.1` | 1.20.1 / Forge 47.x / 17 | 跟随线（工具可自动同步） | 滞后几天 |
+| `26.1.2` | 26.1.2 / NeoForge 26.1.x / 25 | 移植线（人工，差异大） | 批次移植，Pre-release |
+
+**目标**：功能**最终一致**，发布**解耦**。不追求实时一致。
+
+---
+
+## 1. 日常开发：只在 1.21.1 写
+
+```bash
+git checkout 1.21.1
+# 开发 / 修 bug → commit → build → 部署测试
+```
+
+**必须遵守**
+
+- **共有 bug 只改 1.21.1**。不要顺手改 1.20.1（会被 `sync_shared.py` 覆盖），也不要顺手移植 26.1.2（会制造差异）。
+- **1.20.1 独有 bug** 才在该分支修，版本号用 `jar_suffix=-f1/-f2`，并在版本历史注明。
+- **26.1.2 独有 bug**（26.x API 引发、同步带不过去）**必须当场修**，不能等批次。
+
+---
+
+## 2. 同步 1.20.1（工具辅助，约 15 分钟）
+
+工具在 `tools/`，仅覆盖 `1.21.1 ↔ 1.20.1`。
+
+```bash
+git checkout 1.20.1
+git status                                   # 必须干净，否则会被覆盖
+python tools/check_sync.py                   # 看：领先多少提交、几个差异文件/多少行
+python tools/sync_shared.py --dry-run        # 预演
+python tools/sync_shared.py                  # 实际同步共享实现（自动写入 last_sync.txt 锚点）
+./gradlew build --no-daemon -Dnet.minecraftforge.gradle.check.certs=false    # JDK 17
+```
+
+**编译报错时**：说明某「共享文件」里混入了平台 API 调用。
+
+1. 手动改那几行（通常是 import / 包路径 / 方法名）
+2. 把该文件加进 `tools/platform_diff.txt`（以后该文件不自动覆盖）
+3. **加进清单的条目不要再跑 `gen_diff_list.py`**（它全量重扫会覆盖手工条目）
+
+**判断要不要现在同步**：`check_sync.py` 报告「差异文件数 + 行数」。全文档提交≈0 成本；涉及网络/渲染层就要预留时间。
+
+---
+
+## 3. 移植 26.1.2（人工，攒批）
+
+**节奏**：攒 5–10 个议题，或出现影响玩法的 bug，或按月一次。**不要每个提交都追**。
+
+**方法**：按文件对照搬运（**不要 `git merge 1.21.1`**，差异会导致大面积冲突）。
+
+```bash
+git checkout 26.1.2
+git diff 1.21.1..26.1.2 -- src/main/java/com/enik/zombietide/horde/    # 看目标文件当前差异
+# 手工把 1.21.1 的新逻辑搬到 26.1.2，保留 26.x API
+./gradlew build --no-daemon -Porg.gradle.java.installations.paths=<ja25>  # JDK 25 + -Xmaxerrs 500
+```
+
+### 3.1 移植必查清单（编译不报错但会错的地方）
+
+| # | 检查项 | 为什么 |
+|---|---|---|
+| 1 | GUI 颜色必须是 **`0xAARRGGBB`** | 26.x 直接读 alpha 位；6 位 RGB 会静默不画（本次踩坑：36 处颜色、HUD 文字/背景全不显示） |
+| 2 | `blit` 的 **u/v 是像素**、必须带 `RenderPipelines`、位置与尺寸分开 | 11 参版 `blit(pipeline, tex, x, y, u, v, w, h, texW, texH, color)`；本次踩坑：僵尸脸 u/v 写成 0,0 取到透明区 |
+| 3 | `SavedData` 必须 `SavedDataType` + Codec，**新字段记得进 Codec** | 漏字段 = 存档静默丢数据；`Codec.unboundedMap` 拼装时注意 `Map.copyOf` 不接受 null |
+| 4 | NBT 用 `getIntOr/getLongOr/getStringOr/getCompoundOrEmpty`，**默认值要与旧 `get*` 一致** | 旧 `getInt` 默认 0、`getString` 默认空串 |
+| 5 | **Mixin 注入点用 `javap` 校验 descriptor** | 编译期完全不校验；本次踩坑：`@Local(index=2)` 失效导致崩溃、`@ModifyArg` 必须用实例方法 handler |
+| 6 | 输入事件是 `MouseButtonEvent` / `KeyEvent` / `CharacterEvent` 对象 | 旧 `(double x, double y, int button)` 已移除 |
+
+### 3.2 移植完必做
+
+- 把「这个功能在 26.x 改了什么」写进 `版本历史.md`（格式参考 §3.2.1 的 API 对照表）
+- 部署到 `26.1.2-尸潮test` 并校验 jar 的 sha256
+- 该批功能在 Release 说明里注明差异与已知问题
+
+---
+
+## 4. 发布
+
+| 版本 | 时机 | 标记 | tag 惯例 |
+|---|---|---|---|
+| 1.21.1 | 功能完成即发 | **Latest** | `v<ver>` |
+| 1.20.1 | 同步完、编译过 | 正常 | `v<ver>-forgeN` |
+| 26.1.2 | 每批移植后 | **Pre-release** | `v<ver>-<mcver>` |
+
+```bash
+# 三版同号（gradle.properties 的 mod_version 是唯一源）
+gh release create v0.2.xxx build/libs/<jar> --target 1.21.1 --title "..." --notes-file notes.md
+# 发完记得把 Latest 指回 1.21.1（GitHub 默认会把最后发布的设为 Latest）
+gh release edit v0.2.xxx --latest
+```
+
+**只要用户没说「发包」，就不建 Release、不打 tag。**
+
+---
+
+## 5. 什么情况下停止维护某版
+
+给 26.1.2 设止损线，触发任一条就降级为「冻结」（只修崩溃、不加功能）或停在最后可用版本：
+
+- 单批移植的编译错误 **> 50 个**
+- 需要重写的 mixin **≥ 2 个**
+- 原版本身的阻塞性 bug 长期不修（示例：原版 26.1.2 不渲染日月）
+
+> 参考：JEI / Sodium / Create-Fly 都维护一份 `Unsupported Versions` 清单，**不维护的版本直接列出来是常态**。不要为了「三版一致」把自己拖死。
+
+---
+
+## 6. 排查方法论（先做对照，再读代码）
+
+**报告「XX 不显示 / 不生效」时的第一步：禁用全部模组复现。**
+
+| 对照结果 | 结论 |
+|---|---|
+| 原版也异常 | **不是本模组**，记录为环境事实，不要往代码里查 |
+| 只有本模组异常 | 再做 A/B：禁用单个 mixin / 逐项开关配置 |
+
+**血泪案例（2026-12-13）**：花约 1 小时查 `fog.glsl`、`sky.fsh`、`EnvironmentAttributes` 找「月亮不渲染」，最后用户禁用全部模组发现**原版 26.1.2 本身不渲染日月**。先做对照，5 分钟解决。
+
+---
+
+## 7. 环境事实（非代码可改）
+
+- **原版 26.1.2 不渲染日月**（禁用全部模组复现）：天空无太阳/月亮/星星。因此血月月亮染色在该版本看不到效果，注入逻辑已就绪，待原版恢复后自动生效。
+- **雾压缩在 26.1.2 停用**：26.x 的 `RenderFog` 不可取消、setter 只指向 `environmentalEnd`；照搬 1.21.1 的 `setNearPlaneDistance(8)` 或改 `renderDistanceStart=8` 都会让 8 格外全起雾 → 画面发黑。代码与原因注释保留在 `onRenderFog` 内。
