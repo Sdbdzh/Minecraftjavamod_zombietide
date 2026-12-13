@@ -39,7 +39,9 @@ public abstract class DaylightBurnMixin {
         Mob self = (Mob) (Object) this;
         // 燃烧判定只在服务端推进；客户端无 ServerLevel，走原版逻辑
         if (self.level() instanceof ServerLevel level) {
-            boolean enabled = ConfigManager.getConfigData(level).getConfig().daylightBurn();
+            // 【v0.2.200 修 #502】配置是主世界级 SavedData，必须从 server.overworld() 读。
+            ServerLevel overworld = level.getServer().overworld();
+            boolean enabled = ConfigManager.getConfigData(overworld).getConfig().daylightBurn();
             if (!zombietide$logged) {
                 zombietide$logged = true;
                 ModLog.info("[Zombietide] DaylightBurnMixin 已生效（{}），daylightBurn={}",

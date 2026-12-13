@@ -54,7 +54,9 @@ public abstract class ZombieConversionMixin {
         }
 
         // 重新注入尸潮 AI（转化后 goalSelector 是全新的）
-        var config = ConfigManager.getConfigData(level).getConfig();
+        // 【v0.2.200 修 #502】配置是主世界级 SavedData，从 server.overworld() 读
+        ServerLevel overworld = level.getServer().overworld();
+        var config = ConfigManager.getConfigData(overworld).getConfig();
         HordeZombieBehavior.apply(converted, oldTag.getUUID(HordeSpawner.targetKeyForMixin()), config);
 
         // 重新纳入追踪集合（旧 UUID 已随实体 discard 移除）
