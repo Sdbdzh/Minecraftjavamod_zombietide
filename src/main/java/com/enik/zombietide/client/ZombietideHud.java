@@ -205,7 +205,7 @@ public class ZombietideHud {
             tint = 0xFF000000 | (0xFF << 16) | (gb << 8) | gb;
         }
         guiGraphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
-                tex, 0, 0, 0.0F, 0.0F, 8, 8, 64, 64, tint);    // base layer（脸）
+                tex, 0, 0, 8.0F, 8.0F, 8, 8, 64, 64, tint);    // base layer（脸，u/v=8,8 是头部正面）
         guiGraphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
                 tex, 0, 0, 40.0F, 8.0F, 8, 8, 64, 64, tint);   // hat layer（眼睛/嘴/头发）
         guiGraphics.pose().popMatrix();
@@ -250,8 +250,6 @@ public class ZombietideHud {
      * 实际内容由资源管理器按材质包优先级解析——所以玩家装了僵尸材质包，
      * 这里画出来的就是材质包的脸，无需特殊处理。
      */
-    private static net.minecraft.world.entity.monster.zombie.Zombie faceProbe;
-
     // ==================== 僵尸数量变化动画（v0.2.183） ====================
 
     /** 脸缩放 + 变红的总时长 */
@@ -280,17 +278,18 @@ public class ZombietideHud {
         signDir = 0;
     }
 
-    /** 取僵尸脸的贴图路径（失败返回 null）；实体只构造一次 */
+    /**
+     * 取僵尸脸的贴图路径（无世界时返回 null）。
+     *
+     * <p>【26.1 迁移】1.21.1 通过构造一个 {@code faceProbe} 僵尸实体 + 实体渲染器的
+     * {@code getTextureLocation()} 动态取纹理。26.x 的实体渲染改为渲染状态（render state）模式，
+     * {@code EntityRenderer.getTextureLocation} 已移除，纹理固定在渲染器常量里。
+     * 这里直接硬编码原版路径 —— 材质包只要覆盖同名 {@code zombie.png} 依然生效，
+     * 同时去掉了「实体探针 + 渲染器判空」这两条可能整块不画的失败路径。
+     */
     private static net.minecraft.resources.Identifier zombieFaceTexture(
             net.minecraft.client.Minecraft mc) {
         if (mc.level == null) return null;
-        if (faceProbe == null) {
-            faceProbe = new net.minecraft.world.entity.monster.zombie.Zombie(
-                    net.minecraft.world.entity.EntityType.ZOMBIE, mc.level);
-        }
-        var renderer = mc.getEntityRenderDispatcher().getRenderer(faceProbe);
-        if (renderer == null) return null;
-        // 【26.1 迁移】EntityRenderer.getTextureLocation 已移除（渲染状态化），僵尸脸纹理直接硬编码
         return net.minecraft.resources.Identifier.withDefaultNamespace("textures/entity/zombie/zombie.png");
     }
 
