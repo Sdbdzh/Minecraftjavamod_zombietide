@@ -1484,7 +1484,14 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
     private void applyAllDrafts() {
         if (!hasChanges()) return;
         // 世界级
-        if (this.worldLoaded && this.minecraft != null && this.minecraft.player != null) {
+        // 【v0.2.200 修 #492】只有**世界级**配置真的变了才推服务端。
+        // 原来只要 hasChanges() 为真就推，普通玩家仅改本机 HUD/氛围项也会发 ConfigToServerPayload，
+        // 被服务端以无权限拒绝并弹「权限不足」。
+        // ZombietideConfig 含 hud 字段，故先把当前 config 的 hud 换成基线值再整体比较，
+        // 这样「只有 HUD 变化」会被正确判定为「世界级未变」。
+        boolean worldChanged = this.config != null && this.baselineConfig != null
+                && !this.config.withHud(this.baselineConfig.hud()).equals(this.baselineConfig);
+        if (worldChanged && this.worldLoaded && this.minecraft != null && this.minecraft.player != null) {
             this.config = this.config.withHud(ClientHudConfig.get());
             this.lastPushedConfig = this.config;
             ModMessages.sendConfigToServer(this.config);

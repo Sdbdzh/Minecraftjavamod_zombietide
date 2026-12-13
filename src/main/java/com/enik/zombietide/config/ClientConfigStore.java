@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -63,7 +64,18 @@ public final class ClientConfigStore {
         if (lines.isEmpty()) return Map.of();
         StringBuilder sb = new StringBuilder("[").append(name).append("]\n");
         for (String line : lines) sb.append(line).append('\n');
-        return TomlFile.parse(sb.toString());
+        Map<String, String> parsed = TomlFile.parse(sb.toString());
+        // 【v0.2.200 修 #491】TomlFile.parse 会把段名拼进键（"hud.hudEnabled"），
+        // 而本方法的语义是「取某段内的键值」，调用方（ClientHudConfig / ClientAtmosphereConfig）
+        // 都是按段内裸键（"hudEnabled"）取值。这里统一剥掉 "段名." 前缀，
+        // 否则取值全部落空、静默回退默认值 —— 表现为玩家改的设置不生效。
+        String prefix = name + ".";
+        Map<String, String> out = new HashMap<>(parsed.size());
+        for (Map.Entry<String, String> e : parsed.entrySet()) {
+            String k = e.getKey();
+            out.put(k.startsWith(prefix) ? k.substring(prefix.length()) : k, e.getValue());
+        }
+        return out;
     }
 
     private static void load() {
