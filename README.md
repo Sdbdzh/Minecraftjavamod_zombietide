@@ -1,4 +1,4 @@
-![Zombie Tide](https://github.com/Sdbdzh/Minecraftjavamod_zombietide/blob/main/%E8%B5%84%E6%BA%90/Zombie%20Tide%E6%A0%87%E9%A2%98%E6%96%87%E5%AD%97/new/Zombie-Tide.png?raw=true)
+![Zombie Tide](https://github.com/Sdbdzh/Minecraftjavamod_zombietide/blob/1.21.1/%E8%B5%84%E6%BA%90/Zombie%20Tide%E6%A0%87%E9%A2%98%E6%96%87%E5%AD%97/new/Zombie-Tide.png?raw=true)
 
 # Zombie Tide（尸潮）
 
@@ -8,7 +8,7 @@
 ![Forge](https://img.shields.io/badge/Forge-47.x-f16436)
 ![License](https://img.shields.io/badge/license-Apache--2.0-blue)
 
-> **三版本** ｜ `main`：Minecraft 1.21.1 · NeoForge 21.1.265 · Java 21 ｜ `1.20.1-forge`：Minecraft 1.20.1 · Forge 47.3.0 · Java 17 ｜ `26.1.2`：Minecraft 26.1.2 · NeoForge 26.1.2.130 · Java 25
+> **三版本** ｜ `1.21.1`：Minecraft 1.21.1 · NeoForge 21.1.265 · Java 21 ｜ `1.20.1`：Minecraft 1.20.1 · Forge 47.3.0 · Java 17 ｜ `26.1.2`：Minecraft 26.1.2 · NeoForge 26.1.2.130 · Java 25
 
 一个受《7 Days to Die》启发的周期性尸潮模组：每隔一段时间，成群的僵尸会在黄昏锁定你（或村民）穷追不舍；撑到日出它们会退散，没清掉的会变成下一波额外的压力。
 
@@ -26,8 +26,8 @@
 
 | 状态 | 分支 / 版本 | 说明 |
 |------|------------|------|
-| **主力维护** | `main` · Minecraft 1.21.1 | 全部功能开发与 bug 修复在此进行，新功能先进这里 |
-| **维护** | `1.20.1-forge` · Minecraft 1.20.1 | 功能与 main 对齐，随 main 同步（Forge 工具链） |
+| **主力维护** | `1.21.1` · Minecraft 1.21.1 | 全部功能开发与 bug 修复在此进行，新功能先进这里 |
+| **维护** | `1.20.1` · Minecraft 1.20.1 | 功能与 1.21.1 对齐，随 1.21.1 同步（Forge 工具链） |
 | **移植维护** | `26.1.2` · Minecraft 26.1.2 | 已完整移植（NeoForge 26.1.x / Java 25）。注意：**原版 26.1.2 本身不渲染日月**（禁用全部模组可复现），与本模组无关；血月月亮染色的注入逻辑已就绪，待原版恢复日月渲染后生效 |
 
 > 版本号三个分支统一（当前 `0.2.199`），产物名含 Minecraft 版本，互不混用。
@@ -36,8 +36,8 @@
 
 | 分支 | Minecraft | 加载器 | Java | 产物文件名 |
 |------|-----------|--------|------|------------|
-| `main` | 1.21.1 | NeoForge 21.1.265（21.1.x） | 21 | `enik_zombietide-neoforge-1.21.1-<版本号>.jar`¹ |
-| `1.20.1-forge` | 1.20.1 | Forge 47.3.0（47.x） | 17 | `enik_zombietide-forge-1.20.1-<版本号>.jar` |
+| `1.21.1` | 1.21.1 | NeoForge 21.1.265（21.1.x） | 21 | `enik_zombietide-neoforge-1.21.1-<版本号>.jar`¹ |
+| `1.20.1` | 1.20.1 | Forge 47.3.0（47.x） | 17 | `enik_zombietide-forge-1.20.1-<版本号>.jar` |
 | `26.1.2` | 26.1.2 | NeoForge 26.1.2.130（26.1.x） | 25 | `enik_zombietide-neoforge-26.1.2-<版本号>.jar` |
 
 > ¹ 产物命名规范（`<modid>-<loader>-<mcver>-<ver>[-fN].jar`）自 v0.2.197 起生效。
@@ -54,7 +54,7 @@
 
 ## 构建
 
-`main` 分支需要 **JDK 21**，`26.1.2` 分支需要 **JDK 25**（`1.20.1-forge` 为 JDK 17）。若系统默认 `java` 不匹配，任选一种方式指定：
+`1.21.1` 分支需要 **JDK 21**，`26.1.2` 分支需要 **JDK 25**（`1.20.1` 为 JDK 17）。若系统默认 `java` 不匹配，任选一种方式指定：
 
 - **环境变量**（推荐，CI 走这条）：`JAVA_HOME=/path/to/jdk-21`
 - **用户级 Gradle 配置**（不改仓库文件）：在 `~/.gradle/gradle.properties` 中写 `org.gradle.java.home=/path/to/jdk-21`
@@ -71,23 +71,23 @@ gradlew.bat build
 
 | 分支 | 产物示例 |
 |------|----------|
-| `main` | `enik_zombietide-neoforge-1.21.1-0.2.197.jar` |
-| `1.20.1-forge` | `enik_zombietide-forge-1.20.1-0.2.197.jar` |
+| `1.21.1` | `enik_zombietide-neoforge-1.21.1-0.2.197.jar` |
+| `1.20.1` | `enik_zombietide-forge-1.20.1-0.2.197.jar` |
 | 1.20.1 独有 bug 修复后 | `enik_zombietide-forge-1.20.1-0.2.197-f1.jar` |
 
 - **`loader` + `mcver` 都写进文件名** —— 玩家下载时不会装错版本；
 - **`-fN` 只在「1.20.1 独有 bug」修复时出现**（`gradle.properties` 的 `jar_suffix` 变量），
   **不影响 `mod_version`** —— 玩家看到的版本号始终是纯数字；
-- main 分支不出现 `-fN`（主版本修复直接升 `mod_version`）。
+- 1.21.1 分支不出现 `-fN`（主版本修复直接升 `mod_version`）。
 
 > 版本号只有一个来源：`gradle.properties` 的 `mod_version`。它同时决定 jar 文件名、`neoforge.mods.toml` 的 version 和设置页左下角显示的「版本号」，**不要在别处手写版本号**。
 
 ### 构建 1.20.1（Forge）版本
 
-1.20.1 在独立分支，构建配置与 main 不同，**必须用 JDK 17 + Gradle 8.8**（ForgeGradle 6 不兼容 Gradle 9）：
+1.20.1 在独立分支，构建配置与 1.21.1 不同，**必须用 JDK 17 + Gradle 8.8**（ForgeGradle 6 不兼容 Gradle 9）：
 
 ```bash
-git checkout 1.20.1-forge
+git checkout 1.20.1
 export JAVA_HOME=/path/to/jdk-17        # 1.20.1 的 Java 要求是 17
 ./gradlew build
 ```
@@ -110,10 +110,10 @@ export JAVA_HOME=/path/to/jdk-17        # 1.20.1 的 Java 要求是 17
 
 | 分支 | 角色 | 更新方式 |
 |------|------|----------|
-| `main` | **唯一开发线**：新功能、重构、修复都在这里 | 高频小步提交 |
-| `1.20.1-forge` | **里程碑分支**：定期从 main 同步，不单独开发新功能 | 月度同步 + 紧急热修 |
+| `1.21.1` | **唯一开发线**：新功能、重构、修复都在这里 | 高频小步提交 |
+| `1.20.1` | **里程碑分支**：定期从 1.21.1 同步，不单独开发新功能 | 月度同步 + 紧急热修 |
 
-1.20.1 的定位是「玩法稳定、与 main 对齐的长期支持版」，**不追 main 的每个小版本** —— main 一天可能发 3~4 版，双版本逐个跟进不可持续。
+1.20.1 的定位是「玩法稳定、与 1.21.1 对齐的长期支持版」，**不追 main 的每个小版本** —— main 一天可能发 3~4 版，双版本逐个跟进不可持续。
 
 ### 同步节奏
 
@@ -139,7 +139,7 @@ main 领先: 12 个提交
 
 【共享文件】0 个内容不同 → sync_shared.py 自动覆盖，零人工
 
-【差异文件】5 个在 main 侧有改动 → 需要人工适配
+【差异文件】5 个在 1.21.1 侧有改动 → 需要人工适配
     ! client/ZombietideAtmosphere.java     +2/-3
     ! network/ModMessages.java             +1/-1
     ...
@@ -153,7 +153,7 @@ main 领先: 12 个提交
 
 ```bash
 # 0. 前置：切分支 + 确认工作区干净（有未提交改动会被覆盖丢失）
-git checkout 1.20.1-forge
+git checkout 1.20.1
 git status                    # 必须干净
 
 # 1. 看状态：该不该同步、要动哪几个文件（约 5 秒）
@@ -175,8 +175,8 @@ python tools/sync_shared.py             # 实际同步（Java + 资源），并�
 
 # 5. 提交并推送
 git add -A && git status --porcelain   # 确认没有意外文件（如 run1201/）
-git commit -m "sync(1.20.1): 同步 main 的功能与修复"
-git push origin 1.20.1-forge
+git commit -m "sync(1.20.1): 同步 1.21.1 的功能与修复"
+git push origin 1.20.1
 ```
 
 ### 发包（仅在明确需要发布时）
@@ -218,7 +218,7 @@ gh release create v0.2.220-forge build/libs/enik_zombietide-forge-1.20.1-0.2.220
 
 ```bash
 git checkout main            # 先在 main 修好、提交、推送
-git checkout 1.20.1-forge
+git checkout 1.20.1
 git cherry-pick <hash>       # 纯逻辑改动通常零冲突
 # 冲突 → 只改 API 适配那几行
 ```

@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""从 main 同步「共享实现」文件到 1.20.1-forge 分支。
+"""从 1.21.1 同步「共享实现」文件到 1.20.1 分支。
 
 规则：
   - tools/platform_diff.txt 里列出的文件 = 平台差异文件，**不覆盖**（分支独立维护）
   - 其余 .java 文件 = 共享实现，**直接取 main 的版本**
 
-用法（必须在 1.20.1-forge 分支上运行）：
+用法（必须在 1.20.1 分支上运行）：
   python tools/sync_shared.py            # 同步
   python tools/sync_shared.py --dry-run  # 只看会改哪些，不动文件
 """
@@ -17,7 +17,7 @@ import sys
 
 DIFF_LIST = 'tools/platform_diff.txt'
 ROOT = 'src/main/java'
-BRANCH = '1.20.1-forge'
+BRANCH = '1.20.1'
 
 
 def current_branch():
@@ -67,7 +67,7 @@ def main():
             if cur.replace('\r\n', '\n') == main_content.replace('\r\n', '\n'):
                 continue
             if not dry:
-                subprocess.check_call(['git', 'checkout', 'main', '--', path])
+                subprocess.check_call(['git', 'checkout', '1.21.1', '--', path])
             synced.append(rel)
 
     # ── 资源文件同步（语言键 / 音效 / 贴图 / 模型）──
@@ -96,7 +96,7 @@ def main():
                 if cur_bytes == main_bytes:
                     continue
                 if not dry:
-                    subprocess.check_call(['git', 'checkout', 'main', '--', path])
+                    subprocess.check_call(['git', 'checkout', '1.21.1', '--', path])
                 res_synced.append(rel)
 
     print('共享文件同步: %d 个%s' % (len(synced), '（dry-run，未写入）' if dry else ''))
@@ -113,7 +113,7 @@ def main():
 
     # 写同步锚点（供 check_sync.py 下次比对）
     if not dry:
-        head = subprocess.check_output(['git', 'rev-parse', 'main'],
+        head = subprocess.check_output(['git', 'rev-parse', '1.21.1'],
                                        text=True).strip()
         ver = ''
         try:
