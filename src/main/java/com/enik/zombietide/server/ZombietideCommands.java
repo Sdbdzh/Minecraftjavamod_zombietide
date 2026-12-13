@@ -42,7 +42,9 @@ import com.enik.zombietide.config.VillagerScheduleData;
  * - /zombietide reset [players]：只重置玩家血债（**可省略目标**：玩家执行=对自己；仅玩家）清除尸潮请用 debug clear
  * - /zombietide debug info：显示完整调试信息
  * - /zombietide debug clear：**清除**所有活跃尸潮与尸潮僵尸（唯一的清除命令）
- * - /zombietide debug glow <targets>：给目标实体发光 15 秒（自动过滤非生物实体）
+ * - /zombietide debug glow [targets]：给目标实体发光 15 秒（自动过滤非生物实体）；
+ *   **可省略目标**：玩家执行=发光所有带尸潮标记的实体（Husk/Drowned/ZombieVillager/Stray 等，
+ *   覆盖原版 @e[type=zombie] 匹配不到的类型）；控制台无参抛 NEED_TARGET
  * - /zombietide overlay：右上角实时信息面板开关（纯客户端渲染，仅玩家；执行一次开、再一次关）
  * <p>
  * 目标选择器支持：玩家选择器(@a/@p/@r/@s)、实体选择器(@e[type=villager])、UUID字符串

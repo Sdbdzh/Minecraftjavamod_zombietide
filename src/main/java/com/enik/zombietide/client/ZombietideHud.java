@@ -63,7 +63,9 @@ public class ZombietideHud {
     /** 【v0.2.178】【v0.2.179 修正】进入示例模式：只写 HUD **显示**需要的字段。
      *  <p><b>绝不能塞 {@code syncedWaveActive}</b>：它同时是氛围系统（{@code ZombietideAtmosphere}
      *  的事件层）与镜头下沉的触发源——一塞就会「屏幕变红 + 视角下沉」。
-     *  <p>HUD 的红色来自 {@code syncedHordeDayToday}，与 waveActive 无关；
+     *  <p>HUD 的红色有两个来源（与类注释一致）：{@code syncedWaveActive}（强制红）
+     *  或 {@code syncedHordeDayToday}（二态整天红）；本方法把前者置 false 只为关掉预览期的强制红，
+     *  后者仍置 true 以保持「尸潮日」观感；
      *  次行只显示「血债 12」（{@code waveActive=false} 时不显示僵尸数与「尸潮进行中」）。
      */
     public static void enterLayoutPreview(UUID playerUuid) {
