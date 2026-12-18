@@ -137,6 +137,16 @@ public final class ZombietideAtmosphere {
         return Math.min(1.0F, bloodMoonDrive / DRIVE_KEY_EVENT);
     }
 
+    /**
+     * 【v0.2.209】创造/旁观玩家完全不参与氛围（雾色、视距、暗角、红边、血月、触发闪烁、镜头下沉）。
+     * <p>服务端已把创造/旁观从威胁态、预兆、闪光、drone 里过滤掉；这里是客户端兜底——
+     * 切模式瞬间或残留 payload（例如刚切创造时威胁强度还在衰减）也不会看到任何氛围。
+     * 尸潮事件本身（标题、旁白、音效、HUD）不受影响。
+     */
+    public static boolean isCreativeOrSpectator(Minecraft mc) {
+        return mc.player != null && (mc.player.isCreative() || mc.player.isSpectator());
+    }
+
     /** 断线/换世界时清掉氛围状态，避免重连后误用上一局的 waveStartTick。 */
     public static void reset() {
         clientTicks = 0;
@@ -169,8 +179,10 @@ public final class ZombietideAtmosphere {
         // 旧阈值 threatTarget > 0.5F 需要附近 33 只以上僵尸，普通尸潮（20 只）永远触发不了；
         // 现在「波次进行中」即算，用于「进存档时尸潮已在进行」的补触发。
         // 【v0.2.198 修 #481】第二道防线：预览态不触发镜头下沉（与 L328 已有守卫口径一致）。
+        // 【v0.2.209】创造/旁观不参与氛围：不记录 waveStartTick（镜头下沉触发源之一）
         boolean active = ZombietideHud.isWaveActiveFor(mc.player.getUUID())
-                && !ZombietideHud.isLayoutPreview();
+                && !ZombietideHud.isLayoutPreview()
+                && !isCreativeOrSpectator(mc);
         if (active && !lastWaveActive) {
             waveStartTick = clientTicks;
         }
@@ -191,6 +203,13 @@ public final class ZombietideAtmosphere {
         // 【v0.2.202 修 #505】总开关关闭时同样归零：暗角只判 fogDrive > 0，不读总开关，
         // 之前关闭「启用氛围效果」后四角暗角仍会持续压暗。
         if (ZombietideHud.isLayoutPreview() || !ClientAtmosphereConfig.atmosphereEnabled()) {
+            fogDrive = 0.0F;
+            bloodMoonDrive = 0.0F;
+            return;
+        }
+        // 【v0.2.209】创造/旁观完全不参与氛围：雾色/视距/暗角读 fogDrive、血月读 bloodMoonDrive，
+        // 两个驱动归零即可一次性关掉全部视觉氛围（配合 onRenderGuiPre / 镜头守卫）
+        if (isCreativeOrSpectator(mc)) {
             fogDrive = 0.0F;
             bloodMoonDrive = 0.0F;
             return;
@@ -320,6 +339,7 @@ public final class ZombietideAtmosphere {
         // 触发瞬间立刻穿过传送门进下界/末地时，雾与闪烁会立即停，镜头却还在抖 → 音画不一致。
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || !inOverworld(mc)) return;
+        if (isCreativeOrSpectator(mc)) return;   // 【v0.2.209】创造/旁观不参与氛围（含镜头下沉）
         if (!ClientAtmosphereConfig.cameraShakeEnabled()) return;
         int since = clientTicks - waveStartTick;
         if (since < 0 || since > TRIGGER_SHAKE_TICKS) return;
@@ -338,6 +358,8 @@ public final class ZombietideAtmosphere {
         // （包括触发闪烁——触发后立刻进传送门也不该在下界看到红屏）。
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || !inOverworld(mc)) return;
+        // 【v0.2.209】创造/旁观完全不参与氛围：红边、触发闪烁、血月天空/地面红光、暗角全部不画
+        if (isCreativeOrSpectator(mc)) return;
 
         var g = event.getGuiGraphics();
         int w = g.guiWidth();
