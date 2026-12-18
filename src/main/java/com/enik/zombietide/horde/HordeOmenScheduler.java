@@ -80,6 +80,7 @@ public final class HordeOmenScheduler {
             PlayerHordeData data = ModAttachments.getPlayerHordeData(player);
             boolean eligible = config.warningEnabled()
                     && !player.isSpectator()   // 【v0.2.161 修 #303】与类注释一致：旁观玩家不参与预兆
+                    && !player.isCreative()    // 【v0.2.209】创造同样不参与氛围（预兆雾/血月渐变/预兆低鸣）
                     && !data.waveActive()
                     && player.level().dimension() == Level.OVERWORLD
                     && player.level().getDifficulty() != Difficulty.PEACEFUL;

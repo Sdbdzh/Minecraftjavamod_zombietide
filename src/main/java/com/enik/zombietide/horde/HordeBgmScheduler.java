@@ -87,7 +87,9 @@ public final class HordeBgmScheduler {
             boolean threatened = inOverworld && HordeThreatDetector.isThreatened(id);
             // 【v0.2.171】事件层：波次进行中（waveActive）即起播，不再等僵尸走进 64 格。
             // 原来只认威胁态 → 触发后僵尸还在 60~150 格外时整晚前半段完全没有低鸣。
+            // 【v0.2.209】创造/旁观完全不参与氛围：事件层 drone 也不播（威胁态那边 ThreatDetector 已过滤）
             boolean waveActive = inOverworld
+                    && !player.isCreative() && !player.isSpectator()
                     && com.enik.zombietide.attachments.ModAttachments.getPlayerHordeData(player).waveActive();
             boolean active = threatened || waveActive;
 

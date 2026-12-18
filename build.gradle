@@ -53,6 +53,11 @@ sourceSets.main.resources { srcDir 'src/generated/resources' }
 // Chinese in gradle.properties must be written as Unicode escapes (\uXXXX) to avoid
 // garbled output from the ISO-8859-1 properties file encoding.
 processResources {
+    // 【v0.2.208 修】expand 读写模板默认用平台字符集：中文 Windows 上是 GBK，而模板是 UTF-8，
+    // 注释里的中文会被解成乱码/替换成 '?'（非法 UTF-8）→ 打出的 jar 启动时 ModLauncher 报
+    // "is not a valid mod file / MalformedInputException"。必须显式指定 UTF-8（Linux CI 默认 UTF-8 所以没暴露）。
+    filteringCharset = 'UTF-8'
+
     // 把 neoforge.mods.toml 里用到的占位符属性显式声明为任务输入。
     // 否则只改 gradle.properties 时，Gradle 会认为源文件没变而判定 UP-TO-DATE，
     // 打出来的 jar 里 version 仍是旧值（踩过一次：改 mod_version 后 jar 内还是 0.1.0）。
