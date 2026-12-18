@@ -241,6 +241,10 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
 
     // ==================== 两阶段提交（v0.2.174） ====================
 
+    /** 【v0.2.202 修 #504】草稿是否已初始化。从子屏幕（HUD 拖拽编辑）setScreen(parent) 返回时
+     *  init() 会被再次调用，不能重复快照/覆盖 baseline，否则未应用的草稿会被当成 baseline 静默丢弃。 */
+    private boolean draftsInitialized;
+
     /** 打开设置页时的世界级配置（baseline）：「放弃」恢复到它 */
     private ZombietideConfig baselineConfig;
     /** 打开设置页时的本机 HUD 配置（baseline） */
@@ -282,25 +286,31 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
                 && !com.enik.zombietide.network.ClientPermission.received()) {
             com.enik.zombietide.network.ClientPermission.set(4, true);
         }
-        this.hudConfig = ClientHudConfig.get();
-        this.dayGradientRed = ClientHudConfig.dayGradientRed();
-        // 【v0.2.174】草稿：非 record 的本机偏好 + 氛围配置都要先快照成 draft
-        this.draftShowDebt = ClientHudConfig.showDebt();
-        this.draftShowAliveCount = ClientHudConfig.showAliveCount();
-        this.atmoDraft = com.enik.zombietide.config.ClientAtmosphereConfig.Draft.snapshot();
         // 【v0.2.175】必须先把「上次同步的广播实例」初始化为当前值：
         // 否则字段为 null，第一次 render 必然判为「服务端推了新配置」→ 每次打开页面都弹同步提示。
         this.lastSyncedServerConfig = com.enik.zombietide.config.ConfigManager.getClientConfig();
-        // baseline：打开页面那一刻的真实状态，「放弃」回到这里
-        this.baselineConfig = this.config;
-        this.baselineHud = this.hudConfig;
-        this.baselineAtmo = this.atmoDraft;
-        this.baselineDayGradientRed = this.dayGradientRed;
-        this.baselineShowDebt = this.draftShowDebt;
-        this.baselineShowAliveCount = this.draftShowAliveCount;
-        // 【v0.2.137】若默认页对当前权限不可见，回退到第一个可见分类
-        this.currentTab = resolveInitialTab();
-        this.scrollOffset = 0;
+        // 【v0.2.202 修 #504】草稿与 baseline 只在首次进入时快照。
+        // 从 HUD 拖拽编辑界面返回时 init() 会再跑一次——无条件重跑会把当前未应用的草稿当成 baseline
+        // （hasChanges 变 false → 点「完成」直接 return），并把 HUD/氛围草稿覆盖回磁盘值，导致改动静默丢失。
+        if (!this.draftsInitialized) {
+            this.draftsInitialized = true;
+            this.hudConfig = ClientHudConfig.get();
+            this.dayGradientRed = ClientHudConfig.dayGradientRed();
+            // 【v0.2.174】草稿：非 record 的本机偏好 + 氛围配置都要先快照成 draft
+            this.draftShowDebt = ClientHudConfig.showDebt();
+            this.draftShowAliveCount = ClientHudConfig.showAliveCount();
+            this.atmoDraft = com.enik.zombietide.config.ClientAtmosphereConfig.Draft.snapshot();
+            // baseline：打开页面那一刻的真实状态，「放弃」回到这里
+            this.baselineConfig = this.config;
+            this.baselineHud = this.hudConfig;
+            this.baselineAtmo = this.atmoDraft;
+            this.baselineDayGradientRed = this.dayGradientRed;
+            this.baselineShowDebt = this.draftShowDebt;
+            this.baselineShowAliveCount = this.draftShowAliveCount;
+            // 【v0.2.137】若默认页对当前权限不可见，回退到第一个可见分类
+            this.currentTab = resolveInitialTab();
+            this.scrollOffset = 0;
+        }
         this.rebuildWidgets();
     }
 
@@ -1510,6 +1520,14 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
     /** 【v0.2.174】右键「放弃此项」：把该项草稿恢复到打开页面时的值 */
     private void discardOption(OptionEntry entry) {
         if (!entry.supportsDiscard()) return;
+        // 【v0.2.202 修 #512】「自动居中」的 baselineReader 只能给出 0/1，走 writer(0) 会按当前屏幕
+        // 重新计算居中坐标，而不是恢复打开页面时的手动 X。该项放弃时直接写回 baseline 的 zombieFaceX。
+        if ("zombietide.settings.hud.item19.name".equals(entry.nameKey())) {
+            this.setHud(this.hud().withZombieFaceX(this.baselineHud().zombieFaceX()));
+            markDirty();
+            this.rebuildWidgets();
+            return;
+        }
         entry.writer().accept(this, entry.baselineReader().applyAsInt(this));
         markDirty();
         this.rebuildWidgets();
@@ -1518,7 +1536,18 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
     /** 【v0.2.176】打开 HUD 拖拽编辑界面（由 HUD 页「调整位置」入口调用） */
     public void openHudLayout() {
         if (this.minecraft == null) return;
-        this.minecraft.setScreen(new com.enik.zombietide.client.gui.HudLayoutScreen(this));
+        // 【v0.2.202 修 #504】把当前 HUD 草稿传进去（而不是让拖拽界面回读磁盘），
+        // 否则未应用的 HUD 草稿在拖拽界面里看不到、返回后还可能被磁盘值覆盖。
+        this.minecraft.setScreen(new com.enik.zombietide.client.gui.HudLayoutScreen(this, this.hudConfig));
+    }
+
+    /** 【v0.2.202 修 #504】HUD 拖拽界面点「保存」后回传结果：同步进本页草稿并推进 HUD baseline
+     *  （该部分已随保存落盘，不再算未应用草稿） */
+    public void onHudLayoutSaved(ZombietideConfig.HudConfig savedHud) {
+        if (savedHud == null) return;
+        this.hudConfig = savedHud;
+        this.baselineHud = savedHud;
+        markDirty();
     }
 
     /** 【v0.2.174】完成 = 应用 + 关闭 */

@@ -29,8 +29,12 @@ import net.minecraft.network.chat.Component;
 public class HudLayoutScreen extends Screen {
 
     private final Screen parent;
-    /** 打开时的配置：取消时原样恢复 */
+    /** 打开时的配置（设置页传入的 HUD 草稿；未传时为磁盘值）：取消时原样恢复 */
     private final ZombietideConfig.HudConfig baseline;
+    /** 【v0.2.202 修 #504】打开前的磁盘值：取消时只恢复内存预览、不写盘 */
+    private final ZombietideConfig.HudConfig diskBefore;
+    /** 【v0.2.202 修 #504】当前编辑中的 HUD 配置（草稿 + 拖动结果），保存时整体写盘 */
+    private ZombietideConfig.HudConfig currentHud;
 
     private int hudX;
     private int hudY;
@@ -50,9 +54,19 @@ public class HudLayoutScreen extends Screen {
     private FlatButton saveBtn;
 
     public HudLayoutScreen(Screen parent) {
+        this(parent, null);
+    }
+
+    /**
+     * 【v0.2.202 修 #504】可传入设置页当前 HUD 草稿作为基线：拖拽界面显示/编辑的就是这份草稿，
+     * 取消时不落盘、草稿原样保留；保存时才写盘并回传给设置页。
+     */
+    public HudLayoutScreen(Screen parent, ZombietideConfig.HudConfig draftHud) {
         super(Component.literal(tr("zombietide.hudlayout.title")));
         this.parent = parent;
-        this.baseline = ClientHudConfig.get();
+        this.diskBefore = ClientHudConfig.get();
+        this.baseline = draftHud != null ? draftHud : this.diskBefore;
+        this.currentHud = this.baseline;
         // 【v0.2.201】字段一律存「屏幕 GUI 像素」（= 基准画布坐标 × k）；写回配置时再 ÷k 换回基准坐标。
         float k = hudK();
         this.hudX = Math.round(baseline.hudX() * k);
@@ -254,20 +268,23 @@ public class HudLayoutScreen extends Screen {
             this.hudY = clampY(ny, mainH());
             // 只写内存：HUD 立即在新位置重绘，但不落盘
             // 【v0.2.201】字段是屏幕像素，写回配置要 ÷k 换回基准画布坐标
-            ClientHudConfig.setInMemory(ClientHudConfig.get()
-                    .withHudX(Math.round(this.hudX / k)).withHudY(Math.round(this.hudY / k)));
+            this.currentHud = this.currentHud
+                    .withHudX(Math.round(this.hudX / k)).withHudY(Math.round(this.hudY / k));
+            ClientHudConfig.setInMemory(this.currentHud);
         } else if (this.dragging == 2) {
             this.villagerX = clampX(nx, villagerW());
             this.villagerY = clampY(ny, villagerH());
-            ClientHudConfig.setInMemory(ClientHudConfig.get()
+            this.currentHud = this.currentHud
                     .withVillagerHordeX(Math.round(this.villagerX / k))
-                    .withVillagerHordeY(Math.round(this.villagerY / k)));
+                    .withVillagerHordeY(Math.round(this.villagerY / k));
+            ClientHudConfig.setInMemory(this.currentHud);
         } else {
             // 拖动后写具体坐标（不再是 -1 居中）
             this.faceX = clampX(nx, faceSize());
             this.faceY = clampY(ny, faceBoxH());
-            ClientHudConfig.setInMemory(ClientHudConfig.get()
-                    .withZombieFaceX(Math.round(this.faceX / k)).withZombieFaceY(Math.round(this.faceY / k)));
+            this.currentHud = this.currentHud
+                    .withZombieFaceX(Math.round(this.faceX / k)).withZombieFaceY(Math.round(this.faceY / k));
+            ClientHudConfig.setInMemory(this.currentHud);
         }
         return true;
     }
@@ -299,16 +316,20 @@ public class HudLayoutScreen extends Screen {
                 && my >= b.getY() && my < b.getY() + b.getHeight();
     }
 
-    /** 保存：把内存里的坐标落盘，回到设置页 */
+    /** 保存：把「草稿 + 拖拽结果」整体写盘，并回传给设置页草稿 */
     private void onSave() {
-        ClientHudConfig.flush();
+        // 【v0.2.202 修 #504】写盘的是完整 currentHud（含设置页传入的草稿），不再只 flush 缓存
+        ClientHudConfig.set(this.currentHud);
+        if (this.parent instanceof com.enik.zombietide.client.ZombietideSettingsScreen s) {
+            s.onHudLayoutSaved(this.currentHud);
+        }
         ZombietideHud.exitLayoutPreview();
         this.minecraft.setScreen(this.parent);
     }
 
-    /** 取消：恢复打开时的配置并落盘（set 会一并写盘，覆盖掉拖动期间的临时值） */
+    /** 取消：丢弃拖动期间的临时值（只恢复内存预览，不写盘；设置页草稿原样保留） */
     private void onCancel() {
-        ClientHudConfig.set(this.baseline);
+        ClientHudConfig.setInMemory(this.diskBefore);
         ZombietideHud.exitLayoutPreview();
         this.minecraft.setScreen(this.parent);
     }

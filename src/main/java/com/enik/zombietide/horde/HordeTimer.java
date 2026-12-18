@@ -361,7 +361,7 @@ public class HordeTimer {
                 villager.setData(ModAttachments.VILLAGER_HORDE.get(),
                         new VillagerHordeData(
                                 newModDay, vLastTrigger, oldEntry.waveCount(),
-                                oldEntry.waveActive()
+                                oldEntry.waveActive(), oldEntry.waveSeq()
                         ));
             }
         }
