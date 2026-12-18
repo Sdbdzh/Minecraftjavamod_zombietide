@@ -849,6 +849,14 @@ public class ZombietideHud {
         guiGraphics.drawString(minecraft.font, "§r§c§l尸潮 实时信息§r", startX, startY, 0xFFFFFF);
         lineCount++;
 
+        // 【v0.2.205】当前时间刻：绝对 dayTime 与日内相位（调试尸潮窗口/进度用，与 F3 同源）
+        long dayTime = level.getDayTime();
+        long dayPhase = Math.floorMod(dayTime, 24000L);
+        long dayIndex = Math.floorDiv(dayTime, 24000L);
+        guiGraphics.drawString(minecraft.font, "§e当前时间刻: §f" + dayTime
+                + " §7(DAY " + dayIndex + ", phase " + dayPhase + ")", startX, startY + lineCount * lineHeight, 0xFFFFFF);
+        lineCount++;
+
         // --- 配置摘要（与 debug info 的「配置摘要」区字段一致；间隔在各目标区单独显示）---
         guiGraphics.drawString(minecraft.font, "§b--- 配置摘要 ---", startX, startY + lineCount * lineHeight, 0xFFFFFF);
         lineCount++;
