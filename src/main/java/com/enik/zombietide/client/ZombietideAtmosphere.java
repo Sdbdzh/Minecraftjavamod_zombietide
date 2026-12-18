@@ -85,6 +85,13 @@ public final class ZombietideAtmosphere {
 
     /** 统一雾驱动值（0~1，已平滑）：雾色与视距都用它 */
     private static float fogDrive = 0.0F;
+    /**
+     * 【v0.2.206 修】血月专用驱动值（0~1，已平滑）：只由**当前玩家自己的尸潮**驱动
+     * （① 预兆层 + ② 事件层），**不含 ③ 威胁层**。
+     * <p>旧实现 bloodMoonStrength() 直接读 fogDrive → 附近有村民尸潮的僵尸、或玩家被任何尸潮僵尸
+     * 索敌时，威胁层把 fogDrive 顶起来，月亮也会变血月。血月只应属于玩家自己的尸潮夜。
+     */
+    private static float bloodMoonDrive = 0.0F;
     /** 闪光总时长（tick）：v0.2.116 由 12（0.6s）延长到 24（1.2s），短促但不至于一闪而过 */
     private static final int FLASH_TICKS = 24;
 
@@ -117,13 +124,16 @@ public final class ZombietideAtmosphere {
 
     /**
      * 【v0.2.173】血月强度（0~1）：供天空染色、地面红光与月亮 Mixin 使用。
-     * <p>按 {@code fogDrive / 事件层基线} 归一——预兆期从 0 渐进到 1，**触发时刚好满**，
-     * 整夜保持 1.0，日出随 fogDrive 2 秒褪去。血月开关关闭时恒为 0。
+     * <p>按 {@code bloodMoonDrive / 事件层基线} 归一——预兆期从 0 渐进到 1，**触发时刚好满**，
+     * 整夜保持 1.0，日出随驱动值 2 秒褪去。血月开关关闭时恒为 0。
+     * <p>【v0.2.206 修】只读 {@link #bloodMoonDrive}（玩家自己的尸潮：预兆 + 波次），不读
+     * {@link #fogDrive}——后者含威胁层（附近任何尸潮僵尸，包括村民尸潮、被索敌），
+     * 旧实现会让「附近有村民尸潮 / 被索敌」时月亮也变血月。
      */
     public static float bloodMoonStrength() {
         if (!ClientAtmosphereConfig.bloodMoonEnabled()) return 0.0F;
-        if (fogDrive <= 0.0F) return 0.0F;
-        return Math.min(1.0F, fogDrive / DRIVE_KEY_EVENT);
+        if (bloodMoonDrive <= 0.0F) return 0.0F;
+        return Math.min(1.0F, bloodMoonDrive / DRIVE_KEY_EVENT);
     }
 
     /** 断线/换世界时清掉氛围状态，避免重连后误用上一局的 waveStartTick。 */
@@ -136,6 +146,7 @@ public final class ZombietideAtmosphere {
         threatTarget = 0.0F;
         threatStrength = 0.0F;
         fogDrive = 0.0F;
+        bloodMoonDrive = 0.0F;
     }
 
     /** 每客户端 tick 插值威胁强度（淡入淡出），并记录「威胁刚出现」供镜头下沉。 */
@@ -180,14 +191,16 @@ public final class ZombietideAtmosphere {
         // 之前关闭「启用氛围效果」后四角暗角仍会持续压暗。
         if (ZombietideHud.isLayoutPreview() || !ClientAtmosphereConfig.atmosphereEnabled()) {
             fogDrive = 0.0F;
+            bloodMoonDrive = 0.0F;
             return;
         }
-        float target = 0.0F;
+        // 【v0.2.206】ownTarget = 只属于「当前玩家自己的尸潮」（① 预兆 + ② 波次）；血月只认它
+        float ownTarget = 0.0F;
 
         // ① 预兆层：服务端 0.30~1.0 → 归一到 0~1 → 映射到事件层基线量纲
         float omenNorm = (omenStrength - OMEN_RAW_START) / (1.0F - OMEN_RAW_START);
         omenNorm = Math.max(0.0F, Math.min(1.0F, omenNorm));
-        target = Math.max(target, omenNorm * EVENT_BASE_START);
+        ownTarget = Math.max(ownTarget, omenNorm * EVENT_BASE_START);
 
         if (mc.player != null && mc.level != null) {
             // ② 事件层：波次进行中 → 0.35 起，随夜深线性加重到 0.50
@@ -195,18 +208,24 @@ public final class ZombietideAtmosphere {
                 long phase = Math.floorMod(mc.level.getDayTime(), 24000L);
                 float t = (phase - EVENT_PHASE_START) / (float) (EVENT_PHASE_END - EVENT_PHASE_START);
                 t = Math.max(0.0F, Math.min(1.0F, t));
-                target = Math.max(target, EVENT_BASE_START + (EVENT_BASE_END - EVENT_BASE_START) * t);
+                ownTarget = Math.max(ownTarget, EVENT_BASE_START + (EVENT_BASE_END - EVENT_BASE_START) * t);
             }
         }
 
         // ③ 强化威胁层：原始威胁值 × 1.3（20 只 0.38 → 0.50），上限 1.0
-        target = Math.max(target, Math.min(1.0F, threatStrength * THREAT_BOOST));
+        // 【v0.2.206】只进 fogDrive（雾色/视距/暗角/音频），不进 bloodMoonDrive（血月）
+        float target = Math.max(ownTarget, Math.min(1.0F, threatStrength * THREAT_BOOST));
 
         // 快升慢降：上升 10 tick、下降 40 tick（2 秒）
         if (fogDrive < target) {
             fogDrive = Math.min(target, fogDrive + DRIVE_RISE_STEP);
         } else if (fogDrive > target) {
             fogDrive = Math.max(target, fogDrive - DRIVE_FALL_STEP);
+        }
+        if (bloodMoonDrive < ownTarget) {
+            bloodMoonDrive = Math.min(ownTarget, bloodMoonDrive + DRIVE_RISE_STEP);
+        } else if (bloodMoonDrive > ownTarget) {
+            bloodMoonDrive = Math.max(ownTarget, bloodMoonDrive - DRIVE_FALL_STEP);
         }
     }
 
