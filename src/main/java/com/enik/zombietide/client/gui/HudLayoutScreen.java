@@ -150,8 +150,8 @@ public class HudLayoutScreen extends Screen {
     }
 
     /**
-     * 主 HUD 包围盒高度：主行随 scale 放大，**次行不缩放**（ZombietideHud 次行在 popPose 之后
-     * 直接用屏幕坐标绘制），所以高度 = 次行下移(10*scale) + 次行自身行高(不缩放) + 1px 余量。
+     * 主 HUD 包围盒高度：主行随 scale×k 放大；次行字号自 v0.2.201 起也随 k 缩放，
+     * 高度 = 次行下移(10×dayScale) + 次行行高(lineHeight×k) + 1px 余量。
      */
     private int mainH() {
         float k = hudK();
