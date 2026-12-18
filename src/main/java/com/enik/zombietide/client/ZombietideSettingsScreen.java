@@ -1536,17 +1536,27 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
     /** 【v0.2.176】打开 HUD 拖拽编辑界面（由 HUD 页「调整位置」入口调用） */
     public void openHudLayout() {
         if (this.minecraft == null) return;
-        // 【v0.2.202 修 #504】把当前 HUD 草稿传进去（而不是让拖拽界面回读磁盘），
-        // 否则未应用的 HUD 草稿在拖拽界面里看不到、返回后还可能被磁盘值覆盖。
-        this.minecraft.setScreen(new com.enik.zombietide.client.gui.HudLayoutScreen(this, this.hudConfig));
+        // 【v0.2.202 修 #504】拖拽界面以磁盘配置为基线，不读取本页未应用的 HUD 草稿；
+        // 它点「保存」只落盘自己编辑的位置字段，不替用户提交设置页的其它草稿项。
+        this.minecraft.setScreen(new com.enik.zombietide.client.gui.HudLayoutScreen(this));
     }
 
-    /** 【v0.2.202 修 #504】HUD 拖拽界面点「保存」后回传结果：同步进本页草稿并推进 HUD baseline
-     *  （该部分已随保存落盘，不再算未应用草稿） */
+    /** 【v0.2.202 修 #504】HUD 拖拽界面点「保存」后回传结果：
+     *  只合并它编辑的「位置」字段到本页 HUD 草稿与 baseline；设置页其它未应用草稿项保持不动。 */
     public void onHudLayoutSaved(ZombietideConfig.HudConfig savedHud) {
         if (savedHud == null) return;
-        this.hudConfig = savedHud;
-        this.baselineHud = savedHud;
+        this.hudConfig = this.hudConfig
+                .withHudX(savedHud.hudX()).withHudY(savedHud.hudY())
+                .withVillagerHordeX(savedHud.villagerHordeX())
+                .withVillagerHordeY(savedHud.villagerHordeY())
+                .withZombieFaceX(savedHud.zombieFaceX())
+                .withZombieFaceY(savedHud.zombieFaceY());
+        this.baselineHud = this.baselineHud
+                .withHudX(savedHud.hudX()).withHudY(savedHud.hudY())
+                .withVillagerHordeX(savedHud.villagerHordeX())
+                .withVillagerHordeY(savedHud.villagerHordeY())
+                .withZombieFaceX(savedHud.zombieFaceX())
+                .withZombieFaceY(savedHud.zombieFaceY());
         markDirty();
     }
 

@@ -29,11 +29,9 @@ import net.minecraft.network.chat.Component;
 public class HudLayoutScreen extends Screen {
 
     private final Screen parent;
-    /** 打开时的配置（设置页传入的 HUD 草稿；未传时为磁盘值）：取消时原样恢复 */
+    /** 打开时的磁盘 HUD 配置：拖拽界面只以它为基线，不读取设置页未应用的 HUD 草稿；取消时原样恢复 */
     private final ZombietideConfig.HudConfig baseline;
-    /** 【v0.2.202 修 #504】打开前的磁盘值：取消时只恢复内存预览、不写盘 */
-    private final ZombietideConfig.HudConfig diskBefore;
-    /** 【v0.2.202 修 #504】当前编辑中的 HUD 配置（草稿 + 拖动结果），保存时整体写盘 */
+    /** 【v0.2.202 修 #504】当前编辑中的 HUD 配置（磁盘基线 + 拖拽结果），保存时只写它 */
     private ZombietideConfig.HudConfig currentHud;
 
     private int hudX;
@@ -54,18 +52,11 @@ public class HudLayoutScreen extends Screen {
     private FlatButton saveBtn;
 
     public HudLayoutScreen(Screen parent) {
-        this(parent, null);
-    }
-
-    /**
-     * 【v0.2.202 修 #504】可传入设置页当前 HUD 草稿作为基线：拖拽界面显示/编辑的就是这份草稿，
-     * 取消时不落盘、草稿原样保留；保存时才写盘并回传给设置页。
-     */
-    public HudLayoutScreen(Screen parent, ZombietideConfig.HudConfig draftHud) {
         super(Component.literal(tr("zombietide.hudlayout.title")));
         this.parent = parent;
-        this.diskBefore = ClientHudConfig.get();
-        this.baseline = draftHud != null ? draftHud : this.diskBefore;
+        // 【v0.2.202 修 #504】拖拽界面只编辑「位置」，基线取自磁盘（ClientHudConfig.get()），
+        // 不读取设置页未应用的 HUD 草稿——否则保存时会把设置页其它草稿项一并写盘（相当于替用户点了「应用」）。
+        this.baseline = ClientHudConfig.get();
         this.currentHud = this.baseline;
         // 【v0.2.201】字段一律存「屏幕 GUI 像素」（= 基准画布坐标 × k）；写回配置时再 ÷k 换回基准坐标。
         float k = hudK();
@@ -316,9 +307,10 @@ public class HudLayoutScreen extends Screen {
                 && my >= b.getY() && my < b.getY() + b.getHeight();
     }
 
-    /** 保存：把「草稿 + 拖拽结果」整体写盘，并回传给设置页草稿 */
+    /** 保存：只把拖拽界面编辑的「位置」写盘（currentHud 基于磁盘基线，只改过位置字段），并回传设置页合并位置 */
     private void onSave() {
-        // 【v0.2.202 修 #504】写盘的是完整 currentHud（含设置页传入的草稿），不再只 flush 缓存
+        // 【v0.2.202 修 #504】基线取自磁盘，currentHud 只含拖拽后的位置字段；
+        // 设置页的其它未应用草稿项（HUD 缩放/开关、世界级、氛围）不会被这次保存提交。
         ClientHudConfig.set(this.currentHud);
         if (this.parent instanceof com.enik.zombietide.client.ZombietideSettingsScreen s) {
             s.onHudLayoutSaved(this.currentHud);
@@ -329,7 +321,7 @@ public class HudLayoutScreen extends Screen {
 
     /** 取消：丢弃拖动期间的临时值（只恢复内存预览，不写盘；设置页草稿原样保留） */
     private void onCancel() {
-        ClientHudConfig.setInMemory(this.diskBefore);
+        ClientHudConfig.setInMemory(this.baseline);
         ZombietideHud.exitLayoutPreview();
         this.minecraft.setScreen(this.parent);
     }
