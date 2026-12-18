@@ -176,7 +176,9 @@ public final class ZombietideAtmosphere {
     private static void updateFogDrive(Minecraft mc) {
         // 【v0.2.179】HUD 位置编辑时把氛围驱动归零：雾色、视距、血月、暗角全部读 fogDrive，
         // 在这里清零即可一次性关掉所有氛围效果，不会因为编辑界面里的示例数据「屏幕变红」。
-        if (ZombietideHud.isLayoutPreview()) {
+        // 【v0.2.202 修 #505】总开关关闭时同样归零：暗角只判 fogDrive > 0，不读总开关，
+        // 之前关闭「启用氛围效果」后四角暗角仍会持续压暗。
+        if (ZombietideHud.isLayoutPreview() || !ClientAtmosphereConfig.atmosphereEnabled()) {
             fogDrive = 0.0F;
             return;
         }
@@ -399,7 +401,8 @@ public final class ZombietideAtmosphere {
             // 【v0.2.171】改成「双脉冲」：1.2 秒内两次起伏（像心跳），比单次线性衰减更有冲击。
             // 脉冲 = |sin| 在 FLASH_TICKS 内走完两个半波；整体仍随 progress 衰减到 0。
             float pulse = Math.abs((float) Math.sin(remain * Math.PI / (FLASH_TICKS / 2.0F)));
-            int flashAlpha = ((int) (progress * (0.45F + 0.55F * pulse) * 170.0F) & 0xFF) << 24;  // 峰值 67%
+            // 【v0.2.202 修 #526】progress 同时衰减，实际峰值约 132/255≈52%（remain=19 时），达不到 170
+            int flashAlpha = ((int) (progress * (0.45F + 0.55F * pulse) * 170.0F) & 0xFF) << 24;
             g.fill(0, 0, w, h, flashAlpha | 0x3C0000);
         }
     }

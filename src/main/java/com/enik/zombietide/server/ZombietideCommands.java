@@ -295,13 +295,18 @@ public class ZombietideCommands {
                 }
                 final int finalHordeSize = actualHordeSize;
 
-                villager.setData(ModAttachments.VILLAGER_HORDE.get(),
-                        new VillagerHordeData(data.modDay(), data.modDay(), data.waveCount() + 1, true, data.waveSeq() + 1));
                 // 同步权威调度表：HUD / 对账 / 区块重载都以调度表为准。
                 // 不写调度表的话，调试触发的村民尸潮会被 reconcileStaleWaves 当成孤儿在 2 秒内清掉。
                 var schedule = villagerLevel.getDataStorage().computeIfAbsent(VillagerScheduleData.TYPE);
+                // 【v0.2.202 修 #509】waveSeq 以权威调度表为准：附件只是运行时镜像，
+                // 跨天/上一波结束后的附件 waveSeq 可能已被归零，直接读附件会把历史 waveSeq 回退为 1。
+                var schedBefore = schedule.getScheduleOrNull(villager.getUUID());
+                int baseWaveSeq = schedBefore != null ? schedBefore.waveSeq() : data.waveSeq();
+                int newWaveSeq = baseWaveSeq + 1;
+                villager.setData(ModAttachments.VILLAGER_HORDE.get(),
+                        new VillagerHordeData(data.modDay(), data.modDay(), data.waveCount() + 1, true, newWaveSeq));
                 schedule.put(villager.getUUID(), new com.enik.zombietide.config.VillagerScheduleData.ScheduleEntry(
-                        data.modDay(), data.modDay(), data.waveCount() + 1, true, -1, data.waveSeq() + 1));
+                        data.modDay(), data.modDay(), data.waveCount() + 1, true, -1, newWaveSeq));
 
                 HordeWarning.triggerVillagerHorde(villagerLevel, villager, config);
                 HordeSpawner.startHorde(villagerLevel, villager.getUUID(), villager, actualHordeSize, config, true, config.villagerRadius());

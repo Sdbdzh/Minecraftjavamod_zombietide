@@ -91,7 +91,8 @@ public final class HordeBgmScheduler {
                     && com.enik.zombietide.attachments.ModAttachments.getPlayerHordeData(player).waveActive();
             boolean active = threatened || waveActive;
 
-            if (!active || !config.hordeBgmSound()) {
+            // 【v0.2.202 修 #507】「启用警告」总开关关闭时 drone 也不应播放
+            if (!active || !config.warningEnabled() || !config.hordeBgmSound()) {
                 if (DRONE_REPLAY_TICK.remove(id) != null || LAST_DRONE_VOLUME.remove(id) != null) {
                     ModSounds.stopDroneForPlayer(player);
                 }

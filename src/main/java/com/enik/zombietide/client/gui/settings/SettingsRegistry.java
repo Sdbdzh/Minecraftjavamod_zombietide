@@ -156,7 +156,10 @@ public final class SettingsRegistry {
                 .withVillager(c.villager()
                         .withCountRandom(true)
                         .withCountMin(p.villagerMin)
-                        .withCountMax(p.villagerMax))
+                        .withCountMax(p.villagerMax)
+                        // 【v0.2.202 修 #506】预设的「触发间隔」同时作用于玩家与村民尸潮
+                        .withIntervalRandom(false)
+                        .withIntervalDays(p.intervalDays))
                 .withWorld(c.world()
                         .withDebtCap(p.debtCap)
                         .withGlobalCap(p.globalCap));
@@ -184,6 +187,8 @@ public final class SettingsRegistry {
                     && c.player().intervalDays() == p.intervalDays
                     && c.villager().countRandom()
                     && c.villager().countMin() == p.villagerMin && c.villager().countMax() == p.villagerMax
+                    // 【v0.2.202 修 #506】村民间隔同样属于预设改动范围，必须一起校验
+                    && !c.villager().intervalRandom() && c.villager().intervalDays() == p.intervalDays
                     && c.world().debtCap() == p.debtCap && c.world().globalCap() == p.globalCap) {
                 return p;
             }
@@ -574,12 +579,14 @@ public final class SettingsRegistry {
     // ==================== 氛围（纯客户端视觉，独立分类） ====================
 
     /**
-     * 【v0.2.156】氛围总开关（读静态 raw 总开关）。
+     * 【v0.2.156】氛围总开关可见性谓词。
      * <p>不能用 fogEnabled() 等派生 getter——它们带总开关 AND，关闭期间子项读数为 false，
      * 重开时会被写回 false（v0.2.74 老 bug）。
+     * <p>【v0.2.202 修 #508】必须读设置页**草稿** {@code host.atmo().atmosphere()}，不能读已落盘静态值：
+     * 否则切换总开关后子项不会即时隐藏/恢复，要等「应用」落盘后才变。
      */
     private static final java.util.function.Predicate<SettingsHost> ATMO_ON =
-            host -> ClientAtmosphereConfig.atmosphereEnabled();
+            host -> host.atmo().atmosphere();
 
     private static final List<SettingRow> ATMO_ROWS = List.of(
             section("zombietide.settings.common.text22"),
