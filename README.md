@@ -3,8 +3,8 @@
 # Zombie Tide（尸潮）
 
 [![Build](https://github.com/Sdbdzh/Minecraftjavamod_zombietide/actions/workflows/build.yml/badge.svg)](https://github.com/Sdbdzh/Minecraftjavamod_zombietide/actions/workflows/build.yml)
-![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1%20%7C%201.20.1-62b47a)
-![NeoForge](https://img.shields.io/badge/NeoForge-21.1.x-ea8b1a)
+![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1%20%7C%201.20.1%20%7C%2026.1.2-62b47a)
+![NeoForge](https://img.shields.io/badge/NeoForge-21.1.x%20%7C%2026.1.x-ea8b1a)
 ![Forge](https://img.shields.io/badge/Forge-47.x-f16436)
 ![License](https://img.shields.io/badge/license-Apache--2.0-blue)
 
@@ -18,7 +18,7 @@
 - **血债系统**：上一波幸存的僵尸会累积到下一波（累积制 / 只记上波 / 不结转三种模式）
 - **按生物群系生成**：沙漠→尸壳、沼泽→溺尸/僵尸、其他→僵尸，另有 5% 概率僵尸村民
 - **完整警告**：清晨提醒、黄昏触发标题与警报、日出四散音效、波次背景音乐（波次进行中即播放；未波次时附近 64 格内有活跃尸潮僵尸也会播放）、僵尸出生叫声（可独立关闭）
-- **游戏内设置页**：9 个分类（预设 / 玩家 / 村民 / 生成性能 / 世界规则 / 警告提示 / HUD / 氛围 / 日志，左侧竖排），支持搜索与滑块，改完点「应用 / 完成」才生效，带整页壁纸；普通玩家只看到 HUD / 氛围两页（预设与日志页仅 OP）；左下角显示模组封面与当前运行版本号
+- **游戏内设置页**：9 个分类（预设 / 玩家 / 村民 / 生成性能 / 世界规则 / 警告提示 / HUD / 氛围 / 日志，左侧竖排），支持搜索与滑块，改完点「应用 / 完成」才生效，带整页壁纸；普通玩家只看到 HUD / 氛围两页（除 HUD / 氛围外，其余 7 页仅 OP 2+ / 房主可见）；左下角显示模组封面与当前运行版本号
 - **HUD**：左上角 `DAY X`，可显示附近村民的尸潮信息
 - **管理命令**：`/zombietide`（OP Level 2），详见《设计文档》
 
@@ -28,6 +28,7 @@
 |------|-----------|--------|------|------------|
 | `1.21.1` | 1.21.1 | NeoForge 21.1.265（21.1.x） | 21 | `enik_zombietide-neoforge-1.21.1-<版本号>.jar`¹ |
 | `1.20.1` | 1.20.1 | Forge 47.3.0（47.x） | 17 | `enik_zombietide-forge-1.20.1-<版本号>.jar` |
+| `26.1.2` | 26.1.2 | NeoForge 26.1.2.130（26.1.x） | 25 | `enik_zombietide-neoforge-26.1.2-<版本号>.jar` |
 
 > ¹ 产物命名规范（`<modid>-<loader>-<mcver>-<ver>[-fN].jar`）自 v0.2.197 起生效。
 > **在此之前发布的 Release 资产沿用旧名**（如 v0.2.197 的 `enik_zombietide-0.2.197.jar`），
@@ -41,13 +42,13 @@
 
 从 [Releases](https://github.com/Sdbdzh/Minecraftjavamod_zombietide/releases) 下载最新 jar，或自行构建。
 
-1. 按版本安装加载器：**1.21.1 + NeoForge 21.1.x**，或 **1.20.1 + Forge 47.x**（两版功能一致，各自独立分支构建）；
-2. 把对应 jar 放进 `.minecraft/mods/`（1.21.1 是 `enik_zombietide-neoforge-1.21.1-<版本号>.jar`，1.20.1 是 `enik_zombietide-forge-1.20.1-<版本号>.jar`，**别混用**）；
+1. 按版本安装加载器：**1.21.1 + NeoForge 21.1.x**、**1.20.1 + Forge 47.x** 或 **26.1.2 + NeoForge 26.1.x**（各版功能一致，各自独立分支构建）；
+2. 把对应 jar 放进 `.minecraft/mods/`（1.21.1 是 `enik_zombietide-neoforge-1.21.1-<版本号>.jar`，1.20.1 是 `enik_zombietide-forge-1.20.1-<版本号>.jar`，26.1.2 是 `enik_zombietide-neoforge-26.1.2-<版本号>.jar`，**别混用**）；
 3. 启动游戏。先到 **选项 → 控制 → 按键绑定 → 「尸潮」分类**，给「打开尸潮设置」绑定一个按键（**默认未绑定**）；进入存档后按该键打开设置界面。
 
 ## 构建
 
-需要 **JDK 21**。若系统默认 `java` 不是 21，任选一种方式指定：
+`1.21.1` 分支需要 **JDK 21**（`26.1.2` 分支需要 **JDK 25**）。若系统默认 `java` 不匹配，任选一种方式指定：
 
 - **环境变量**（推荐，CI 走这条）：`JAVA_HOME=/path/to/jdk-21`
 - **用户级 Gradle 配置**（不改仓库文件）：在 `~/.gradle/gradle.properties` 中写 `org.gradle.java.home=/path/to/jdk-21`
@@ -77,7 +78,7 @@ gradlew.bat build
 
 ### 构建 1.20.1（Forge）版本
 
-1.20.1 在独立分支，构建配置与 main 不同，**必须用 JDK 17 + Gradle 8.8**（ForgeGradle 6 不兼容 Gradle 9）：
+1.20.1 在独立分支，构建配置与 1.21.1 不同，**必须用 JDK 17 + Gradle 8.8**（ForgeGradle 6 不兼容 Gradle 9）：
 
 ```bash
 git checkout 1.20.1
@@ -99,12 +100,13 @@ export JAVA_HOME=/path/to/jdk-17        # 1.20.1 的 Java 要求是 17
 
 ## 三版本维护
 
-本仓库同时维护两个 Minecraft 版本，策略是**一条开发线 + 一个里程碑分支**：
+本仓库同时维护三个 Minecraft 版本，策略是**一条开发线 + 跟随/移植分支**：
 
 | 分支 | 角色 | 更新方式 |
 |------|------|----------|
 | `1.21.1` | **唯一开发线**：新功能、重构、修复都在这里 | 高频小步提交 |
 | `1.20.1` | **里程碑分支**：定期从 1.21.1 同步，不单独开发新功能 | 月度同步 + 紧急热修 |
+| `26.1.2` | **移植分支**：完整移植（渲染/持久化/API 差异大），按批人工同步 | 批次移植 + 技术预览发布 |
 
 1.20.1 的定位是「玩法稳定、与 1.21.1 对齐的长期支持版」，**不追 1.21.1 的每个小版本** —— 1.21.1 一天可能发 3~4 版，三版本逐个跟进不可持续。
 
@@ -127,8 +129,8 @@ python tools/check_sync.py
 输出示例：
 
 ```
-上次同步 : 2026-12-12T20:36:30  (main @ 013227a)
-main 领先: 12 个提交
+上次同步 : 2026-12-12T20:36:30  (1.21.1 @ 013227a)
+1.21.1 领先: 12 个提交
 
 【共享文件】0 个内容不同 → sync_shared.py 自动覆盖，零人工
 
@@ -152,7 +154,7 @@ git status                    # 必须干净
 # 1. 看状态：该不该同步、要动哪几个文件（约 5 秒）
 python tools/check_sync.py
 
-# 2. 共享实现从 main 自动取（清单外那 23 个文件）
+# 2. 共享实现从 1.21.1 自动取（清单外那 23 个文件）
 python tools/sync_shared.py --dry-run   # 先看会改哪些
 python tools/sync_shared.py             # 实际同步（Java + 资源），并写入 last_sync.txt 锚点
 
@@ -186,7 +188,7 @@ GIT_SSL_NO_VERIFY=1 git push origin v0.2.220-forge
 gh release create v0.2.220-forge build/libs/enik_zombietide-forge-1.20.1-0.2.220.jar \
   --title "v0.2.220-forge — Minecraft 1.20.1 移植（Forge 47.x）" \
   --notes-file <说明.md> \
-  --latest=false        # Latest 只留给 main
+  --latest=false        # Latest 只留给 1.21.1
 ```
 
 > 说明里必须注明「**未做玩家实机测试**」（如果确实没测），以及「存档与 1.21.1 不通用」。
@@ -195,22 +197,22 @@ gh release create v0.2.220-forge build/libs/enik_zombietide-forge-1.20.1-0.2.220
 
 `tools/platform_diff.txt` 列出**有 API 差异、需要独立维护的文件**（附件、网络、事件注册、渲染等）。
 
-清单之外的文件是**共享实现**，同步时直接从 main 覆盖。改动平台差异文件时，**1.21.1 与 1.20.1 要同时改** —— 这是多版本维护的主要人工成本（26.1.2 差异更大，按批移植）。
+清单之外的文件是**共享实现**，同步时直接从 1.21.1 覆盖。改动平台差异文件时，**1.21.1 与 1.20.1 要同时改** —— 这是多版本维护的主要人工成本（26.1.2 差异更大，按批移植）。
 
 ### 版本号
 
-1.20.1 的 `mod_version` **与 main 同号且纯数字**（如 `0.2.197`）。
+1.20.1 的 `mod_version` **与 1.21.1 同号且纯数字**（如 `0.2.202`）。
 
 - **1.20.1 独有 bug** 修复 → `gradle.properties` 设 `jar_suffix=-f1`（再补递增 `-f2`），
   **只改文件名，不改版本号**；
-- main 发新版后同步 → `jar_suffix` 归零。
+- 1.21.1 发新版后同步 → `jar_suffix` 归零。
 
-产物区分靠文件名里的 `loader` 段与 `-fN`，玩家看到的版本号始终与 main 一致。
+产物区分靠文件名里的 `loader` 段与 `-fN`，玩家看到的版本号始终与 1.21.1 一致。
 
 ### 紧急修复的移植
 
 ```bash
-git checkout main            # 先在 main 修好、提交、推送
+git checkout 1.21.1          # 先在 1.21.1 修好、提交、推送
 git checkout 1.20.1
 git cherry-pick <hash>       # 纯逻辑改动通常零冲突
 # 冲突 → 只改 API 适配那几行
@@ -239,7 +241,7 @@ src/main/java/com/enik/zombietide/
 ├── client/                  # HUD、设置界面、客户端事件
 ├── config/                  # 配置 record、SavedData、客户端 HUD 配置
 ├── horde/                   # 计时、刷怪、警告、BGM 调度、僵尸 AI
-├── mixin/                   # 白天燃烧开关 + 僵尸转化保留尸潮身份
+├── mixin/                   # 白天燃烧开关 + 僵尸转化保留尸潮身份 + 血月月亮染色
 ├── network/                 # 配置 / 状态同步
 ├── server/                  # 命令、服务端事件
 └── sound/                   # 自定义音效注册

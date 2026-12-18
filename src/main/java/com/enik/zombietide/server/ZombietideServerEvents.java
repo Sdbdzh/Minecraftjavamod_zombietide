@@ -251,28 +251,31 @@ public class ZombietideServerEvents {
             if (tag.hasUUID("zombietide_horde_target")) {
                 UUID zombieUuid = mob.getUUID();
                 UUID targetId = tag.getUUID("zombietide_horde_target");
+                // 【v0.2.202 修 #511】配置/四散窗口/追踪时间都以主世界为准：与村民分支（#375）及 mixin（#502）同口径。
+                // 否则被传送到下界/末地的尸潮僵尸会读到该维度独立的默认配置（despawnSeconds 等），误判四散窗口。
+                ServerLevel worldLevel = level.getServer() != null ? level.getServer().overworld() : level;
                 // 【v0.1.63 修复 #179】上一个 23460 结算时该僵尸所在区块未加载，
                 // 现在区块加载了就立即清掉，不再 retrack 进四散集合等下一个 23460。
                 if (HordeSpawner.consumePendingDespawn(zombieUuid)) {
                     event.setCanceled(true);
                     // 【v0.2.166 修复查A】discard 前清索引：实体被取消加入且不再存在，
                     // 残留索引会被结算当成「未加载存活」虚高血债。
-                    HordeSpawner.removeZombieIndex(zombieUuid, level);
+                    HordeSpawner.removeZombieIndex(zombieUuid, worldLevel);
                     mob.discard();
                     return;
                 }
                 int state = tag.getInt("zombietide_state");
                 // pending 集合随服务器重启丢失：state==1 只应存在于当天的四散窗口内，
                 // 已过窗口却仍是 state==1，说明是上一轮 23460 漏清的残留。
-                if (state == 1 && !HordeSpawner.isInScatterWindow(level)) {
+                if (state == 1 && !HordeSpawner.isInScatterWindow(worldLevel)) {
                     event.setCanceled(true);
                     // 【v0.2.166 修复查A】同上：过窗口的 state=1 残留被取消加入，索引也要清
-                    HordeSpawner.removeZombieIndex(zombieUuid, level);
+                    HordeSpawner.removeZombieIndex(zombieUuid, worldLevel);
                     mob.discard();
                     return;
                 }
-                HordeSpawner.retrackZombie(level, zombieUuid, state);
-                var config = ConfigManager.getConfigData(level).getConfig();
+                HordeSpawner.retrackZombie(worldLevel, zombieUuid, state);
+                var config = ConfigManager.getConfigData(worldLevel).getConfig();
                 com.enik.zombietide.horde.HordeZombieBehavior.apply(mob, targetId, config);
                 HordeSpawner.noteScatterTarget(zombieUuid, targetId);
             }

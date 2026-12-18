@@ -361,7 +361,7 @@ public class HordeTimer {
                 com.enik.zombietide.attachments.ModAttachments.setVillagerHordeData(villager,
                         new VillagerHordeData(
                                 newModDay, vLastTrigger, oldEntry.waveCount(),
-                                oldEntry.waveActive()
+                                oldEntry.waveActive(), oldEntry.waveSeq()
                         ));
             }
         }
