@@ -512,18 +512,24 @@ public class ZombietideCommands {
         HordeSpawner.requeuePendingDespawn(unloadedHordeZombies);
 
         // 清理存活尸潮僵尸
-        int cleared = 0;
+        // 【v0.2.203 修崩溃】先收集再 discard：边遍历 level.getEntities().getAll()（fastutil
+        // Int2ObjectLinkedOpenHashMap）边 discard() 会破坏迭代器内部链表，导致漏清并让后续
+        // 遍历（reconcileStaleWaves）抛 ArrayIndexOutOfBoundsException（1000+ 僵尸复现）。
+        java.util.List<Entity> toClear = new java.util.ArrayList<>();
         for (Entity entity : level.getEntities().getAll()) {
             if (entity == null) continue;  // getAll() 在实体并发 discard 时可能返回 null
             // Zombie 已覆盖 ZombieVillager/Husk/Drowned；Stray 不是 Zombie 子类，需单独计入
             if (entity instanceof net.minecraft.world.entity.monster.Zombie
                     || entity instanceof net.minecraft.world.entity.monster.Stray) {
                 if (entity.getPersistentData().hasUUID("zombietide_horde_target")) {
-                    entity.discard();
-                    cleared++;
+                    toClear.add(entity);
                 }
             }
         }
+        for (Entity entity : toClear) {
+            entity.discard();
+        }
+        int cleared = toClear.size();
         final int finalCleared = cleared;
         source.sendSuccess(() -> Component.literal("已清理所有活跃尸潮与 " + finalCleared + " 只存活尸潮僵尸").withStyle(ChatFormatting.GREEN), false);
         return 1;
