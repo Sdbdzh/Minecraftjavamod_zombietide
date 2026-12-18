@@ -56,14 +56,22 @@ public class HudLayoutScreen extends Screen {
         super(Component.literal(tr("zombietide.hudlayout.title")));
         this.parent = parent;
         this.baseline = ClientHudConfig.get();
-        this.hudX = baseline.hudX();
-        this.hudY = baseline.hudY();
-        this.villagerX = baseline.villagerHordeX();
-        this.villagerY = baseline.villagerHordeY();
+        // 【v0.2.201】字段一律存「屏幕 GUI 像素」（= 基准画布坐标 × k）；写回配置时再 ÷k 换回基准坐标。
+        float k = hudK();
+        this.hudX = Math.round(baseline.hudX() * k);
+        this.hudY = Math.round(baseline.hudY() * k);
+        this.villagerX = Math.round(baseline.villagerHordeX() * k);
+        this.villagerY = Math.round(baseline.villagerHordeY() * k);
         // -1 = 自动居中，换算成当前屏幕下的实际坐标
-        int fs = Math.max(8, baseline.zombieFaceSize());
-        this.faceX = baseline.zombieFaceX() < 0 ? (this.width - fs) / 2 : baseline.zombieFaceX();
-        this.faceY = baseline.zombieFaceY();
+        int fs = faceSize();
+        int guiW = net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScaledWidth();
+        this.faceX = baseline.zombieFaceX() < 0 ? Math.max(0, (guiW - fs) / 2) : Math.round(baseline.zombieFaceX() * k);
+        this.faceY = Math.round(baseline.zombieFaceY() * k);
+    }
+
+    /** 【v0.2.201】HUD 自适应系数（与 ZombietideHud.render 同一算法）；框与 HUD 用同一个 k 换算 */
+    private static float hudK() {
+        return ZombietideHud.adaptiveScale(net.minecraft.client.Minecraft.getInstance());
     }
 
     @Override
@@ -138,7 +146,7 @@ public class HudLayoutScreen extends Screen {
     /** 主 HUD 包围盒：宽度取两行**实际显示文本**的较宽者（DAY 12 / 血债 12，都很短） */
     private int mainW() {
         int w = Math.max(this.font.width(SAMPLE_DAY), this.font.width(SAMPLE_SUB));
-        return (int) ((w + 2) * this.baseline.hudScale());
+        return (int) ((w + 2) * this.baseline.hudScale() * hudK());
     }
 
     /**
@@ -146,8 +154,10 @@ public class HudLayoutScreen extends Screen {
      * 直接用屏幕坐标绘制），所以高度 = 次行下移(10*scale) + 次行自身行高(不缩放) + 1px 余量。
      */
     private int mainH() {
-        int subOffset = Math.round(10 * this.baseline.hudScale());
-        return subOffset + this.font.lineHeight + 1;
+        float k = hudK();
+        float dayScale = this.baseline.hudScale() * k;
+        int subOffset = Math.round(10 * dayScale);
+        return subOffset + Math.round(this.font.lineHeight * k) + 1;
     }
 
     /** 村民列表包围盒：宽度取最长示例行（文本已是真实格式） */
@@ -156,7 +166,7 @@ public class HudLayoutScreen extends Screen {
         for (String line : SAMPLE_VILLAGERS) {
             w = Math.max(w, this.font.width(line));
         }
-        return (int) ((w + 2) * this.baseline.villagerHordeScale());
+        return (int) ((w + 2) * this.baseline.villagerHordeScale() * hudK());
     }
 
     /**
@@ -166,8 +176,10 @@ public class HudLayoutScreen extends Screen {
      * 否则框会少一行（v0.2.179 的偏差来源之一）。
      */
     private int villagerH() {
+        float k = hudK();
+        float villagerScale = this.baseline.villagerHordeScale() * k;
         int rowOffset = (int) Math.ceil(Math.max(1, this.font.lineHeight)
-                * this.baseline.villagerHordeScale()) + 2;
+                * villagerScale) + Math.max(1, Math.round(2.0F * k));
         return rowOffset * (SAMPLE_VILLAGER_ROWS + 1);
     }
 
@@ -183,12 +195,13 @@ public class HudLayoutScreen extends Screen {
 
     /** 僵尸脸边长 */
     private int faceSize() {
-        return Math.max(8, this.baseline.zombieFaceSize());
+        return Math.max(8, Math.round(this.baseline.zombieFaceSize() * hudK()));
     }
 
     /** 僵尸脸包围盒高度：脸 + 2px 间距 + 下方「剩余僵尸：N」一行 */
     private int faceBoxH() {
-        return faceSize() + 2 + this.font.lineHeight;
+        float k = hudK();
+        return faceSize() + Math.round(2.0F * k) + Math.round(this.font.lineHeight * k);
     }
 
     @Override
@@ -244,22 +257,26 @@ public class HudLayoutScreen extends Screen {
         int nx = (int) mouseX - this.grabDx;
         int ny = (int) mouseY - this.grabDy;
 
+        float k = hudK();
         if (this.dragging == 1) {
             this.hudX = clampX(nx, mainW());
             this.hudY = clampY(ny, mainH());
             // 只写内存：HUD 立即在新位置重绘，但不落盘
-            ClientHudConfig.setInMemory(ClientHudConfig.get().withHudX(this.hudX).withHudY(this.hudY));
+            // 【v0.2.201】字段是屏幕像素，写回配置要 ÷k 换回基准画布坐标
+            ClientHudConfig.setInMemory(ClientHudConfig.get()
+                    .withHudX(Math.round(this.hudX / k)).withHudY(Math.round(this.hudY / k)));
         } else if (this.dragging == 2) {
             this.villagerX = clampX(nx, villagerW());
             this.villagerY = clampY(ny, villagerH());
             ClientHudConfig.setInMemory(ClientHudConfig.get()
-                    .withVillagerHordeX(this.villagerX).withVillagerHordeY(this.villagerY));
+                    .withVillagerHordeX(Math.round(this.villagerX / k))
+                    .withVillagerHordeY(Math.round(this.villagerY / k)));
         } else {
             // 拖动后写具体坐标（不再是 -1 居中）
             this.faceX = clampX(nx, faceSize());
             this.faceY = clampY(ny, faceBoxH());
             ClientHudConfig.setInMemory(ClientHudConfig.get()
-                    .withZombieFaceX(this.faceX).withZombieFaceY(this.faceY));
+                    .withZombieFaceX(Math.round(this.faceX / k)).withZombieFaceY(Math.round(this.faceY / k)));
         }
         return true;
     }
