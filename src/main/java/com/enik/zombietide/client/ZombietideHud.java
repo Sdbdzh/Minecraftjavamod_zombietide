@@ -33,6 +33,31 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class ZombietideHud {
 
+    // ==================== 【v0.2.201】HUD 自适应（尺寸/位置等比缩放） ====================
+
+    /**
+     * 基准画布（GUI 逻辑像素）：开发者实机基准 —— 3200×1800 屏幕 + 窗口最大化（有任务栏）+ 界面尺寸 4
+     * → GUI 约 800×430。基准下自适应系数 k = 1.0，渲染与既有默认值逐像素一致。
+     */
+    public static final float HUD_REF_GUI_W = 800.0F;
+    public static final float HUD_REF_GUI_H = 430.0F;
+    /** 缩放下限（极小窗口时避免文字小到不可读）；上限不设，等比放大保持观感 */
+    private static final float HUD_ADAPT_MIN = 0.4F;
+
+    /** 当前窗口 GUI 尺寸相对基准画布的自适应系数 */
+    public static float adaptiveScale(Minecraft minecraft) {
+        if (minecraft == null || minecraft.getWindow() == null) return 1.0F;
+        return adaptiveScale(minecraft.getWindow().getGuiScaledWidth(),
+                minecraft.getWindow().getGuiScaledHeight());
+    }
+
+    /** 自适应系数 = min(宽比, 高比)，下限 {@link #HUD_ADAPT_MIN} */
+    public static float adaptiveScale(int guiW, int guiH) {
+        if (guiW <= 0 || guiH <= 0) return 1.0F;
+        float k = Math.min(guiW / HUD_REF_GUI_W, guiH / HUD_REF_GUI_H);
+        return Math.max(HUD_ADAPT_MIN, k);
+    }
+
     /**
      * 【v0.2.178】HUD 位置编辑的「示例数据」模式。
      * <p>编辑界面不能自己另画一套示例——那会与真实 HUD（由 {@code RenderGuiEvent.Post} 每帧渲染）
@@ -164,15 +189,16 @@ public class ZombietideHud {
      * <p>{@code zombieFaceX == -1} 表示水平居中（屏幕宽度变化时仍居中）。
      */
     private static void renderZombieFace(GuiGraphics guiGraphics, Minecraft minecraft,
-                                         ZombietideConfig.HudConfig hud, int aliveCount) {
+                                         ZombietideConfig.HudConfig hud, int aliveCount, float k) {
         net.minecraft.resources.ResourceLocation tex = zombieFaceTexture(minecraft);
         if (tex == null) return;
 
-        int size = Math.max(8, hud.zombieFaceSize());
+        // 【v0.2.201】尺寸/位置随 k 缩放；自动居中（-1）按当前屏幕宽度与实际尺寸计算
+        int size = Math.max(8, Math.round(hud.zombieFaceSize() * k));
         int faceX = hud.zombieFaceX() < 0
                 ? (minecraft.getWindow().getGuiScaledWidth() - size) / 2
-                : hud.zombieFaceX();
-        int faceY = hud.zombieFaceY();
+                : Math.round(hud.zombieFaceX() * k);
+        int faceY = Math.round(hud.zombieFaceY() * k);
 
         // ---- 脸脉冲：增加时放大、减少时缩小，两者都变红（350ms 内 sin 曲线往返） ----
         long nowMs = net.minecraft.Util.getMillis();
@@ -212,9 +238,14 @@ public class ZombietideHud {
         // ---- 剩余数量（与脸水平居中） ----
         String text = "§c剩余僵尸：" + aliveCount;
         int tw = minecraft.font.width(text);
-        int textX = faceX + (size - tw) / 2;
-        int textY = faceY + size + 2;
-        guiGraphics.drawString(minecraft.font, text, textX, textY, 0xFFFFFF, true);
+        int twScaled = Math.round(tw * k);
+        int textX = faceX + (size - twScaled) / 2;
+        int textY = faceY + size + Math.round(2.0F * k);
+        guiGraphics.pose().pushPose();
+        guiGraphics.pose().translate(textX, textY, 0);
+        guiGraphics.pose().scale(k, k, 1.0F);
+        guiGraphics.drawString(minecraft.font, text, 0, 0, 0xFFFFFF, true);
+        guiGraphics.pose().popPose();
 
         // ---- +/- 符号：出现时最大最亮，随后缩小 + 下坠（先快后慢）+ 变淡，共 1 秒 ----
         if (signStartMs > 0L) {
@@ -225,17 +256,17 @@ public class ZombietideHud {
                 float t = elapsed / (float) SIGN_ANIM_MS;                 // 0 → 1
                 float ease = 1.0F - (1.0F - t) * (1.0F - t);              // ease-out（先快后慢）
                 float scale = 1.8F - 1.2F * ease;                          // 1.8 → 0.6
-                float fallY = 22.0F * ease;                                // 0 → 22px 下坠
+                float fallY = 22.0F * ease * k;                            // 0 → 22px 下坠（×k）
                 float alpha = 1.0F - 0.8F * ease;                          // 1 → 0.2
                 String sign = signDir > 0 ? "+" : "-";
                 int rgb = signDir > 0 ? 0xFFFF55 : 0x55FF55;               // 增加黄 / 减少绿
                 int color = ((int) (alpha * 255.0F) & 0xFF) << 24 | rgb;
                 int sw = minecraft.font.width(sign);
-                float ax = textX + tw + 3 + sw / 2.0F;
-                float ay = textY + minecraft.font.lineHeight / 2.0F;
+                float ax = textX + twScaled + 3.0F * k + sw * k / 2.0F;
+                float ay = textY + minecraft.font.lineHeight * k / 2.0F;
                 guiGraphics.pose().pushPose();
                 guiGraphics.pose().translate(ax, ay + fallY, 0);
-                guiGraphics.pose().scale(scale, scale, 1.0F);
+                guiGraphics.pose().scale(scale * k, scale * k, 1.0F);
                 guiGraphics.drawString(minecraft.font, sign,
                         (int) (-sw / 2.0F), (int) (-minecraft.font.lineHeight / 2.0F), color, true);
                 guiGraphics.pose().popPose();
@@ -538,9 +569,11 @@ public class ZombietideHud {
         ZombietideConfig.HudConfig hud = ClientHudConfig.get();
         if (!hud.hudEnabled()) return;
 
-        int x = hud.hudX();
-        int y = hud.hudY();
-        float dayScale = hud.hudScale();
+        // 【v0.2.201】HUD 自适应：所有尺寸/位置按基准画布等比缩放（基准下 k=1，与旧渲染逐像素一致）
+        float k = adaptiveScale(minecraft);
+        int x = Math.round(hud.hudX() * k);
+        int y = Math.round(hud.hudY() * k);
+        float dayScale = hud.hudScale() * k;
         boolean dayBold = hud.hudBold();
 
         // 尸潮当天：红色粗体，其余白色
@@ -592,7 +625,12 @@ public class ZombietideHud {
         boolean showDebt = ClientHudConfig.showDebt() && debt > 0 && !waveActive;
         if (showDebt) {
             int subY = y + Math.round(10 * dayScale);
-            guiGraphics.drawString(minecraft.font, "§c血债 " + debt, x, subY, 0xFFFFFF, false);
+            // 【v0.2.201】次行字号同样随 k 缩放（k=1 时与旧实现逐像素一致）
+            guiGraphics.pose().pushPose();
+            guiGraphics.pose().translate(x, subY, 0);
+            guiGraphics.pose().scale(k, k, 1.0F);
+            guiGraphics.drawString(minecraft.font, "§c血债 " + debt, 0, 0, 0xFFFFFF, false);
+            guiGraphics.pose().popPose();
         }
 
         // ==================== 僵尸脸部件（v0.2.182） ====================
@@ -624,18 +662,19 @@ public class ZombietideHud {
 
         boolean faceVisible = (waveActive || layoutPreview) && ClientHudConfig.showAliveCount();
         if (faceVisible) {
-            renderZombieFace(guiGraphics, minecraft, hud, alive);
+            renderZombieFace(guiGraphics, minecraft, hud, alive, k);
         }
 
         // HUD 最多同时显示配置数量的村民条目：按距离从近到远排序
-        int villagerX = hud.villagerHordeX();
-        int villagerY = hud.villagerHordeY();
-        float villagerScale = hud.villagerHordeScale();
+        int villagerX = Math.round(hud.villagerHordeX() * k);
+        int villagerY = Math.round(hud.villagerHordeY() * k);
+        float villagerScale = hud.villagerHordeScale() * k;
         boolean villagerBold = hud.villagerHordeBold();
         // 【v0.2.162 修 #306】行距必须随缩放变化：屏幕像素 = 行高 × scale + 2。
         // 旧实现固定 12px，而文字高度是 font.lineHeight × scale —— scale > 1 时
         // (2.0 时文字约 18px) 相邻两行直接重叠，scale 越大叠得越狠。
-        int rowOffset = (int) Math.ceil(Math.max(1, minecraft.font.lineHeight) * villagerScale) + 2;
+        int rowOffset = (int) Math.ceil(Math.max(1, minecraft.font.lineHeight) * villagerScale)
+                + Math.max(1, Math.round(2.0F * k));
         int maxRows = hud.villagerHordeMaxEntries();
         if (maxRows < 1) maxRows = 1;
         // 【v0.1.66】按 GUI 缩放后的屏幕高度限制行数：之前只受 maxEntries 控制，

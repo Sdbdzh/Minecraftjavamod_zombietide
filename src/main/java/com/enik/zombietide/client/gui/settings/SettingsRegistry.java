@@ -487,7 +487,9 @@ public final class SettingsRegistry {
                         h.setHud(h.hud().withZombieFaceX(-1));
                     } else {
                         var mc = net.minecraft.client.Minecraft.getInstance();
-                        int w = mc == null ? 320 : mc.getWindow().getGuiScaledWidth();
+                        // 【v0.2.201】zombieFaceX 存的是基准画布坐标：用「屏幕 GUI 宽 ÷ k」换算回基准宽度
+                        float k = mc == null ? 1.0F : com.enik.zombietide.client.ZombietideHud.adaptiveScale(mc);
+                        int w = mc == null ? 320 : Math.round(mc.getWindow().getGuiScaledWidth() / k);
                         int size = Math.max(8, h.hud().zombieFaceSize());
                         h.setHud(h.hud().withZombieFaceX(Math.max(0, (w - size) / 2)));
                     }
