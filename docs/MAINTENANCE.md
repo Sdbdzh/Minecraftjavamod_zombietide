@@ -92,7 +92,7 @@ git diff 1.21.1..26.1.2 -- src/main/java/com/enik/zombietide/horde/    # 看目�
 | 版本 | 时机 | 标记 | tag 惯例 |
 |---|---|---|---|
 | 1.21.1 | 功能完成即发 | **Latest** | `v<ver>` |
-| 1.20.1 | 同步完、编译过 | 正常 | `v<ver>-forgeN` |
+| 1.20.1 | 同步完、编译过 | 正常 | `v<ver>-forge`（1.20.1 独有修复：`v<ver>-forge-fN`） |
 | 26.1.2 | 每批移植后 | **Pre-release** | `v<ver>-<mcver>` |
 
 ### 版本号规则（硬性）
@@ -102,7 +102,7 @@ git diff 1.21.1..26.1.2 -- src/main/java/com/enik/zombietide/horde/    # 看目�
 - 修 bug、加功能、重构，**全部只动 patch 段**
 - **不要**自动升 minor / major（`0.3.0`、`1.0.0`），除非用户明确要求
 - 三版同号：改 `gradle.properties` 的 `mod_version` 一处，jar 名 / `neoforge.mods.toml` / 设置页自动派生
-- 1.20.1 独有补丁不升版本号，用 `jar_suffix=-f1/-f2` 区分
+- 1.20.1 独有补丁不升版本号，用 `jar_suffix=-f1/-f2` 区分；对应 tag 为 `v<ver>-forge-f1/-f2`（首次/同步版为 `v<ver>-forge`）
 
 ```bash
 # 三版同号（gradle.properties 的 mod_version 是唯一源）
