@@ -20,7 +20,8 @@ import java.util.UUID;
  * <ul>
  *   <li>{@code omenStrength}（{@code OmenPayload}）—— 黄昏前 1 小时的预兆渐变，**驱动雾气从远及近**</li>
  *   <li>{@link ZombietideHud#isWaveActiveFor} —— **事件层**：波次进行中即给出氛围基线（v0.2.171 起启用）</li>
- *   <li>{@code threatStrength}（{@code ThreatPayload}）—— 附近活跃尸潮僵尸数换算的威胁强度，叠加压迫</li>
+ *   <li>{@code threatStrength}（{@code ThreatPayload}）—— <b>威胁态（被任意活跃尸潮僵尸锁定，不限距离）</b>期间，
+ *       按附近 64 格内活跃尸潮僵尸数换算的威胁强度（0~1），叠加压迫；只是「附近有僵尸」不算</li>
  * </ul>
  * <p>
  * <b>三层驱动（v0.2.171）</b>：雾/视距统一由 {@code fogDrive = max(预兆, 事件, 强化威胁)} 驱动，
@@ -344,8 +345,9 @@ public final class ZombietideAtmosphere {
 
         // 本事件（Pre）里画的内容都在 HUD 之下，不会遮住文字。
         // 触发闪烁的实现见 flash 渲染段（v0.2.171 起双脉冲，非线性衰减）。
-        // 【v0.2.117】常驻红色边框：强度随威胁强度（= 周围尸潮僵尸数量）实时变化。
-        // 波次中一直有，黎明僵尸散去后 threatStrength 归零 → 边框自然消失。
+        // 【v0.2.117】常驻红色边框：强度随威胁强度（= 附近 64 格内尸潮僵尸数量）实时变化。
+        // 【v0.2.207】只有处于威胁态（被任意活跃尸潮僵尸锁定，不限距离）时才有 threatStrength；
+        // 未被锁定（包括站在村民尸潮旁边的旁观者）为 0 → 不画。被远距离锁定、64 格内没僵尸时强度也为 0。
         // 【v0.2.179】HUD 位置编辑时不画红边：红边读真实威胁值，附近有僵尸会亮，干扰调位置
         if (ClientAtmosphereConfig.borderEnabled() && threatStrength > 0.0F && !mc.options.hideGui
                 && !ZombietideHud.isLayoutPreview()) {
