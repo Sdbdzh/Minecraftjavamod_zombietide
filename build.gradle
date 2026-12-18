@@ -170,6 +170,11 @@ dependencies {
 // When "copyIdeResources" is enabled, this will also run before the game launches in IDE environments.
 // See https://docs.gradle.org/current/dsl/org.gradle.language.jvm.tasks.ProcessResources.html
 tasks.named('processResources', ProcessResources).configure {
+    // 【v0.2.209 修】expand 读写模板默认用平台字符集：中文 Windows 上是 GBK，模板是 UTF-8，
+    // 中文注释会被写成非法 UTF-8 → 打出的 jar 启动报 "is not a valid mod file / MalformedInputException"。
+    // 必须显式指定 UTF-8（Linux CI 默认 UTF-8 所以没暴露）。
+    filteringCharset = 'UTF-8'
+
     var replaceProperties = [
             minecraft_version: minecraft_version, minecraft_version_range: minecraft_version_range,
             forge_version: forge_version, forge_version_range: forge_version_range,

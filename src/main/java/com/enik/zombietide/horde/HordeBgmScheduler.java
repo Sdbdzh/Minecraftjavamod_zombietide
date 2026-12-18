@@ -26,8 +26,8 @@ import java.util.UUID;
  * </ul>
  * 两条音轨用不同的 ResourceLocation，停止包互不误伤；波次结束时一起停。
  * <p>
- * drone 由**威胁态**（v0.2.86 起）<b>或波次进行中</b>（waveActive，<b>v0.2.171 起</b>）驱动：
- * 威胁态 = 玩家 64 格内存在 state==0 的活跃尸潮僵尸，<b>不限触发者、不限玩家尸潮还是村民尸潮</b>；
+ * drone 由**威胁态**（v0.2.86 起；v0.2.207 回归原口径）<b>或波次进行中</b>（waveActive，<b>v0.2.171 起</b>）驱动：
+ * 威胁态 = 玩家正被任意 state==0 的活跃尸潮僵尸锁定（{@code mob.getTarget() == 玩家}，<b>不限距离、不限尸潮类型</b>）；
  * 事件层 = 波次一触发就起播，不等僵尸走进 64 格（否则触发后僵尸还在 60~150 格外时整晚前半段无低鸣）。
  * 叫声只在僵尸出生时按坐标广播给生成半径内玩家。
  * 调度状态仅存在于内存，不写入存档。
@@ -35,7 +35,7 @@ import java.util.UUID;
 public final class HordeBgmScheduler {
 
     /** drone 是底噪，音量按档位压低（事件层 0.25F / 威胁态 0.55F），避免盖住叫声与游戏音效。
-     *  <p>【v0.2.171】分两档：事件层（波次进行中、僵尸还在远处）0.25；威胁态（僵尸贴近）0.55。 */
+     *  <p>【v0.2.171】分两档：事件层（仅波次进行中、没有僵尸锁定你）0.25；威胁态（被尸潮僵尸锁定）0.55。 */
     private static final float DRONE_VOLUME_EVENT = 0.25F;
     private static final float DRONE_VOLUME_THREAT = 0.55F;
     /** drone 素材实际 221.786 秒，重播周期取 223 秒（留约 1.2 秒静音间隙）。
@@ -66,8 +66,9 @@ public final class HordeBgmScheduler {
 
     /** 由 ZombietideServerEvents.onServerTick 每 tick 调用。
      *  <p>v0.2.86：drone 判定源从 waveActive 改为 {@link HordeThreatDetector#isThreatened(UUID)}
-     *  ——玩家/村民尸潮统一口径。v0.2.121 起威胁态口径是「<b>附近 64 格内存在活跃尸潮僵尸</b>」，
-     *  **不是**「正被锁定」：站在村民尸潮旁边的旁观玩家同样听得到（与本文件类注释一致）。
+     *  ——玩家/村民尸潮统一口径（当时是「正被锁定」）。v0.2.121 曾改为「附近 64 格内存在活跃尸潮僵尸」；
+     *  <b>v0.2.207 回归「被任意活跃尸潮僵尸锁定（不限距离、不限尸潮类型）」</b>，站在村民尸潮旁边的
+     *  旁观者只要没被锁定就听不到。
      *  <p><b>v0.2.171 起事件层回归</b>：波次进行中（waveActive）也起播，与威胁态是「或」关系
      *  （见实现 L85-88），不再是二选一。 */
     public static void onServerTick(ServerLevel overworld, ZombietideConfig config) {
@@ -87,7 +88,9 @@ public final class HordeBgmScheduler {
             boolean threatened = inOverworld && HordeThreatDetector.isThreatened(id);
             // 【v0.2.171】事件层：波次进行中（waveActive）即起播，不再等僵尸走进 64 格。
             // 原来只认威胁态 → 触发后僵尸还在 60~150 格外时整晚前半段完全没有低鸣。
+            // 【v0.2.209】创造/旁观完全不参与氛围：事件层 drone 也不播（威胁态那边 ThreatDetector 已过滤）
             boolean waveActive = inOverworld
+                    && !player.isCreative() && !player.isSpectator()
                     && com.enik.zombietide.attachments.ModAttachments.getPlayerHordeData(player).waveActive();
             boolean active = threatened || waveActive;
 

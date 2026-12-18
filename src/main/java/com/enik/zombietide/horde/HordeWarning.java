@@ -99,7 +99,10 @@ public class HordeWarning {
         }
 
         // 【v0.2.73】触发瞬间的一次性暗红闪烁（v0.2.116 起 1.2 秒），客户端渲染，只发给目标玩家
-        com.enik.zombietide.network.ModMessages.sendHordeFlash(player);
+        // 【v0.2.209】创造/旁观完全不参与氛围：跳过闪光（连带镜头下沉），标题/旁白/音效照旧
+        if (!player.isCreative() && !player.isSpectator()) {
+            com.enik.zombietide.network.ModMessages.sendHordeFlash(player);
+        }
         // 【v0.2.78】触发即清预兆状态：服务端下发强度 0 并清调度档位，
         // 否则预兆的极低音量 drone 会与波次期 drone 叠加。
         com.enik.zombietide.horde.HordeOmenScheduler.onHordeStart(player.getUUID());
