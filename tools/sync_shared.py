@@ -17,6 +17,7 @@ import sys
 
 DIFF_LIST = 'tools/platform_diff.txt'
 ROOT = 'src/main/java'
+BASE_BRANCH = '1.21.1'   # 基线分支（原 main）
 BRANCH = '1.20.1'
 
 
@@ -60,7 +61,7 @@ def main():
             cur = io.open(path, encoding='utf-8', newline='').read()
             try:
                 main_content = subprocess.check_output(
-                    ['git', 'show', 'main:' + path], text=True, stderr=subprocess.DEVNULL)
+                    ['git', 'show', BASE_BRANCH + ':' + path], text=True, stderr=subprocess.DEVNULL)
             except subprocess.CalledProcessError:
                 print('  ? main 中不存在，跳过:', rel)
                 continue
@@ -89,7 +90,7 @@ def main():
                     continue
                 try:
                     main_bytes = subprocess.check_output(
-                        ['git', 'show', 'main:' + path], stderr=subprocess.DEVNULL)
+                        ['git', 'show', BASE_BRANCH + ':' + path], stderr=subprocess.DEVNULL)
                 except subprocess.CalledProcessError:
                     continue   # main 没有 = 1.20.1 独有，保留
                 cur_bytes = io.open(path, 'rb').read()
