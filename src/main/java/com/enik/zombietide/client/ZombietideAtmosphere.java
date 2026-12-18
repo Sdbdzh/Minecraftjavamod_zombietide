@@ -3,7 +3,7 @@ package com.enik.zombietide.client;
 import com.enik.zombietide.EnikZombietide;
 import com.enik.zombietide.config.ClientAtmosphereConfig;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.fog.FogRenderer;
+import net.minecraft.client.renderer.fog.FogData;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -284,29 +284,28 @@ public final class ZombietideAtmosphere {
         // far 随驱动值减小 → 远处地形先被雾吞没，雾的边界从远及近向玩家推移。
         if (fogDrive <= 0.0F) return;
 
-        // 【26.1 迁移·关键】26.x 的 FogData 拆成两组雾：
-        //   environmentalStart/End —— 水/岩浆/细雪等「环境雾」（WaterFogEnvironment 写入）
-        //   renderDistanceStart/End —— 地形视距雾（FogRenderer.setupFog 写入）
-        // 而 ViewportEvent.RenderFog.setFarPlaneDistance() 改的是 **environmentalEnd**（环境雾）。
-        // 照搬 1.21.1 的 setNearPlaneDistance(8)/setFarPlaneDistance(...) 会把环境雾从 8 格拉到近处，
-        // 结果 8 格外一切（含地形）被环境雾吞没 —— 表现为「看不到方块，只看得到近处实体」。
-        // 因此这里直接改地形视距雾：renderDistanceStart/End。
-        // 1.21.1 的 setCanceled(true) 在 26.x 无对应（RenderFog 不是 ICancellableEvent），
-        // 也不需要 —— 直接写 fogData 就是最终值。
-        // 【26.1 临时停用·止损】
-        // 实测把 renderDistanceStart 设为 8.0F 后，26.x 的 fog.glsl 会让 8 格外的一切迅速起雾，
-        // 画面明显发黑、无法正常游玩，与 1.21.1 的观感不一致。
-        // 1.21.1 是通过 setCanceled(true) + setNear/FarPlaneDistance 改「全局 shader fog start/end」，
-        // 26.x 没有 FogMode 区分地形/天空，也没有 cancel，基准值含义也不同（renderDistanceEnd=视距块数）。
-        // 在拿到 1.21.1 FogRenderer 的 near/far 基准值证据前，**不再修改雾**——氛围效果由 GUI 叠加层承担。
-        // 代码保留备查，确认基准值后按等价比例重新实现。
-        // net.minecraft.client.renderer.fog.FogData fog = event.getFogData();
-        // float originalFar = fog.renderDistanceEnd;
-        // if (originalFar <= 0.0F) return;
-        // float k = ClientAtmosphereConfig.intensity();
-        // float targetFar = farForDrive(fogDrive, originalFar);
-        // fog.renderDistanceStart = 8.0F;
-        // fog.renderDistanceEnd = originalFar + (targetFar - originalFar) * k;
+        // 【26.1 等价实现 · 源码核对 2026-12-19】26.x 的 FogData 拆成两组雾，fog.glsl 取两者最大值：
+        //   total = max( linear(球面距离, environmentalStart, environmentalEnd),
+        //                linear(柱面距离, renderDistanceStart, renderDistanceEnd) )
+        //   - environmentalStart/End：环境雾（AtmosphericFogEnvironment 写；主世界晴天默认 0~1024，
+        //     水/岩浆/细雪/致盲等由各自 FogEnvironment 写）。RenderFog 的 setNearPlaneDistance /
+        //     setFarPlaneDistance 改的就是这一组。
+        //   - renderDistanceStart/End：地形视距雾（柱面距离）。FogRenderer.setupFog 在触发 RenderFog
+        //     **之前**已写好：end = 视距块数 R（有效视距区块 × 16），start = R - clamp(R/10, 4, 64)。
+        // 1.21.1 的 FOG_TERRAIN 雾 = 柱面 + smoothstep，near=8、far=farForDrive(...)，setCanceled(true)
+        // 把整组雾替换成这一条曲线。26.x 没有 cancel，但只要把柱面这条曲线的区间改成 [8, far]，
+        // 取 max 后它在 d>8 全程压过环境雾（环境雾 d/1024 ≤ 0.16，柱面雾 8→far 线性到 1），
+        // 效果与 1.21.1 等价（衰减曲线由 smoothstep 变线性，是原版着色器差异，无法改）。
+        // 注：天空用 skyEnd、云用 cloudEnd（各自独立字段），改 renderDistance* 不影响天空/云。
+        // 【v0.2.205-26.1.2 恢复】移植时曾「临时停用」（当时旧存档天空全黑，压缩雾后画面发黑误判为
+        // 26.x 不支持）；新存档天空/雾色正常，按上面的等价实现恢复。
+        FogData fog = event.getFogData();
+        float originalFar = fog.renderDistanceEnd;   // = 视距块数 R
+        if (originalFar <= 0.0F) return;
+        float k = ClientAtmosphereConfig.intensity();
+        float targetFar = farForDrive(fogDrive, originalFar);
+        fog.renderDistanceStart = 8.0F;
+        fog.renderDistanceEnd = originalFar + (targetFar - originalFar) * k;
     }
 
     /** 触发瞬间的镜头轻微下沉，1 秒内正弦回位。 */

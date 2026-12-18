@@ -144,4 +144,4 @@ gh release edit v0.2.xxx --latest
 ## 7. 环境事实（非代码可改）
 
 - **2026-12-18 更正**：此前记录的「原版 26.1.2 不渲染日月」不成立——那是**旧存档**的异常现象（原因未查明）；新建存档中太阳/月亮渲染正常，血月月亮染色也正常生效。
-- **雾压缩在 26.1.2 停用**：26.x 的 `RenderFog` 不可取消、setter 只指向 `environmentalEnd`；照搬 1.21.1 的 `setNearPlaneDistance(8)` 或改 `renderDistanceStart=8` 都会让 8 格外全起雾 → 画面发黑。代码与原因注释保留在 `onRenderFog` 内。
+- **雾压缩（26.1.2）**：2026-12-13 移植时曾停用（当时旧存档天空全黑，压缩后画面发黑，误判为 26.x 不支持）；**2026-12-19 已恢复**。26.x 的 `ViewportEvent.RenderFog` 不可取消，`setNear/FarPlaneDistance` 只改环境雾（`environmentalStart/End`）；等价实现是直接写 `FogData.renderDistanceStart = 8`、`renderDistanceEnd = R + (farForDrive(drive, R) − R) × intensity`（R = 视距块数；`FogRenderer.setupFog` 在事件前已填好 `[R−clamp(R/10,4,64), R]`）。`fog.glsl` 取环境雾（球面）与视距雾（柱面）的 `max`，d>8 后柱面压过环境；天空/云走独立的 `skyEnd`/`cloudEnd`，不受影响。唯一残留差异：26.x 为线性衰减，1.21.1 为 smoothstep（原版着色器，改不了）。
