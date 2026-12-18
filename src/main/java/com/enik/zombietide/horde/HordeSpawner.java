@@ -2132,6 +2132,12 @@ public class HordeSpawner {
         }
 
         // 4) 丢弃目标已失效的孤儿尸潮僵尸
+        // 【v0.2.203 修崩溃】不能边遍历 level.getEntities().getAll() 边 entity.discard()：
+        // getAll() 背后是 fastutil Int2ObjectLinkedOpenHashMap（实体 byId 表），
+        // discard() 会立即从该 map 移除实体 → 迭代器读到已失效的链表下标 →
+        // ArrayIndexOutOfBoundsException（1000+ 僵尸时必现，见 #debug clear 崩溃）。
+        // 先只收集，遍历结束后再统一清理跟踪集合并 discard。
+        java.util.List<net.minecraft.world.entity.Entity> orphans = new java.util.ArrayList<>();
         for (var entity : level.getEntities().getAll()) {
             if (entity == null) continue;  // getAll() 在实体并发 discard 时可能返回 null
             if (!(entity instanceof net.minecraft.world.entity.monster.zombie.Zombie ||
@@ -2145,15 +2151,18 @@ public class HordeSpawner {
             if (tag.getIntOr(HORDE_STATE_KEY, 0) == 1) continue;
             UUID targetId = java.util.UUID.fromString(tag.getStringOr(HORDE_TARGET_UUID_KEY, ""));
             if (!stillActive.contains(targetId)) {
-                hordeZombieUuids.remove(entity.getUUID());
-                scatteringZombies.remove(entity.getUUID());
-                // 【v0.1.63 #179】孤儿被丢弃时同步清掉新增的 pending / 旁路索引。
-                pendingDespawnZombies.remove(entity.getUUID());
-                scatterZombieTarget.remove(entity.getUUID());
-                // 【v0.2.165 修 #322】孤儿丢弃同样要清索引，否则会被当成「未加载仍存活」
-                com.enik.zombietide.config.HordeZombieIndexData.get(level).remove(entity.getUUID());
-                entity.discard();
+                orphans.add(entity);
             }
+        }
+        for (var entity : orphans) {
+            hordeZombieUuids.remove(entity.getUUID());
+            scatteringZombies.remove(entity.getUUID());
+            // 【v0.1.63 #179】孤儿被丢弃时同步清掉新增的 pending / 旁路索引。
+            pendingDespawnZombies.remove(entity.getUUID());
+            scatterZombieTarget.remove(entity.getUUID());
+            // 【v0.2.165 修 #322】孤儿丢弃同样要清索引，否则会被当成「未加载仍存活」
+            com.enik.zombietide.config.HordeZombieIndexData.get(level).remove(entity.getUUID());
+            entity.discard();
         }
 
         // 【v0.2.139】对账改过 waveActive 的玩家必须重新下发 HUD 状态，

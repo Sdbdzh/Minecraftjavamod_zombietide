@@ -59,6 +59,17 @@ public class ZombietideHud {
     }
 
     /**
+     * 【v0.2.204 修 HUD 发虚】把缩放吸附到整数倍。
+     * <p>MC 字体与皮肤贴图按像素网格采样，非整数倍缩放（自适应系数 k 常见如 1.333）会让笔画/像素块
+     * 采样不均，观感发虚/发糊。≥1 的值四舍五入到最近整数（至少 1）；&lt;1 的值保持原样
+     * （与原实现一致，避免改变玩家已调好的小字号设定）。
+     */
+    public static float crispScale(float s) {
+        if (s < 1.0F) return s;
+        return Math.max(1.0F, Math.round(s));
+    }
+
+    /**
      * 【v0.2.178】HUD 位置编辑的「示例数据」模式。
      * <p>编辑界面不能自己另画一套示例——那会与真实 HUD（由 {@code RenderGuiEvent.Post} 每帧渲染）
      * **重叠**，且字体/颜色/格式容易对不上。正确做法是让本类用**示例数据**走**同一套渲染代码**：
@@ -194,7 +205,11 @@ public class ZombietideHud {
         if (tex == null) return;
 
         // 【v0.2.201】尺寸/位置随 k 缩放；自动居中（-1）按当前屏幕宽度与实际尺寸计算
-        int size = Math.max(8, Math.round(hud.zombieFaceSize() * k));
+        // 【v0.2.204 修 HUD 发虚】边长吸附到 8 的整数倍 → pose.scale(size/8) 为整数倍，皮肤贴图采样不发糊
+        int rawSize = Math.max(8, Math.round(hud.zombieFaceSize() * k));
+        int size = Math.max(8, Math.round(rawSize / 8.0F) * 8);
+        // 【v0.2.204 修 HUD 发虚】文字缩放吸附整数倍
+        float textK = crispScale(k);
         int faceX = hud.zombieFaceX() < 0
                 ? (minecraft.getWindow().getGuiScaledWidth() - size) / 2
                 : Math.round(hud.zombieFaceX() * k);
@@ -241,12 +256,12 @@ public class ZombietideHud {
         // ---- 剩余数量（与脸水平居中） ----
         String text = "§c剩余僵尸：" + aliveCount;
         int tw = minecraft.font.width(text);
-        int twScaled = Math.round(tw * k);
+        int twScaled = Math.round(tw * textK);
         int textX = faceX + (size - twScaled) / 2;
-        int textY = faceY + size + Math.round(2.0F * k);
+        int textY = faceY + size + Math.round(2.0F * textK);
         guiGraphics.pose().pushMatrix();
         guiGraphics.pose().translate(textX, textY);
-        guiGraphics.pose().scale(k, k);
+        guiGraphics.pose().scale(textK, textK);
         guiGraphics.text(minecraft.font, text, 0, 0, 0xFFFFFFFF, true);
         guiGraphics.pose().popMatrix();
 
@@ -259,7 +274,7 @@ public class ZombietideHud {
                 float t = elapsed / (float) SIGN_ANIM_MS;                 // 0 → 1
                 float ease = 1.0F - (1.0F - t) * (1.0F - t);              // ease-out（先快后慢）
                 float scale = 1.8F - 1.2F * ease;                          // 1.8 → 0.6
-                float fallY = 22.0F * ease * k;                            // 0 → 22px 下坠（×k）
+                float fallY = 22.0F * ease * textK;                        // 0 → 22px 下坠（×textK）
                 float alpha = 1.0F - 0.8F * ease;                          // 1 → 0.2
                 String sign = signDir > 0 ? "+" : "-";
                 int rgb = signDir > 0 ? 0xFFFF55 : 0x55FF55;   // 增加黄 / 减少绿
@@ -267,11 +282,11 @@ public class ZombietideHud {
                 // 若这里带 0xFF alpha，按位或会把 alpha 位钉死成 FF，导致淡出动画失效
                 int color = ((int) (alpha * 255.0F) & 0xFF) << 24 | rgb;
                 int sw = minecraft.font.width(sign);
-                float ax = textX + twScaled + 3.0F * k + sw * k / 2.0F;
-                float ay = textY + minecraft.font.lineHeight * k / 2.0F;
+                float ax = textX + twScaled + 3.0F * textK + sw * textK / 2.0F;
+                float ay = textY + minecraft.font.lineHeight * textK / 2.0F;
                 guiGraphics.pose().pushMatrix();
                 guiGraphics.pose().translate(ax, ay + fallY);
-                guiGraphics.pose().scale(scale * k, scale * k);
+                guiGraphics.pose().scale(scale * textK, scale * textK);
                 guiGraphics.text(minecraft.font, sign,
                         (int) (-sw / 2.0F), (int) (-minecraft.font.lineHeight / 2.0F), color, true);
                 guiGraphics.pose().popMatrix();
@@ -578,7 +593,8 @@ public class ZombietideHud {
         float k = adaptiveScale(minecraft);
         int x = Math.round(hud.hudX() * k);
         int y = Math.round(hud.hudY() * k);
-        float dayScale = hud.hudScale() * k;
+        // 【v0.2.204 修 HUD 发虚】dayScale 吸附整数倍（k=1 时与原值一致）
+        float dayScale = crispScale(hud.hudScale() * k);
         boolean dayBold = hud.hudBold();
 
         // 尸潮当天：红色粗体，其余白色
@@ -613,10 +629,12 @@ public class ZombietideHud {
         } else {
             dayText = "DAY --";
         }
+        // 【v0.2.204 修 HUD 发虚】改为「整数像素平移 + 整数倍缩放 + 局部坐标 0,0」：
+        // 旧写法 (int)(x/dayScale) 在非整数倍缩放下会丢亚像素、文字发虚/偏移。
         guiGraphics.pose().pushMatrix();
+        guiGraphics.pose().translate(x, y);
         guiGraphics.pose().scale(dayScale, dayScale);
-        guiGraphics.text(minecraft.font, dayText,
-                (int)(x / dayScale), (int)(y / dayScale), dayColor);
+        guiGraphics.text(minecraft.font, dayText, 0, 0, dayColor);
         guiGraphics.pose().popMatrix();
 
         // 【v0.2.138】DAY X 次行：血债 / 存活尸潮僵尸数。
@@ -630,10 +648,11 @@ public class ZombietideHud {
         boolean showDebt = ClientHudConfig.showDebt() && debt > 0 && !waveActive;
         if (showDebt) {
             int subY = y + Math.round(10 * dayScale);
-            // 【v0.2.201】次行字号同样随 k 缩放（k=1 时与旧实现逐像素一致）
+            // 【v0.2.201】次行字号随 k 缩放；【v0.2.204 修 HUD 发虚】字号吸附整数倍
+            float subScale = crispScale(k);
             guiGraphics.pose().pushMatrix();
             guiGraphics.pose().translate(x, subY);
-            guiGraphics.pose().scale(k, k);
+            guiGraphics.pose().scale(subScale, subScale);
             guiGraphics.text(minecraft.font, "§c血债 " + debt, 0, 0, 0xFFFFFFFF, false);
             guiGraphics.pose().popMatrix();
         }
@@ -673,7 +692,8 @@ public class ZombietideHud {
         // HUD 最多同时显示配置数量的村民条目：按距离从近到远排序
         int villagerX = Math.round(hud.villagerHordeX() * k);
         int villagerY = Math.round(hud.villagerHordeY() * k);
-        float villagerScale = hud.villagerHordeScale() * k;
+        // 【v0.2.204 修 HUD 发虚】≥1 时吸附整数倍；<1 保持原值（与原实现一致）
+        float villagerScale = crispScale(hud.villagerHordeScale() * k);
         boolean villagerBold = hud.villagerHordeBold();
         // 【v0.2.162 修 #306】行距必须随缩放变化：屏幕像素 = 行高 × scale + 2。
         // 旧实现固定 12px，而文字高度是 font.lineHeight × scale —— scale > 1 时
@@ -832,6 +852,15 @@ public class ZombietideHud {
 
         // 标题
         guiGraphics.text(minecraft.font, "§r§c§l尸潮 实时信息§r", startX, startY, 0xFFFFFFFF);
+        lineCount++;
+
+        // 【v0.2.205】当前时间刻：绝对 dayTime 与日内相位（调试尸潮窗口/进度用，与 F3 同源）
+        // 26.x：Level.getDayTime() 改名 getOverworldClockTime()
+        long dayTime = level.getOverworldClockTime();
+        long dayPhase = Math.floorMod(dayTime, 24000L);
+        long dayIndex = Math.floorDiv(dayTime, 24000L);
+        guiGraphics.text(minecraft.font, "§e当前时间刻: §f" + dayTime
+                + " §7(DAY " + dayIndex + ", phase " + dayPhase + ")", startX, startY + lineCount * lineHeight, 0xFFFFFFFF);
         lineCount++;
 
         // --- 配置摘要（与 debug info 的「配置摘要」区字段一致；间隔在各目标区单独显示）---

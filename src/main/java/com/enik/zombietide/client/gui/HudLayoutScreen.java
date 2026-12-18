@@ -151,7 +151,8 @@ public class HudLayoutScreen extends Screen {
     /** 主 HUD 包围盒：宽度取两行**实际显示文本**的较宽者（DAY 12 / 血债 12，都很短） */
     private int mainW() {
         int w = Math.max(this.font.width(SAMPLE_DAY), this.font.width(SAMPLE_SUB));
-        return (int) ((w + 2) * this.baseline.hudScale() * hudK());
+        float dayScale = ZombietideHud.crispScale(this.baseline.hudScale() * hudK());
+        return (int) ((w + 2) * dayScale);
     }
 
     /**
@@ -160,9 +161,9 @@ public class HudLayoutScreen extends Screen {
      */
     private int mainH() {
         float k = hudK();
-        float dayScale = this.baseline.hudScale() * k;
+        float dayScale = ZombietideHud.crispScale(this.baseline.hudScale() * k);
         int subOffset = Math.round(10 * dayScale);
-        return subOffset + Math.round(this.font.lineHeight * k) + 1;
+        return subOffset + Math.round(this.font.lineHeight * ZombietideHud.crispScale(k)) + 1;
     }
 
     /** 村民列表包围盒：宽度取最长示例行（文本已是真实格式） */
@@ -171,7 +172,7 @@ public class HudLayoutScreen extends Screen {
         for (String line : SAMPLE_VILLAGERS) {
             w = Math.max(w, this.font.width(line));
         }
-        return (int) ((w + 2) * this.baseline.villagerHordeScale() * hudK());
+        return (int) ((w + 2) * ZombietideHud.crispScale(this.baseline.villagerHordeScale() * hudK()));
     }
 
     /**
@@ -182,7 +183,7 @@ public class HudLayoutScreen extends Screen {
      */
     private int villagerH() {
         float k = hudK();
-        float villagerScale = this.baseline.villagerHordeScale() * k;
+        float villagerScale = ZombietideHud.crispScale(this.baseline.villagerHordeScale() * k);
         int rowOffset = (int) Math.ceil(Math.max(1, this.font.lineHeight)
                 * villagerScale) + Math.max(1, Math.round(2.0F * k));
         return rowOffset * (SAMPLE_VILLAGER_ROWS + 1);
@@ -198,15 +199,16 @@ public class HudLayoutScreen extends Screen {
         return this.baseline.zombieFaceX() >= 0;
     }
 
-    /** 僵尸脸边长 */
+    /** 僵尸脸边长（与渲染一致：吸附到 8 的整数倍） */
     private int faceSize() {
-        return Math.max(8, Math.round(this.baseline.zombieFaceSize() * hudK()));
+        int raw = Math.max(8, Math.round(this.baseline.zombieFaceSize() * hudK()));
+        return Math.max(8, Math.round(raw / 8.0F) * 8);
     }
 
-    /** 僵尸脸包围盒高度：脸 + 2px 间距 + 下方「剩余僵尸：N」一行 */
+    /** 僵尸脸包围盒高度：脸 + 间距 + 下方「剩余僵尸：N」一行（字号吸附整数倍） */
     private int faceBoxH() {
-        float k = hudK();
-        return faceSize() + Math.round(2.0F * k) + Math.round(this.font.lineHeight * k);
+        float textK = ZombietideHud.crispScale(hudK());
+        return faceSize() + Math.round(2.0F * textK) + Math.round(this.font.lineHeight * textK);
     }
 
     @Override
