@@ -1165,14 +1165,16 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
         }
         String q = this.searchQuery.trim().toLowerCase(Locale.ROOT);
         List<SettingRow> out = new ArrayList<>();
+        // 【v0.2.215 修】visibleRowsFor 自 0.2.212 起返回嵌套树，必须递归收集（否则搜索永远为空）
+        List<SettingRow.OptionRow> opts = new ArrayList<>();
         for (SettingsCategory cat : visibleCategories()) {
-            for (SettingRow row : SettingsRegistry.visibleRowsFor(cat, canWorldConfig(), this)) {
-                if (row instanceof SettingRow.OptionRow optRow) {
-                    OptionEntry e = optRow.entry();
-                    if (matchesSearch(e, cat, q)) {
-                        this.searchCategoryOf.put(e, cat);
-                        out.add(row);
-                    }
+            opts.clear();
+            SettingsRegistry.collectOptionRows(SettingsRegistry.visibleRowsFor(cat, canWorldConfig(), this), opts);
+            for (SettingRow.OptionRow optRow : opts) {
+                OptionEntry e = optRow.entry();
+                if (matchesSearch(e, cat, q)) {
+                    this.searchCategoryOf.put(e, cat);
+                    out.add(optRow);
                 }
             }
         }
@@ -1263,13 +1265,8 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
 
     /** 某分类的选项数量（侧栏右侧显示，方案 3.1 布局图要求） */
     private int optionCountOf(SettingsCategory cat) {
-        int n = 0;
-        for (SettingRow row : SettingsRegistry.visibleRowsFor(cat, canWorldConfig(), this)) {
-            if (row instanceof SettingRow.OptionRow) {
-                n++;
-            }
-        }
-        return n;
+        // 【v0.2.215 修】0.2.212 起为嵌套树，必须递归计数（否则侧栏项数恒为 0）
+        return SettingsRegistry.countOptionRows(SettingsRegistry.visibleRowsFor(cat, canWorldConfig(), this));
     }
 
     /** 控件宽度：窗口很窄时收缩，保证标签至少留 140px */
@@ -1489,15 +1486,16 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
         boolean touchedWorld = false;
         boolean touchedHud = false;
         boolean touchedAtmo = false;
-        for (SettingRow row : SettingsRegistry.visibleRowsFor(this.currentTab, canWorldConfig(), this)) {
-            if (row instanceof SettingRow.OptionRow optRow) {
-                OptionEntry e = optRow.entry();
-                e.writer().accept(this, e.defaultValue());
-                switch (e.saveTarget()) {   // 【v0.2.162 修 #312】三路分别记账
-                    case WORLD -> touchedWorld = true;
-                    case CLIENT_HUD -> touchedHud = true;
-                    case CLIENT_ATMO -> touchedAtmo = true;
-                }
+        // 【v0.2.215 修】0.2.212 起为嵌套树，递归收集（本方法为死代码保留，口径与搜索一致）
+        List<SettingRow.OptionRow> opts = new ArrayList<>();
+        SettingsRegistry.collectOptionRows(SettingsRegistry.visibleRowsFor(this.currentTab, canWorldConfig(), this), opts);
+        for (SettingRow.OptionRow optRow : opts) {
+            OptionEntry e = optRow.entry();
+            e.writer().accept(this, e.defaultValue());
+            switch (e.saveTarget()) {   // 【v0.2.162 修 #312】三路分别记账
+                case WORLD -> touchedWorld = true;
+                case CLIENT_HUD -> touchedHud = true;
+                case CLIENT_ATMO -> touchedAtmo = true;
             }
         }
         if (touchedHud) commitClientHud();
