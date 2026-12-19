@@ -76,8 +76,17 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
     private final List<LabelData> tabLabels = new ArrayList<>();
     /** 分区标题（树形目录的文件夹节点，v0.2.211） */
     private final List<SectionHeader> sectionHeaders = new ArrayList<>();
-    /** 【v0.2.211】折叠的分区 id（分类名 + 节点路径定位；内存态，关页面重置） */
-    private final java.util.Set<String> collapsedSections = new java.util.HashSet<>();
+    /** 【v0.2.211→214】已展开的节点 id（分类名/父组 id 链/组 id 定位；内存态）。
+     *  【v0.2.214】改为「展开集合」语义：默认空 = 全部不展开；关闭后 30 秒内再打开恢复上次集合 */
+    private final java.util.Set<String> expandedSections = new java.util.HashSet<>();
+    // ==================== 【v0.2.214】30 秒内重开恢复快照（静态，跨 Screen 实例） ====================
+    /** 重开恢复时限：关闭后 30 秒内再次打开设置页 → 回到上次的标签页 / 滚动位置 / 展开状态 */
+    private static final long REOPEN_RESTORE_MS = 30_000L;
+    private static long lastClosedAtMs = 0L;
+    private static SettingsCategory lastTab = null;
+    private static int lastScrollOffset = 0;
+    private static int lastSidebarScroll = 0;
+    private static java.util.Set<String> lastExpanded = null;
     /** 【v0.2.211】树形连接线（内容坐标系，随内容滚动绘制） */
     private final List<TreeLine> treeLines = new ArrayList<>();
     /** 【v0.2.211】分区标题命中区（内容坐标系） */
@@ -326,11 +335,40 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
             this.baselineDayGradientRed = this.dayGradientRed;
             this.baselineShowDebt = this.draftShowDebt;
             this.baselineShowAliveCount = this.draftShowAliveCount;
-            // 【v0.2.137】若默认页对当前权限不可见，回退到第一个可见分类
-            this.currentTab = resolveInitialTab();
-            this.scrollOffset = 0;
+            // 【v0.2.214】默认全部不展开；关闭后 30 秒内再次打开 → 恢复上次的标签页/滚动位置/展开状态；
+            // 超过 30 秒 → 正常打开（全部不展开、默认标签栏位置）
+            long nowMs = Util.getMillis();
+            if (lastClosedAtMs > 0L && lastTab != null && nowMs - lastClosedAtMs <= REOPEN_RESTORE_MS) {
+                this.currentTab = isCategoryVisible(lastTab) ? lastTab : resolveInitialTab();
+                this.scrollOffset = lastScrollOffset;
+                this.sidebarScroll = lastSidebarScroll;
+                this.expandedSections.clear();
+                if (lastExpanded != null) this.expandedSections.addAll(lastExpanded);
+            } else {
+                // 【v0.2.137】若默认页对当前权限不可见，回退到第一个可见分类
+                this.currentTab = resolveInitialTab();
+                this.scrollOffset = 0;
+                this.sidebarScroll = 0;
+                this.expandedSections.clear();
+            }
+            this.lastClosedAtMs = 0L;   // 快照只消费一次
         }
         this.rebuildWidgets();
+    }
+
+    /**
+     * 【v0.2.214】关闭设置页时记快照（任何关闭路径都会走到 removed：ESC / 完成 / 切到 HUD 拖拽界面）。
+     * <p>切到 HUD 拖拽界面再返回是同一实例（{@code draftsInitialized} 守卫），init 不会走恢复分支，
+     * 实例字段原样保留，不受快照影响。
+     */
+    @Override
+    public void removed() {
+        lastClosedAtMs = Util.getMillis();
+        lastTab = this.currentTab;
+        lastScrollOffset = this.scrollOffset;
+        lastSidebarScroll = this.sidebarScroll;
+        lastExpanded = new java.util.HashSet<>(this.expandedSections);
+        super.removed();
     }
 
     @Override
@@ -928,8 +966,8 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
                 if (mouseX >= hb.x1() && mouseX < hb.x2()
                         && headerCy >= hb.y1() && headerCy < hb.y2()) {
                     this.setFocused(null);
-                    if (!this.collapsedSections.remove(hb.id())) {
-                        this.collapsedSections.add(hb.id());
+                    if (!this.expandedSections.remove(hb.id())) {
+                        this.expandedSections.add(hb.id());
                     }
                     this.rebuildWidgets();
                     return true;
@@ -1304,7 +1342,7 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
                     String id = path + "/" + g.id();
                     // 【v0.2.213】无可见子项的组不可折叠：不画三角、不登记折叠命中区（带开关的组关闭后即此状态）
                     boolean collapsible = children > 0;
-                    boolean expanded = collapsible && !this.collapsedSections.contains(id);
+                    boolean expanded = collapsible && this.expandedSections.contains(id);
                     this.sectionHeaders.add(new SectionHeader(id, tr(g.titleKey()), gx, y, children, expanded, collapsible));
                     if (collapsible) {
                         // 折叠命中区：带开关的组要避开开关控件（开关是真实控件，super 优先命中）
