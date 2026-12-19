@@ -113,6 +113,8 @@ final class ZombietideConfigToml {
         sb.append("logWarn = ").append(c.world().logWarn()).append('\n');
         sb.append("# 服务器日志：DEBUG（排查用，默认关）\n");
         sb.append("logDebug = ").append(c.world().logDebug()).append('\n');
+        sb.append("# 【v0.2.212】日志总开关（关闭后三类日志都不输出）\n");
+        sb.append("logEnabled = ").append(c.world().logEnabled()).append('\n');
         sb.append("\n");
         sb.append("# ==================== 警告提示 ====================\n");
         sb.append("[warning]\n");
@@ -221,7 +223,8 @@ final class ZombietideConfigToml {
                 TomlFile.bool(m, "world.villagerListEnabled", d.world().villagerListEnabled()),
                 TomlFile.bool(m, "world.logInfo", d.world().logInfo()),
                 TomlFile.bool(m, "world.logWarn", d.world().logWarn()),
-                TomlFile.bool(m, "world.logDebug", d.world().logDebug())
+                TomlFile.bool(m, "world.logDebug", d.world().logDebug()),
+                TomlFile.bool(m, "world.logEnabled", d.world().logEnabled())
                 ),
                 new ZombietideConfig.WarningConfig(
                 TomlFile.bool(m, "warning.warningEnabled", d.warning().warningEnabled()),

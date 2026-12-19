@@ -13,6 +13,7 @@ import com.enik.zombietide.config.ZombietideConfig;
  */
 public final class ModLog {
 
+    private static volatile boolean masterEnabled = true;
     private static volatile boolean infoEnabled = true;
     private static volatile boolean warnEnabled = true;
     private static volatile boolean debugEnabled = false;
@@ -23,21 +24,23 @@ public final class ModLog {
     /** 配置变化时同步开关（由 ConfigManager 调用） */
     public static void refresh(ZombietideConfig config) {
         if (config == null) return;
+        // 【v0.2.212】日志总开关：关闭后三类日志都不输出（ERROR 不受影响）
+        masterEnabled = config.logEnabled();
         infoEnabled = config.logInfo();
         warnEnabled = config.logWarn();
         debugEnabled = config.logDebug();
     }
 
     public static void info(String format, Object... args) {
-        if (infoEnabled) EnikZombietide.LOGGER.info(format, args);
+        if (masterEnabled && infoEnabled) EnikZombietide.LOGGER.info(format, args);
     }
 
     public static void warn(String format, Object... args) {
-        if (warnEnabled) EnikZombietide.LOGGER.warn(format, args);
+        if (masterEnabled && warnEnabled) EnikZombietide.LOGGER.warn(format, args);
     }
 
     public static void debug(String format, Object... args) {
-        if (debugEnabled) EnikZombietide.LOGGER.debug(format, args);
+        if (masterEnabled && debugEnabled) EnikZombietide.LOGGER.debug(format, args);
     }
 
     /** 错误不门控 */

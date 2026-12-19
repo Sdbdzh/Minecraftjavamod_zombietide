@@ -175,7 +175,8 @@ public record ZombietideConfig(
             boolean villagerListEnabled,  // 【v0.2.144】村民列表总开关（世界级，全员统一，需 OP）
             boolean logInfo,              // 【v0.2.144】服务器日志：INFO
             boolean logWarn,              // 服务器日志：WARN
-            boolean logDebug              // 服务器日志：DEBUG（默认关，排查时开）
+            boolean logDebug,             // 服务器日志：DEBUG（默认关，排查时开）
+            boolean logEnabled            // 【v0.2.212】日志总开关（关闭后三类日志都不输出；ERROR 不受影响）
     ) {
         public static final Codec<WorldConfig> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.INT.fieldOf("globalCap").forGetter(WorldConfig::globalCap),
@@ -189,25 +190,27 @@ public record ZombietideConfig(
                 Codec.BOOL.optionalFieldOf("villagerListEnabled", false).forGetter(WorldConfig::villagerListEnabled),
                 Codec.BOOL.optionalFieldOf("logInfo", true).forGetter(WorldConfig::logInfo),
                 Codec.BOOL.optionalFieldOf("logWarn", true).forGetter(WorldConfig::logWarn),
-                Codec.BOOL.optionalFieldOf("logDebug", false).forGetter(WorldConfig::logDebug)
+                Codec.BOOL.optionalFieldOf("logDebug", false).forGetter(WorldConfig::logDebug),
+                Codec.BOOL.optionalFieldOf("logEnabled", true).forGetter(WorldConfig::logEnabled)
         ).apply(instance, WorldConfig::new));
 
         public static WorldConfig defaults() {
-            return new WorldConfig(512, true, true, "cumulative", 64, 10, 16, 128, false, true, true, false);
+            return new WorldConfig(512, true, true, "cumulative", 64, 10, 16, 128, false, true, true, false, true);
         }
 
-        public WorldConfig withGlobalCap(int v) { return new WorldConfig(v, daylightBurn, blockSleep, debtMode, debtCap, despawnSeconds, villagerWarningRange, villagerSleepBlockRange, villagerListEnabled, logInfo, logWarn, logDebug); }
-        public WorldConfig withDaylightBurn(boolean v) { return new WorldConfig(globalCap, v, blockSleep, debtMode, debtCap, despawnSeconds, villagerWarningRange, villagerSleepBlockRange, villagerListEnabled, logInfo, logWarn, logDebug); }
-        public WorldConfig withBlockSleep(boolean v) { return new WorldConfig(globalCap, daylightBurn, v, debtMode, debtCap, despawnSeconds, villagerWarningRange, villagerSleepBlockRange, villagerListEnabled, logInfo, logWarn, logDebug); }
-        public WorldConfig withDebtCap(int v) { return new WorldConfig(globalCap, daylightBurn, blockSleep, debtMode, v, despawnSeconds, villagerWarningRange, villagerSleepBlockRange, villagerListEnabled, logInfo, logWarn, logDebug); }
-        public WorldConfig withDebtMode(String v) { return new WorldConfig(globalCap, daylightBurn, blockSleep, v, debtCap, despawnSeconds, villagerWarningRange, villagerSleepBlockRange, villagerListEnabled, logInfo, logWarn, logDebug); }
-        public WorldConfig withDespawnSeconds(int v) { return new WorldConfig(globalCap, daylightBurn, blockSleep, debtMode, debtCap, v, villagerWarningRange, villagerSleepBlockRange, villagerListEnabled, logInfo, logWarn, logDebug); }
-        public WorldConfig withVillagerWarningRange(int v) { return new WorldConfig(globalCap, daylightBurn, blockSleep, debtMode, debtCap, despawnSeconds, v, villagerSleepBlockRange, villagerListEnabled, logInfo, logWarn, logDebug); }
-        public WorldConfig withVillagerSleepBlockRange(int v) { return new WorldConfig(globalCap, daylightBurn, blockSleep, debtMode, debtCap, despawnSeconds, villagerWarningRange, v, villagerListEnabled, logInfo, logWarn, logDebug); }
-        public WorldConfig withVillagerListEnabled(boolean v) { return new WorldConfig(globalCap, daylightBurn, blockSleep, debtMode, debtCap, despawnSeconds, villagerWarningRange, villagerSleepBlockRange, v, logInfo, logWarn, logDebug); }
-        public WorldConfig withLogInfo(boolean v) { return new WorldConfig(globalCap, daylightBurn, blockSleep, debtMode, debtCap, despawnSeconds, villagerWarningRange, villagerSleepBlockRange, villagerListEnabled, v, logWarn, logDebug); }
-        public WorldConfig withLogWarn(boolean v) { return new WorldConfig(globalCap, daylightBurn, blockSleep, debtMode, debtCap, despawnSeconds, villagerWarningRange, villagerSleepBlockRange, villagerListEnabled, logInfo, v, logDebug); }
-        public WorldConfig withLogDebug(boolean v) { return new WorldConfig(globalCap, daylightBurn, blockSleep, debtMode, debtCap, despawnSeconds, villagerWarningRange, villagerSleepBlockRange, villagerListEnabled, logInfo, logWarn, v); }
+        public WorldConfig withGlobalCap(int v) { return new WorldConfig(v, daylightBurn, blockSleep, debtMode, debtCap, despawnSeconds, villagerWarningRange, villagerSleepBlockRange, villagerListEnabled, logInfo, logWarn, logDebug, logEnabled); }
+        public WorldConfig withDaylightBurn(boolean v) { return new WorldConfig(globalCap, v, blockSleep, debtMode, debtCap, despawnSeconds, villagerWarningRange, villagerSleepBlockRange, villagerListEnabled, logInfo, logWarn, logDebug, logEnabled); }
+        public WorldConfig withBlockSleep(boolean v) { return new WorldConfig(globalCap, daylightBurn, v, debtMode, debtCap, despawnSeconds, villagerWarningRange, villagerSleepBlockRange, villagerListEnabled, logInfo, logWarn, logDebug, logEnabled); }
+        public WorldConfig withDebtCap(int v) { return new WorldConfig(globalCap, daylightBurn, blockSleep, debtMode, v, despawnSeconds, villagerWarningRange, villagerSleepBlockRange, villagerListEnabled, logInfo, logWarn, logDebug, logEnabled); }
+        public WorldConfig withDebtMode(String v) { return new WorldConfig(globalCap, daylightBurn, blockSleep, v, debtCap, despawnSeconds, villagerWarningRange, villagerSleepBlockRange, villagerListEnabled, logInfo, logWarn, logDebug, logEnabled); }
+        public WorldConfig withDespawnSeconds(int v) { return new WorldConfig(globalCap, daylightBurn, blockSleep, debtMode, debtCap, v, villagerWarningRange, villagerSleepBlockRange, villagerListEnabled, logInfo, logWarn, logDebug, logEnabled); }
+        public WorldConfig withVillagerWarningRange(int v) { return new WorldConfig(globalCap, daylightBurn, blockSleep, debtMode, debtCap, despawnSeconds, v, villagerSleepBlockRange, villagerListEnabled, logInfo, logWarn, logDebug, logEnabled); }
+        public WorldConfig withVillagerSleepBlockRange(int v) { return new WorldConfig(globalCap, daylightBurn, blockSleep, debtMode, debtCap, despawnSeconds, villagerWarningRange, v, villagerListEnabled, logInfo, logWarn, logDebug, logEnabled); }
+        public WorldConfig withVillagerListEnabled(boolean v) { return new WorldConfig(globalCap, daylightBurn, blockSleep, debtMode, debtCap, despawnSeconds, villagerWarningRange, villagerSleepBlockRange, v, logInfo, logWarn, logDebug, logEnabled); }
+        public WorldConfig withLogInfo(boolean v) { return new WorldConfig(globalCap, daylightBurn, blockSleep, debtMode, debtCap, despawnSeconds, villagerWarningRange, villagerSleepBlockRange, villagerListEnabled, v, logWarn, logDebug, logEnabled); }
+        public WorldConfig withLogWarn(boolean v) { return new WorldConfig(globalCap, daylightBurn, blockSleep, debtMode, debtCap, despawnSeconds, villagerWarningRange, villagerSleepBlockRange, villagerListEnabled, logInfo, v, logDebug, logEnabled); }
+        public WorldConfig withLogDebug(boolean v) { return new WorldConfig(globalCap, daylightBurn, blockSleep, debtMode, debtCap, despawnSeconds, villagerWarningRange, villagerSleepBlockRange, villagerListEnabled, logInfo, logWarn, v, logEnabled); }
+        public WorldConfig withLogEnabled(boolean v) { return new WorldConfig(globalCap, daylightBurn, blockSleep, debtMode, debtCap, despawnSeconds, villagerWarningRange, villagerSleepBlockRange, villagerListEnabled, logInfo, logWarn, logDebug, v); }
     }
 
     public record WarningConfig(
@@ -408,6 +411,8 @@ public record ZombietideConfig(
     public boolean logInfo() { return world.logInfo(); }
     public boolean logWarn() { return world.logWarn(); }
     public boolean logDebug() { return world.logDebug(); }
+    /** 【v0.2.212】日志总开关（关闭后三类日志都不输出；ERROR 不受影响） */
+    public boolean logEnabled() { return world.logEnabled(); }
 
     public boolean warningEnabled() { return warning.warningEnabled(); }
     public boolean warningTitle() { return warning.warningTitle(); }
@@ -491,6 +496,8 @@ public record ZombietideConfig(
     public ZombietideConfig withLogInfo(boolean v) { return withWorld(world.withLogInfo(v)); }
     public ZombietideConfig withLogWarn(boolean v) { return withWorld(world.withLogWarn(v)); }
     public ZombietideConfig withLogDebug(boolean v) { return withWorld(world.withLogDebug(v)); }
+    /** 【v0.2.212】日志总开关 */
+    public ZombietideConfig withLogEnabled(boolean v) { return withWorld(world.withLogEnabled(v)); }
 
     // WarningConfig wither
     public ZombietideConfig withWarningEnabled(boolean v) { return withWarning(warning.withWarningEnabled(v)); }

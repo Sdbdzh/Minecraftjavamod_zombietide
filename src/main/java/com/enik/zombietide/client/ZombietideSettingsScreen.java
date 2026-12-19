@@ -74,8 +74,23 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
     // 布局位置由 sidebarItemY(i) 计算，绘制在 render()、命中在 mouseClicked()。
     /** 普通文本行（设置名 + 说明） */
     private final List<LabelData> tabLabels = new ArrayList<>();
-    /** 分区标题（带分隔线） */
+    /** 分区标题（树形目录的文件夹节点，v0.2.211） */
     private final List<SectionHeader> sectionHeaders = new ArrayList<>();
+    /** 【v0.2.211→214】已展开的节点 id（分类名/父组 id 链/组 id 定位；内存态）。
+     *  【v0.2.214】改为「展开集合」语义：默认空 = 全部不展开；关闭后 30 秒内再打开恢复上次集合 */
+    private final java.util.Set<String> expandedSections = new java.util.HashSet<>();
+    // ==================== 【v0.2.214】30 秒内重开恢复快照（静态，跨 Screen 实例） ====================
+    /** 重开恢复时限：关闭后 30 秒内再次打开设置页 → 回到上次的标签页 / 滚动位置 / 展开状态 */
+    private static final long REOPEN_RESTORE_MS = 30_000L;
+    private static long lastClosedAtMs = 0L;
+    private static SettingsCategory lastTab = null;
+    private static int lastScrollOffset = 0;
+    private static int lastSidebarScroll = 0;
+    private static java.util.Set<String> lastExpanded = null;
+    /** 【v0.2.211】树形连接线（内容坐标系，随内容滚动绘制） */
+    private final List<TreeLine> treeLines = new ArrayList<>();
+    /** 【v0.2.211】分区标题命中区（内容坐标系） */
+    private final List<SectionHeaderBox> headerBoxes = new ArrayList<>();
     /** 【P2】每行的纵向范围 + 悬停提示内容（本屏幕不调用 super.render，tooltip 必须手绘） */
     private final List<RowBounds> rowBounds = new ArrayList<>();
 
@@ -136,6 +151,19 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
     private static final int CONTENT_PAD = 14;
     /** 标签距内容面板左边的内边距 */
     private static final int LABEL_PAD = 10;
+    // 【v0.2.211】右侧树形目录：连接线/图标全部用 fill 直绘，不用任何字符符号
+    /** 子项标签相对分区标题的缩进量 */
+    private static final int TREE_INDENT = 18;
+    /** 主干竖线颜色 */
+    private static final int TREE_TRUNK_COLOR = 0x55FFFFFF;
+    /** 子项肘线颜色 */
+    private static final int TREE_ELBOW_COLOR = 0x88FFFFFF;
+    /** 展开/折叠三角颜色 */
+    private static final int TREE_ARROW_COLOR = 0xFFCCCCCC;
+    /** 分区标题行常态底色 */
+    private static final int HEADER_BG_COLOR = 0x12FFFFFF;
+    /** 分区标题行悬停底色 */
+    private static final int HEADER_HOVER_COLOR = 0x1FFFFFFF;
     /** 控件距内容面板右边的内边距 */
     private static final int CONTROL_PAD = 8;
     private static final int SCROLLBAR_WIDTH = 6;
@@ -307,11 +335,38 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
             this.baselineDayGradientRed = this.dayGradientRed;
             this.baselineShowDebt = this.draftShowDebt;
             this.baselineShowAliveCount = this.draftShowAliveCount;
-            // 【v0.2.137】若默认页对当前权限不可见，回退到第一个可见分类
-            this.currentTab = resolveInitialTab();
-            this.scrollOffset = 0;
+            // 【v0.2.214】默认全部不展开；关闭后 30 秒内再次打开 → 恢复上次的标签页/滚动位置/展开状态；
+            // 超过 30 秒 → 正常打开（全部不展开、默认标签栏位置）
+            long nowMs = Util.getMillis();
+            if (lastClosedAtMs > 0L && lastTab != null && nowMs - lastClosedAtMs <= REOPEN_RESTORE_MS) {
+                this.currentTab = isCategoryVisible(lastTab) ? lastTab : resolveInitialTab();
+                this.scrollOffset = lastScrollOffset;
+                this.sidebarScroll = lastSidebarScroll;
+                this.expandedSections.clear();
+                if (lastExpanded != null) this.expandedSections.addAll(lastExpanded);
+            } else {
+                // 【v0.2.137】若默认页对当前权限不可见，回退到第一个可见分类
+                this.currentTab = resolveInitialTab();
+                this.scrollOffset = 0;
+                this.sidebarScroll = 0;
+                this.expandedSections.clear();
+            }
+            this.lastClosedAtMs = 0L;   // 快照只消费一次
         }
         this.rebuildWidgets();
+    }
+
+    /**
+     * 【v0.2.214】关闭设置页时记快照。1.20.1 的 Screen 无 removed()，快照挂 onClose：
+     * 覆盖「完成」按钮与 ESC 两条关闭路径（本页为全屏界面，无其它关闭途径）。
+     * 切到 HUD 拖拽界面再返回是同一实例（{@code draftsInitialized} 守卫），不走恢复分支，状态原样保留。
+     */
+    private void snapshotForReopen() {
+        lastClosedAtMs = Util.getMillis();
+        lastTab = this.currentTab;
+        lastScrollOffset = this.scrollOffset;
+        lastSidebarScroll = this.sidebarScroll;
+        lastExpanded = new java.util.HashSet<>(this.expandedSections);
     }
 
     @Override
@@ -321,36 +376,22 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
         this.sectionHeaders.clear();
         this.rowBounds.clear();
         this.searchCategoryOf.clear();
+        this.treeLines.clear();
+        this.headerBoxes.clear();
         ensureSearchBox();
         this.clearWidgets();
         this.doneBtn = null;
         this.resetPageBtn = null;
 
         // ===== 内容控件（进入 renderable 列表，随 pose 平移） =====
-        int y = CONTENT_TOP + 8;
 
         // 【P1 重构】选项定义全部收敛到 SettingsRegistry，这里只负责把「行」翻译成控件。
-        // 顺序、分区标题、注释由 registry 保证与旧实现一致（纯重构，外观不变）。
-        // 【v0.2.156】只取一次：既是渲染源，也是「是否需要重建」的比对基准
+        // 【v0.2.211】右侧树形目录：分区 = 文件夹节点（可折叠），子项缩进 + fill 直绘连接线。
+        // 【v0.2.212】GroupRow 可嵌套：递归构建，支持父子子层级；带开关的组把开关控件画在文件夹行上。
+        // 搜索模式（currentRows 只返回 OptionRow）天然退化为平铺列表，无树。
         List<SettingRow> rows = currentRows();
         this.builtRows = rows;
-        for (SettingRow row : rows) {
-            // Java 17 兼容：switch 模式匹配是 21 特性，这里用 if-else + instanceof
-            if (row instanceof SettingRow.SectionRow sec) {
-                y = addSection(sec.titleKey(), y);
-            } else if (row instanceof SettingRow.NoteRow note) {
-                y = addNote(note.textKey(), y);
-            } else if (row instanceof SettingRow.OptionRow optRow) {
-                OptionEntry e = optRow.entry();
-                switch (e.type()) {
-                    case TOGGLE -> addToggle(e, e.reader().applyAsInt(this) != 0, y);
-                    case INT -> addIntSlider(e, e.reader().applyAsInt(this), y);
-                    case CYCLE -> addCycleButton(e, () -> e.cycleLabel().apply(this), y,
-                            () -> e.cycleAction().accept(this));
-                }
-                y += ROW_HEIGHT;
-            }
-        }
+        int y = buildTreeRows(rows, CONTENT_TOP + 8, 0, this.currentTab.name(), -1, -1);
 
         // ===== 固定底部按钮（手动渲染/命中）：放弃 + 应用 + 完成 =====
         int btnY = this.height - 28;
@@ -663,18 +704,45 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
                 }
             }
 
-            // 分区标题（左对齐 + 右侧延伸分隔线），随内容滚动
-            for (SectionHeader s : this.sectionHeaders) {
-                int screenY = s.y() - this.scrollOffset;
-                if (screenY + 12 >= scissorTop && screenY <= scissorBottom) {
-                    String title = "§c§l" + s.title();
-                    int textW = this.font.width(title);
-                    // 【v0.2.135】对齐 3.1 的「── 基础 ──────」：左右都带横线
-                    guiGraphics.fill(s.x() - 12, s.y() + 9, s.x() - 2, s.y() + 10, 0x33FFFFFF);
-                    guiGraphics.fill(s.x() + textW + 6, s.y() + 9,
-                            this.width - 20, s.y() + 10, 0x33FFFFFF);
+            // 【v0.2.211】树形连接线：fill 直绘（主干 + 肘线），随内容滚动
+            for (TreeLine tl : this.treeLines) {
+                guiGraphics.fill(tl.x1(), tl.y1(), tl.x2(), tl.y2(), tl.color());
+            }
+
+            // 【v0.2.211】分区标题 = 树形目录的文件夹节点：底色条 + fill 直绘三角 + 标题 + 项数
+            // 【v0.2.213】无可见子项的组（如带开关的组关闭后子树被过滤为空）不画三角、不响应折叠/悬停
+            boolean overHeader = isOverContentArea(mouseX, mouseY);
+            double headerCy = mouseY + this.scrollOffset;
+            for (SectionHeader h : this.sectionHeaders) {
+                int screenY = h.y() - this.scrollOffset;
+                if (screenY + SECTION_HEIGHT >= scissorTop && screenY <= scissorBottom) {
+                    boolean hovered = overHeader && h.collapsible()
+                            && mouseX >= h.x() - 6 && mouseX < contentRight()
+                            && headerCy >= h.y() && headerCy < h.y() + SECTION_HEIGHT;
+                    guiGraphics.fill(contentLeft() - 6, h.y(),
+                            contentRight(), h.y() + SECTION_HEIGHT,
+                            hovered ? HEADER_HOVER_COLOR : HEADER_BG_COLOR);
+                    // 展开/折叠三角：fill 直绘（展开=向下，折叠=向右），不用字符；仅可折叠时画
+                    int ax = h.x();
+                    int ay = h.y() + (SECTION_HEIGHT - 9) / 2;
+                    if (h.collapsible()) {
+                        if (h.expanded()) {
+                            for (int k = 0; k < 4; k++) {
+                                guiGraphics.fill(ax + k, ay + k, ax + 9 - k, ay + k + 1, TREE_ARROW_COLOR);
+                            }
+                        } else {
+                            for (int k = 0; k < 4; k++) {
+                                guiGraphics.fill(ax + k, ay + k, ax + k + 1, ay + 9 - k, TREE_ARROW_COLOR);
+                            }
+                        }
+                    }
+                    String title = "§c§l" + h.title();
+                    int textY = h.y() + (SECTION_HEIGHT - 8) / 2;
                     guiGraphics.drawString(this.font, Component.literal(title),
-                            s.x(), s.y(), 0xFFFFFF, false);
+                            h.x() + 14, textY, 0xFFFFFF, false);
+                    String cnt = "§8(" + h.childCount() + ")";
+                    guiGraphics.drawString(this.font, Component.literal(cnt),
+                            h.x() + 14 + this.font.width(title) + 6, textY, 0xFFFFFF, false);
                 }
             }
 
@@ -748,7 +816,7 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
     /**
      * 读取当前正在运行的 mod 版本号。
      * <p>来源是构建时由 {@code gradle.properties} 的 {@code mod_version} 注入到
-     * {@code mods.toml} 的 version 字段，运行期再从 ModList 读回，
+     * {@code neoforge.mods.toml} 的 version 字段，运行期再从 ModList 读回，
      * 因此发版只改 gradle.properties，界面会自动跟着变，不需要动界面代码。
      */
     private static String modVersion() {
@@ -889,6 +957,22 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
             }
         }
 
+        // 【v0.2.211】树形目录：左键点分区标题 = 折叠/展开（不是控件，直接重建；同侧栏点击口径）
+        if (button == 0 && isOverContentArea(mouseX, mouseY)) {
+            double headerCy = mouseY + this.scrollOffset;
+            for (SectionHeaderBox hb : this.headerBoxes) {
+                if (mouseX >= hb.x1() && mouseX < hb.x2()
+                        && headerCy >= hb.y1() && headerCy < hb.y2()) {
+                    this.setFocused(null);
+                    if (!this.expandedSections.remove(hb.id())) {
+                        this.expandedSections.add(hb.id());
+                    }
+                    this.rebuildWidgets();
+                    return true;
+                }
+            }
+        }
+
         // 【v0.2.174】右键点某一行 = 放弃此项
         if (button == 1 && isOverContentArea(mouseX, mouseY)) {
             double cy = mouseY + this.scrollOffset;
@@ -945,7 +1029,6 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-        // 1.20.1 的 GuiEventListener 只有三参版本（scrollX 是 1.20.2+ 才拆出来的）
         // 【v0.2.195】鼠标在侧栏且放不下时：滚轮滚动侧栏（优先于内容列表）
         if (isOverSidebar(mouseX, mouseY) && sidebarMaxScroll() > 0) {
             this.sidebarScroll = (int) Math.max(0, Math.min(sidebarMaxScroll(),
@@ -975,6 +1058,7 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
 
     @Override
     public void onClose() {
+        snapshotForReopen();
         this.minecraft.setScreen(this.parent);
     }
 
@@ -1080,14 +1164,16 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
         }
         String q = this.searchQuery.trim().toLowerCase(Locale.ROOT);
         List<SettingRow> out = new ArrayList<>();
+        // 【v0.2.215 修】visibleRowsFor 自 0.2.212 起返回嵌套树，必须递归收集（否则搜索永远为空）
+        List<SettingRow.OptionRow> opts = new ArrayList<>();
         for (SettingsCategory cat : visibleCategories()) {
-            for (SettingRow row : SettingsRegistry.visibleRowsFor(cat, canWorldConfig(), this)) {
-                if (row instanceof SettingRow.OptionRow optRow) {
-                    OptionEntry e = optRow.entry();
-                    if (matchesSearch(e, cat, q)) {
-                        this.searchCategoryOf.put(e, cat);
-                        out.add(row);
-                    }
+            opts.clear();
+            SettingsRegistry.collectOptionRows(SettingsRegistry.visibleRowsFor(cat, canWorldConfig(), this), opts);
+            for (SettingRow.OptionRow optRow : opts) {
+                OptionEntry e = optRow.entry();
+                if (matchesSearch(e, cat, q)) {
+                    this.searchCategoryOf.put(e, cat);
+                    out.add(optRow);
                 }
             }
         }
@@ -1178,13 +1264,8 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
 
     /** 某分类的选项数量（侧栏右侧显示，方案 3.1 布局图要求） */
     private int optionCountOf(SettingsCategory cat) {
-        int n = 0;
-        for (SettingRow row : SettingsRegistry.visibleRowsFor(cat, canWorldConfig(), this)) {
-            if (row instanceof SettingRow.OptionRow) {
-                n++;
-            }
-        }
-        return n;
+        // 【v0.2.215 修】0.2.212 起为嵌套树，必须递归计数（否则侧栏项数恒为 0）
+        return SettingsRegistry.countOptionRows(SettingsRegistry.visibleRowsFor(cat, canWorldConfig(), this));
     }
 
     /** 控件宽度：窗口很窄时收缩，保证标签至少留 140px */
@@ -1220,11 +1301,89 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
         return "§f" + tr(desc) + "\n§7" + tr(tip);
     }
 
-    // ==================== 控件工厂 ====================
+    // ==================== 控件工厂与树形目录构建 ====================
 
-    private int addSection(String title, int y) {
-        this.sectionHeaders.add(new SectionHeader(tr(title), contentLeft() + LABEL_PAD, y));
-        return y + SECTION_HEIGHT;
+    /** 【v0.2.212】缩进：depth × TREE_INDENT（封顶 3 级，窄窗口下避免把标签挤没） */
+    private int indentX(int depth) {
+        return contentLeft() + LABEL_PAD + TREE_INDENT * Math.min(depth, 3);
+    }
+
+    /**
+     * 【v0.2.212】递归构建树形目录（GroupRow 可嵌套，支持父子子层级）。
+     * <p>每个组节点：标题行（底色/三角/项数在 render 绘制；命中区在这里登记）+
+     * 可选的开关控件（真实开关渲染在文件夹行右侧，tooltip/右键放弃/改动标记走 rowBounds）。
+     * 展开时递归子层：子项标签缩进一级、登记肘线，本组主干在子层构建结束后收口
+     * （从本组三角中心到最后一个直接子项的肘线）。
+     *
+     * @param rows        本层可见行（已过滤）
+     * @param y           起始 y（内容坐标系）
+     * @param depth       层级（根组 = 0）
+     * @param path        折叠状态路径（分类名 + 父组 id 链）
+     * @param trunkX      父组主干 X；-1 = 顶层（无父连接线）
+     * @param trunkStartY 父主干起点（父组三角中心）
+     * @return 结束 y
+     */
+    private int buildTreeRows(List<SettingRow> rows, int y, int depth, String path, int trunkX, int trunkStartY) {
+        int lastElbowY = -1;   // 本层最后一个直接子项的肘线（父主干收口用）
+        for (SettingRow row : rows) {
+            // 【1.20.1】JDK 17 的 switch 模式匹配是预览功能，改用 if-else instanceof（标准语法）
+            if (row instanceof SettingRow.GroupRow g) {
+                    int gx = indentX(depth);
+                    int children = SettingsRegistry.countOptionRows(g.children());
+                    if (trunkX >= 0) {
+                        int elbowY = y + SECTION_HEIGHT / 2;
+                        this.treeLines.add(new TreeLine(trunkX, elbowY, gx - 5, elbowY + 1, TREE_ELBOW_COLOR));
+                        lastElbowY = elbowY;
+                    }
+                    String id = path + "/" + g.id();
+                    // 【v0.2.213】无可见子项的组不可折叠：不画三角、不登记折叠命中区（带开关的组关闭后即此状态）
+                    boolean collapsible = children > 0;
+                    boolean expanded = collapsible && this.expandedSections.contains(id);
+                    this.sectionHeaders.add(new SectionHeader(id, tr(g.titleKey()), gx, y, children, expanded, collapsible));
+                    if (collapsible) {
+                        // 折叠命中区：带开关的组要避开开关控件（开关是真实控件，super 优先命中）
+                        int hitX2 = g.toggle() != null ? controlX() - 6 : contentRight();
+                        this.headerBoxes.add(new SectionHeaderBox(contentLeft() - 6, y, hitX2, y + SECTION_HEIGHT, id));
+                    }
+                    if (g.toggle() != null) {
+                        this.rowBounds.add(new RowBounds(y, SECTION_HEIGHT, g.toggle()));
+                        FlatToggle toggle = new FlatToggle(controlX(), y + (SECTION_HEIGHT - FIELD_HEIGHT) / 2,
+                                controlWidth(), FIELD_HEIGHT,
+                                g.toggle().reader().applyAsInt(this) != 0,
+                                Component.literal(tr("zombietide.settings.value.on")),
+                                Component.literal(tr("zombietide.settings.value.off")),
+                                v -> applyOption(g.toggle(), v ? 1 : 0));
+                        this.addRenderableWidget(toggle);
+                    }
+                    y += SECTION_HEIGHT;
+                    if (expanded) {
+                        y = buildTreeRows(g.children(), y, depth + 1, id, gx + 4, y - SECTION_HEIGHT + SECTION_HEIGHT / 2);
+                    }
+            } else if (row instanceof SettingRow.NoteRow note) {
+                y = addNote(note.textKey(), y);
+            } else if (row instanceof SettingRow.OptionRow optRow) {
+                OptionEntry e = optRow.entry();
+                    int lx = indentX(depth);
+                    if (trunkX >= 0) {
+                        int elbowY = y + ROW_HEIGHT / 2;
+                        this.treeLines.add(new TreeLine(trunkX, elbowY, lx - 5, elbowY + 1, TREE_ELBOW_COLOR));
+                        lastElbowY = elbowY;
+                    }
+                    this.tabLabels.add(new LabelData(labelTextFor(e), lx, y + (ROW_HEIGHT - 8) / 2));
+                    this.rowBounds.add(new RowBounds(y, ROW_HEIGHT, e));
+                    switch (e.type()) {
+                        case TOGGLE -> addToggle(e, e.reader().applyAsInt(this) != 0, y);
+                        case INT -> addIntSlider(e, e.reader().applyAsInt(this), y);
+                        case CYCLE -> addCycleButton(e, () -> e.cycleLabel().apply(this), y,
+                                () -> e.cycleAction().accept(this));
+                    }
+                    y += ROW_HEIGHT;
+            }
+        }
+        if (trunkX >= 0 && lastElbowY >= 0) {
+            this.treeLines.add(new TreeLine(trunkX, trunkStartY, trunkX + 1, lastElbowY, TREE_TRUNK_COLOR));
+        }
+        return y;
     }
 
     private int addNote(String text, int y) {
@@ -1232,11 +1391,9 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
         return y + 18;
     }
 
-    /** 【v0.2.133】开关改为 Sodium 风格扁平胶囊（原版 Checkbox 带方块勾选纹理，与自绘界面冲突） */
-    private FlatToggle addToggle(OptionEntry e, boolean checked, int y) {
-        this.tabLabels.add(new LabelData(labelTextFor(e),
-                contentLeft() + LABEL_PAD, y + (ROW_HEIGHT - 8) / 2));
-        this.rowBounds.add(new RowBounds(y, ROW_HEIGHT, e));
+    /** 【v0.2.133】开关改为 Sodium 风格扁平胶囊（原版 Checkbox 带方块勾选纹理，与自绘界面冲突）。
+     *  标签 / 命中区由 {@link #buildTreeRows} 统一登记。 */
+    private void addToggle(OptionEntry e, boolean checked, int y) {
         FlatToggle toggle = new FlatToggle(
                 controlX(), y + (ROW_HEIGHT - FIELD_HEIGHT) / 2, controlWidth(), FIELD_HEIGHT,
                 checked,
@@ -1244,14 +1401,10 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
                 Component.literal(tr("zombietide.settings.value.off")),
                 v -> applyOption(e, v ? 1 : 0));
         this.addRenderableWidget(toggle);
-        return toggle;
     }
 
     /** 【P3】数字选项改用滑块：拖动调值 / 点击轨道跳转 / Shift 精调 */
-    private IntSliderControl addIntSlider(OptionEntry e, int value, int y) {
-        this.tabLabels.add(new LabelData(labelTextFor(e),
-                contentLeft() + LABEL_PAD, y + (ROW_HEIGHT - 8) / 2));
-        this.rowBounds.add(new RowBounds(y, ROW_HEIGHT, e));
+    private void addIntSlider(OptionEntry e, int value, int y) {
         IntSliderControl slider = new IntSliderControl(
                 controlX(), y + (ROW_HEIGHT - FIELD_HEIGHT) / 2, controlWidth(), FIELD_HEIGHT,
                 e.min(), e.max(), value,
@@ -1260,7 +1413,6 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
                 // 松手/跳转后提交一次
                 () -> commitOption(e));
         this.addRenderableWidget(slider);
-        return slider;
     }
 
     /**
@@ -1268,11 +1420,8 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
      * <p>文字走 {@code dynamicText} 每帧取值：点击后 onPress 改配置，下一帧自动显示新值，
      * 无需手动 setMessage（旧写法在重建列表时会打断当前点击）。
      */
-    private FlatButton addCycleButton(OptionEntry e, java.util.function.Supplier<String> valueText,
-                                      int y, Runnable onPress) {
-        this.tabLabels.add(new LabelData(labelTextFor(e),
-                contentLeft() + LABEL_PAD, y + (ROW_HEIGHT - 8) / 2));
-        this.rowBounds.add(new RowBounds(y, ROW_HEIGHT, e));
+    private void addCycleButton(OptionEntry e, java.util.function.Supplier<String> valueText,
+                                int y, Runnable onPress) {
         FlatButton btn = new FlatButton(
                 controlX(), y + (ROW_HEIGHT - FIELD_HEIGHT) / 2, controlWidth(), FIELD_HEIGHT,
                 Component.literal(valueText.get()), false,
@@ -1283,7 +1432,6 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
                 },
                 () -> Component.literal(valueText.get()));
         this.addRenderableWidget(btn);
-        return btn;
     }
 
     /** 【v0.2.174】只写草稿 + 标 dirty（原先这里会立即提交；两阶段提交下要点「应用/完成」才生效） */
@@ -1336,15 +1484,16 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
         boolean touchedWorld = false;
         boolean touchedHud = false;
         boolean touchedAtmo = false;
-        for (SettingRow row : SettingsRegistry.visibleRowsFor(this.currentTab, canWorldConfig(), this)) {
-            if (row instanceof SettingRow.OptionRow optRow) {
-                OptionEntry e = optRow.entry();
-                e.writer().accept(this, e.defaultValue());
-                switch (e.saveTarget()) {   // 【v0.2.162 修 #312】三路分别记账
-                    case WORLD -> touchedWorld = true;
-                    case CLIENT_HUD -> touchedHud = true;
-                    case CLIENT_ATMO -> touchedAtmo = true;
-                }
+        // 【v0.2.215 修】0.2.212 起为嵌套树，递归收集（本方法为死代码保留，口径与搜索一致）
+        List<SettingRow.OptionRow> opts = new ArrayList<>();
+        SettingsRegistry.collectOptionRows(SettingsRegistry.visibleRowsFor(this.currentTab, canWorldConfig(), this), opts);
+        for (SettingRow.OptionRow optRow : opts) {
+            OptionEntry e = optRow.entry();
+            e.writer().accept(this, e.defaultValue());
+            switch (e.saveTarget()) {   // 【v0.2.162 修 #312】三路分别记账
+                case WORLD -> touchedWorld = true;
+                case CLIENT_HUD -> touchedHud = true;
+                case CLIENT_ATMO -> touchedAtmo = true;
             }
         }
         if (touchedHud) commitClientHud();
@@ -1615,5 +1764,10 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
     /** 【P3】一行的纵向范围 + 对应选项（tooltip、重置、改动标记都用它） */
     private record RowBounds(int y, int height, OptionEntry entry) {}
 
-    private record SectionHeader(String title, int x, int y) {}
+    /** 【v0.2.211】树形目录的分区节点（id 用于折叠状态定位；collapsible=false 表示无可见子项，不画三角、不响应折叠） */
+    private record SectionHeader(String id, String title, int x, int y, int childCount, boolean expanded, boolean collapsible) {}
+    /** 【v0.2.211】树形连接线（fill 直绘段：x1/y1 → x2/y2，1px） */
+    private record TreeLine(int x1, int y1, int x2, int y2, int color) {}
+    /** 【v0.2.211】分区标题命中区（内容坐标系） */
+    private record SectionHeaderBox(int x1, int y1, int x2, int y2, String id) {}
 }
