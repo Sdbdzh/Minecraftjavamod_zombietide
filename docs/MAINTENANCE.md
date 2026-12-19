@@ -30,6 +30,7 @@ git checkout 1.21.1
   `1.20.1` / `26.1.2` **只有用户明确说「同步」时才动**（含文档、版本号、部署、提交）——**不要自动同步**。
 - **1.20.1 独有 bug**：等用户指示后在该分支修，版本号用 `jar_suffix=-f1/-f2`，并在版本历史注明。
 - **26.1.2 移植 / 独有 bug**：等用户指示后处理（按批移植或单独修）。
+- **升版机械步骤一键化**：`python tools/bump_version.py bump <新版本> --summary "一句话"`（改 `mod_version` + 三份文档版本串 + 版本历史头部/§2 行/§3 条目骨架/§5 产物行）；commit 后 `python tools/bump_version.py backfill <短hash>` 回填两处「见 git log」。纯文档 / 工具改动**不升版本号**，不要跑 bump。
 
 ---
 
