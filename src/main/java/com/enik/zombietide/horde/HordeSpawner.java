@@ -458,31 +458,29 @@ public class HordeSpawner {
         }
     }
 
-    /** 在目标背后/视线外刷出一只僵尸，返回是否成功。绝不因找不到刷点而放弃。 */
+    /**
+     * 【v0.2.217】该落点是否在水上/水中。
+     * <p>findSpawnPos 的高度图是 MOTION_BLOCKING_NO_LEAVES：水（流体）也算「阻挡」，
+     * 于是水面正上方那格空气会成为合法落点。脚下方是水（水源/流动水都是 {@code Blocks.WATER}）
+     * 即视为水上生成；脚部/头部格本身是水的情况也兜底算上。
+     */
+    private static boolean isWaterSpawn(ServerLevel level, BlockPos feetPos) {
+        return level.getBlockState(feetPos.below()).is(net.minecraft.world.level.block.Blocks.WATER)
+                || level.getBlockState(feetPos).is(net.minecraft.world.level.block.Blocks.WATER)
+                || level.getBlockState(feetPos.above()).is(net.minecraft.world.level.block.Blocks.WATER);
+    }
+
+    /** 在目标周围的安全地表点刷出一只僵尸，返回是否成功。绝不因找不到刷点而放弃。 */
     private static boolean spawnZombie(ServerLevel level, UUID targetId, ZombietideConfig config, boolean isVillager) {
         net.minecraft.world.entity.Entity target = findTarget(level, targetId);
         if (target == null || !target.isAlive()) {
             ModLog.warn("尸潮刷怪失败：目标 {} 不存在或已死亡，无法生成僵尸", targetId);
             return false;
         }
-
-        // 【设计变更】按生物群系选择僵尸类型，并应用原版自然生成逻辑（含困难模式装备）
-        Mob mob;
-        if (config.spawnByBiome()) {
-            mob = createBiomeZombie(level, target.blockPosition());
-            if (mob == null) {
-                // 非主世界不生成尸潮
-                return false;
-            }
-        } else {
-            mob = new Zombie(EntityType.ZOMBIE, level);
-            mob.finalizeSpawn(level, level.getCurrentDifficultyAt(target.blockPosition()), MobSpawnType.NATURAL, null, null);
-        }
-
         // 玩家尸潮半径直接取配置；villagerHordeRadii 只保存村民尸潮的临时覆盖值
         double radius = isVillager ? villagerHordeRadii.getOrDefault(targetId, (double) config.villagerRadius())
                                    : config.playerRadius();
-        // findSpawnPos 已保证绝不返回 null：优先背后，兜底任意安全点，最终兜底目标脚下地表
+        // findSpawnPos 已保证绝不返回 null：全圆环按权重评分取最高，最终兜底目标脚下地表
         BlockPos spawnPos = findSpawnPos(level, target, radius, config);
 
         // 【v0.1.60 修复 #121】findSpawnPos 返回的 spawnPos **已经是第一格空气**
@@ -495,6 +493,24 @@ public class HordeSpawner {
             ModLog.warn("尸潮刷怪失败：target={} 位置={} 生成空间不足（脚部={} 头部={}），放弃本次生成", 
                 targetId, spawnPos, level.getBlockState(feetPos), level.getBlockState(headPos));
             return false;
+        }
+
+        // 【设计变更】按生物群系选择僵尸类型，并应用原版自然生成逻辑（含困难模式装备）
+        // 【v0.2.217】落在水面上/水中的僵尸强制为溺尸（不看生物群系、不看概率、不看 spawnByBiome 开关）；
+        // 选型必须放在 findSpawnPos 之后，否则拿不到落点、无法判断是不是水。
+        Mob mob;
+        if (isWaterSpawn(level, feetPos)) {
+            mob = new Drowned(EntityType.DROWNED, level);
+            mob.finalizeSpawn(level, level.getCurrentDifficultyAt(target.blockPosition()), MobSpawnType.NATURAL, null, null);
+        } else if (config.spawnByBiome()) {
+            mob = createBiomeZombie(level, target.blockPosition());
+            if (mob == null) {
+                // 非主世界不生成尸潮
+                return false;
+            }
+        } else {
+            mob = new Zombie(EntityType.ZOMBIE, level);
+            mob.finalizeSpawn(level, level.getCurrentDifficultyAt(target.blockPosition()), MobSpawnType.NATURAL, null, null);
         }
 
         mob.moveTo(feetPos.getX() + 0.5, feetPos.getY(), feetPos.getZ() + 0.5, 0, 0);
@@ -1801,9 +1817,9 @@ public class HordeSpawner {
      *       还会被服务器**模拟距离**再压一次（见 {@link #maxSimulationRadius}）；</li>
      *   <li>{@code minSpawnDist}——**最近落点距离**，避免刷在目标脸上；落点就在
      *       {@code [minSpawnDist, radius]} 这个环带内按面积均匀采样（sqrt），不会挤在中心；</li>
-     *   <li>{@code spawnAttempts}——采样次数，越大越容易同时命中「背后 + 有空间 + 高评分」；</li>
+     *   <li>{@code spawnAttempts}——采样次数，越大越容易命中高评分候选（全部采样中取评分最高者）；</li>
      *   <li>{@code distanceWeight} / {@code darkWeight}——候选点评分权重（越远、越暗得分越高），
-     *       在「背后」和「任意」两个优先级内各取最高分；两者都为 0 时退化为先到先得。</li>
+     *       整个圆环统一评分取最高分，无隐藏优先级；两者都为 0 时退化为先到先得。</li>
      * </ul>
      * <p><b>区块保护</b>：{@code Level#getHeightmapPos} 在区块未加载时会<b>同步加载/生成</b>区块
      * （{@code ChunkStatus.FULL, true}）。因此这里做两层防护：
@@ -1812,7 +1828,7 @@ public class HordeSpawner {
      * <p><b>只在地表</b>：高度图取的是该列最高实体方块，但在洞穴口 / 天坑 / 竖井里它本身就在地下。
      * 因此落点还要满足「不低于目标所在列地表 {@value #MAX_DEPTH_BELOW_SURFACE} 格」，否则丢弃。
      * 基准是<b>目标所在列的地表</b>，所以玩家在地下挖矿时仍然只在地表刷怪。
-     * <p>优先级仍是：目标背后 → 任意安全点 → 目标脚下地表，绝不返回 null。
+     * <p>选点规则：整个圆环内评分最高的安全点 → 目标脚下地表兜底，绝不返回 null。
      */
     private static BlockPos findSpawnPos(ServerLevel level, net.minecraft.world.entity.Entity target,
                                          double radius, ZombietideConfig config) {
@@ -1839,14 +1855,8 @@ public class HordeSpawner {
         double darkWeight = Math.max(0.0F, config.darkWeight());
         double weightSum = distanceWeight + darkWeight;
 
-        BlockPos bestBehind = null;   // 优先：目标背后
-        double bestBehindScore = -1.0;
-        BlockPos bestAny = null;      // 兜底：任意安全点
-        double bestAnyScore = -1.0;
-
-        double targetYaw = target.getYRot();
-        double forwardX = -Math.sin(Math.toRadians(targetYaw));
-        double forwardZ = Math.cos(Math.toRadians(targetYaw));
+        BlockPos bestPos = null;      // 全圆环评分最高的安全点
+        double bestScore = -1.0;
 
         // 地表基准：目标所在列的最高实体方块。玩家在地下挖矿时它仍是头顶的地表，
         // 因此落点被约束在地表附近，而不是玩家脚边的洞穴里。
@@ -1900,25 +1910,16 @@ public class HordeSpawner {
                 score = (distanceWeight * distNorm + darkWeight * darkNorm) / weightSum;
             }
 
-            // 计算点积：判断是否在目标背后
-            double toTargetX = surfacePos.getX() - target.getX();
-            double toTargetZ = surfacePos.getZ() - target.getZ();
-            double dot = toTargetX * forwardX + toTargetZ * forwardZ;
-            boolean behind = dot < 0;
-
-            if (behind && score > bestBehindScore) {
-                bestBehindScore = score;
-                bestBehind = surfacePos;
-            }
-            if (score > bestAnyScore) {
-                bestAnyScore = score;
-                bestAny = surfacePos;
+            // 【v0.2.216】删除「背后优先」隐藏档位：目标朝向不参与选点，
+            // 所有候选点同一评分池取最高分（距离/暗度权重完全由玩家自定义）
+            if (score > bestScore) {
+                bestScore = score;
+                bestPos = surfacePos;
             }
         }
 
-        // 优先返回背后点，否则返回任意安全点，绝不返回 null
-        if (bestBehind != null) return bestBehind;
-        if (bestAny != null) return bestAny;
+        // 返回全圆环评分最高的安全点；一个都没有时走下方兜底，绝不返回 null
+        if (bestPos != null) return bestPos;
 
         // 最终兜底：直接在目标脚下的地表位置（由 spawnZombie 做最终空气校验）
         return level.getHeightmapPos(

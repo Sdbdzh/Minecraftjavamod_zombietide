@@ -185,7 +185,7 @@
   "zombietide.settings.spawn.item7.tip": "More attempts find valid spots more reliably but cost more.",
   "zombietide.settings.spawn.item8.desc": "Desert -> Husk, Swamp -> Drowned, etc.",
   "zombietide.settings.spawn.item8.name": "Biome Variants",
-  "zombietide.settings.spawn.item8.tip": "Off: plain zombies. On: variant picked by the target biome.",
+  "zombietide.settings.spawn.item8.tip": "Off: plain zombies. On: variant picked by the target biome. Zombies spawning on water are always Drowned.",
   "zombietide.settings.spawn.item9.desc": "Weight of distance in spawn-point scoring",
   "zombietide.settings.spawn.item9.name": "Distance Weight (x100)",
   "zombietide.settings.spawn.item9.tip": "Higher favors distant spots. Enter x100, e.g. 60 = 0.6.",
