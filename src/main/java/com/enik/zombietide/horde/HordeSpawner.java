@@ -458,25 +458,24 @@ public class HordeSpawner {
         }
     }
 
+    /**
+     * 【v0.2.217】该落点是否在水上/水中。
+     * <p>findSpawnPos 的高度图是 MOTION_BLOCKING_NO_LEAVES：水（流体）也算「阻挡」，
+     * 于是水面正上方那格空气会成为合法落点。脚下方是水（水源/流动水都是 {@code Blocks.WATER}）
+     * 即视为水上生成；脚部/头部格本身是水的情况也兜底算上。
+     */
+    private static boolean isWaterSpawn(ServerLevel level, BlockPos feetPos) {
+        return level.getBlockState(feetPos.below()).is(net.minecraft.world.level.block.Blocks.WATER)
+                || level.getBlockState(feetPos).is(net.minecraft.world.level.block.Blocks.WATER)
+                || level.getBlockState(feetPos.above()).is(net.minecraft.world.level.block.Blocks.WATER);
+    }
+
     /** 在目标周围的安全地表点刷出一只僵尸，返回是否成功。绝不因找不到刷点而放弃。 */
     private static boolean spawnZombie(ServerLevel level, UUID targetId, ZombietideConfig config, boolean isVillager) {
         net.minecraft.world.entity.Entity target = findTarget(level, targetId);
         if (target == null || !target.isAlive()) {
             ModLog.warn("尸潮刷怪失败：目标 {} 不存在或已死亡，无法生成僵尸", targetId);
             return false;
-        }
-
-        // 【设计变更】按生物群系选择僵尸类型，并应用原版自然生成逻辑（含困难模式装备）
-        Mob mob;
-        if (config.spawnByBiome()) {
-            mob = createBiomeZombie(level, target.blockPosition());
-            if (mob == null) {
-                // 非主世界不生成尸潮
-                return false;
-            }
-        } else {
-            mob = new Zombie(EntityType.ZOMBIE, level);
-            mob.finalizeSpawn(level, level.getCurrentDifficultyAt(target.blockPosition()), MobSpawnType.NATURAL, null);
         }
 
         // 玩家尸潮半径直接取配置；villagerHordeRadii 只保存村民尸潮的临时覆盖值
@@ -495,6 +494,24 @@ public class HordeSpawner {
             ModLog.warn("尸潮刷怪失败：target={} 位置={} 生成空间不足（脚部={} 头部={}），放弃本次生成", 
                 targetId, spawnPos, level.getBlockState(feetPos), level.getBlockState(headPos));
             return false;
+        }
+
+        // 【设计变更】按生物群系选择僵尸类型，并应用原版自然生成逻辑（含困难模式装备）
+        // 【v0.2.217】落在水面上/水中的僵尸强制为溺尸（不看生物群系、不看概率、不看 spawnByBiome 开关）；
+        // 选型必须放在 findSpawnPos 之后，否则拿不到落点、无法判断是不是水。
+        Mob mob;
+        if (isWaterSpawn(level, feetPos)) {
+            mob = new Drowned(EntityType.DROWNED, level);
+            mob.finalizeSpawn(level, level.getCurrentDifficultyAt(target.blockPosition()), MobSpawnType.NATURAL, null);
+        } else if (config.spawnByBiome()) {
+            mob = createBiomeZombie(level, target.blockPosition());
+            if (mob == null) {
+                // 非主世界不生成尸潮
+                return false;
+            }
+        } else {
+            mob = new Zombie(EntityType.ZOMBIE, level);
+            mob.finalizeSpawn(level, level.getCurrentDifficultyAt(target.blockPosition()), MobSpawnType.NATURAL, null);
         }
 
         mob.moveTo(feetPos.getX() + 0.5, feetPos.getY(), feetPos.getZ() + 0.5, 0, 0);

@@ -201,7 +201,7 @@ gh release create v0.2.220-forge build/libs/enik_zombietide-forge-1.20.1-0.2.220
 
 ### 版本号
 
-1.20.1 的 `mod_version` **与 1.21.1 同号且纯数字**（如 `0.2.216`）。
+1.20.1 的 `mod_version` **与 1.21.1 同号且纯数字**（如 `0.2.217`）。
 
 - **1.20.1 独有 bug** 修复 → `gradle.properties` 设 `jar_suffix=-f1`（再补递增 `-f2`），
   **只改文件名，不改版本号**；

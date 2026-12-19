@@ -185,7 +185,7 @@
   "zombietide.settings.spawn.item7.tip": "每次刷怪的采样次数；越大越容易找到合适位置，但开销更高。",
   "zombietide.settings.spawn.item8.desc": "沙漠→尸壳、沼泽→溺尸等",
   "zombietide.settings.spawn.item8.name": "按生物群系生成",
-  "zombietide.settings.spawn.item8.tip": "关闭后统一生成普通僵尸；开启后按目标所在生物群系选择变种。",
+  "zombietide.settings.spawn.item8.tip": "关闭后统一生成普通僵尸；开启后按目标所在生物群系选择变种。生成在水面上的僵尸强制为溺尸。",
   "zombietide.settings.spawn.item9.desc": "刷点评分中距离的权重",
   "zombietide.settings.spawn.item9.name": "距离权重（×100）",
   "zombietide.settings.spawn.item9.tip": "值越大越偏向远处刷怪；按 ×100 输入，如 60 = 0.6。",
