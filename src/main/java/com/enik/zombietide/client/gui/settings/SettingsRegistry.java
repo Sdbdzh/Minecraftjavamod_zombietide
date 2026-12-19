@@ -355,43 +355,49 @@ public final class SettingsRegistry {
 
     private static final int MAX_RADIUS = 512;
 
+    /** 【v0.2.210】两种尸潮都关闭时，生成性能页的共享项（分批节奏/生成范围/权重/上限）整段隐藏 */
+    private static final java.util.function.Predicate<SettingsHost> ANY_HORDE_ON =
+            when(c -> c.playerHordeEnabled() || c.villagerHordeEnabled());
+
     private static final List<SettingRow> SPAWN_ROWS = List.of(
             section("zombietide.settings.common.text7"),
             opt(wInt("zombietide.settings.spawn.item1.name", OptionScope.WORLD, 1, 2000,
-                    ZombietideConfig::batchTick, ZombietideConfig::withBatchTick)),
+                    ZombietideConfig::batchTick, ZombietideConfig::withBatchTick), ANY_HORDE_ON),
+            // 【v0.2.210】父子级：玩家/村民批量大小与生成半径分别跟随各自尸潮总开关
             opt(wInt("zombietide.settings.spawn.item2.name", OptionScope.WORLD, 1, 64,
-                    ZombietideConfig::batchSize, ZombietideConfig::withBatchSize)),
+                    ZombietideConfig::batchSize, ZombietideConfig::withBatchSize), PLAYER_ON),
             opt(wInt("zombietide.settings.spawn.item3.name", OptionScope.WORLD, 1, 64,
-                    ZombietideConfig::villagerBatchSize, ZombietideConfig::withVillagerBatchSize)),
+                    ZombietideConfig::villagerBatchSize, ZombietideConfig::withVillagerBatchSize), VILLAGER_ON),
 
             section("zombietide.settings.common.text8"),
             opt(wInt("zombietide.settings.spawn.item4.name", OptionScope.WORLD, 1, MAX_RADIUS,
-                    ZombietideConfig::playerRadius, ZombietideConfig::withPlayerRadius)),
+                    ZombietideConfig::playerRadius, ZombietideConfig::withPlayerRadius), PLAYER_ON),
             opt(wInt("zombietide.settings.spawn.item5.name", OptionScope.WORLD, 1, MAX_RADIUS,
-                    ZombietideConfig::villagerRadius, ZombietideConfig::withVillagerRadius)),
+                    ZombietideConfig::villagerRadius, ZombietideConfig::withVillagerRadius), VILLAGER_ON),
             opt(wInt("zombietide.settings.spawn.item6.name", OptionScope.WORLD, 1, 512,
-                    ZombietideConfig::minSpawnDist, ZombietideConfig::withMinSpawnDist)),
+                    ZombietideConfig::minSpawnDist, ZombietideConfig::withMinSpawnDist), ANY_HORDE_ON),
             // 【v0.2.161 修 #296】上限对齐运行期硬钳（MAX_SPAWN_ATTEMPTS=500）
             opt(wInt("zombietide.settings.spawn.item7.name", OptionScope.WORLD, 1,
                     com.enik.zombietide.horde.HordeSpawner.MAX_SPAWN_ATTEMPTS,
-                    ZombietideConfig::spawnAttempts, ZombietideConfig::withSpawnAttempts)),
+                    ZombietideConfig::spawnAttempts, ZombietideConfig::withSpawnAttempts), ANY_HORDE_ON),
 
             section("zombietide.settings.common.text9"),
             // 【v0.2.156】权重无条件服务所有尸潮落点（findSpawnPos），与「按生物群系生成」无关，
             // 因此保持常显；把群系开关挪到分区末尾，避免被误读成父开关。
+            // 【v0.2.210】改为跟随 ANY_HORDE_ON：两种尸潮都关了，落点权重/群系变种也无意义
             // 权重在配置里是 0.0~1.0 的 float，界面上按 ×100 展示与编辑
             opt(wInt("zombietide.settings.spawn.item9.name", OptionScope.WORLD, 0, 100,
                     cfg -> Math.round(cfg.distanceWeight() * 100),
-                    (cfg, v) -> cfg.withDistanceWeight(v / 100.0f))),
+                    (cfg, v) -> cfg.withDistanceWeight(v / 100.0f)), ANY_HORDE_ON),
             opt(wInt("zombietide.settings.spawn.item10.name", OptionScope.WORLD, 0, 100,
                     cfg -> Math.round(cfg.darkWeight() * 100),
-                    (cfg, v) -> cfg.withDarkWeight(v / 100.0f))),
+                    (cfg, v) -> cfg.withDarkWeight(v / 100.0f)), ANY_HORDE_ON),
             opt(wBool("zombietide.settings.spawn.item8.name", OptionScope.WORLD,
-                    ZombietideConfig::spawnByBiome, ZombietideConfig::withSpawnByBiome)),
+                    ZombietideConfig::spawnByBiome, ZombietideConfig::withSpawnByBiome), ANY_HORDE_ON),
 
             section("zombietide.settings.common.text10"),
             opt(wInt("zombietide.settings.spawn.item11.name", OptionScope.WORLD, 1, 4096,
-                    ZombietideConfig::globalCap, ZombietideConfig::withGlobalCap))
+                    ZombietideConfig::globalCap, ZombietideConfig::withGlobalCap), ANY_HORDE_ON)
     );
 
     // ==================== 世界规则 ====================
@@ -409,11 +415,12 @@ public final class SettingsRegistry {
                     all(when(ZombietideConfig::blockSleep), VILLAGER_ON)),
 
             section("zombietide.settings.common.text12"),
-            opt(debtModeEntry()),
+            // 【v0.2.210】血债只属于玩家尸潮（村民尸潮不结血债）：玩家尸潮关闭时模式与上限一起隐藏
+            opt(debtModeEntry(), PLAYER_ON),
             // 【v0.2.156】「不结转」模式血债恒为 0，上限无意义
             opt(wInt("zombietide.settings.world.item5.name", OptionScope.PLAYER, 0, 1024,
                     ZombietideConfig::debtCap, ZombietideConfig::withDebtCap),
-                    when(c -> !"none".equals(c.debtMode()))),
+                    all(PLAYER_ON, when(c -> !"none".equals(c.debtMode())))),
 
             section("zombietide.settings.common.text13"),
             opt(wInt("zombietide.settings.world.item6.name", OptionScope.WORLD, 1, ZombietideConfig.MAX_DESPAWN_SECONDS,
@@ -458,9 +465,10 @@ public final class SettingsRegistry {
                     WARNING_ON),
 
             section("zombietide.settings.common.text17"),
+            // 【v0.2.210】村民警告范围：启用警告 且 村民尸潮开启 才有意义
             opt(wInt("zombietide.settings.warning.item7.name", OptionScope.VILLAGER, 1, 512,
                     ZombietideConfig::villagerWarningRange, ZombietideConfig::withVillagerWarningRange),
-                    WARNING_ON)
+                    all(WARNING_ON, VILLAGER_ON))
     );
 
     // ==================== HUD ====================
@@ -506,7 +514,8 @@ public final class SettingsRegistry {
     private static final List<SettingRow> HUD_ROWS = List.of(
             note("zombietide.settings.common.text18"),
             // 【v0.2.176】进入 HUD 拖拽编辑界面（点一下关设置页、进专门的拖动界面）
-            opt(hudLayoutEntry()),
+            // 【v0.2.210】HUD 总开关关闭时入口隐藏（HUD 都没开，拖位置无意义）
+            opt(hudLayoutEntry(), HUD_ON),
 
             section("zombietide.settings.common.text19"),
             opt(hBool("zombietide.settings.hud.item1.name", HudConfig::hudEnabled, HudConfig::withHudEnabled)),
