@@ -674,27 +674,30 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
             }
 
             // 【v0.2.211】分区标题 = 树形目录的文件夹节点：底色条 + fill 直绘三角 + 标题 + 项数
+            // 【v0.2.213】无可见子项的组（如带开关的组关闭后子树被过滤为空）不画三角、不响应折叠/悬停
             boolean overHeader = isOverContentArea(mouseX, mouseY);
             double headerCy = mouseY + this.scrollOffset;
             for (SectionHeader h : this.sectionHeaders) {
                 int screenY = h.y() - this.scrollOffset;
                 if (screenY + SECTION_HEIGHT >= scissorTop && screenY <= scissorBottom) {
-                    boolean hovered = overHeader
+                    boolean hovered = overHeader && h.collapsible()
                             && mouseX >= h.x() - 6 && mouseX < contentRight()
                             && headerCy >= h.y() && headerCy < h.y() + SECTION_HEIGHT;
                     guiGraphics.fill(contentLeft() - 6, h.y(),
                             contentRight(), h.y() + SECTION_HEIGHT,
                             hovered ? HEADER_HOVER_COLOR : HEADER_BG_COLOR);
-                    // 展开/折叠三角：fill 直绘（展开=向下，折叠=向右），不用字符
+                    // 展开/折叠三角：fill 直绘（展开=向下，折叠=向右），不用字符；仅可折叠时画
                     int ax = h.x();
                     int ay = h.y() + (SECTION_HEIGHT - 9) / 2;
-                    if (h.expanded()) {
-                        for (int k = 0; k < 4; k++) {
-                            guiGraphics.fill(ax + k, ay + k, ax + 9 - k, ay + k + 1, TREE_ARROW_COLOR);
-                        }
-                    } else {
-                        for (int k = 0; k < 4; k++) {
-                            guiGraphics.fill(ax + k, ay + k, ax + k + 1, ay + 9 - k, TREE_ARROW_COLOR);
+                    if (h.collapsible()) {
+                        if (h.expanded()) {
+                            for (int k = 0; k < 4; k++) {
+                                guiGraphics.fill(ax + k, ay + k, ax + 9 - k, ay + k + 1, TREE_ARROW_COLOR);
+                            }
+                        } else {
+                            for (int k = 0; k < 4; k++) {
+                                guiGraphics.fill(ax + k, ay + k, ax + k + 1, ay + 9 - k, TREE_ARROW_COLOR);
+                            }
                         }
                     }
                     String title = "§c§l" + h.title();
@@ -1299,11 +1302,15 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
                         lastElbowY = elbowY;
                     }
                     String id = path + "/" + g.id();
-                    boolean expanded = !this.collapsedSections.contains(id);
-                    this.sectionHeaders.add(new SectionHeader(id, tr(g.titleKey()), gx, y, children, expanded));
-                    // 折叠命中区：带开关的组要避开开关控件（开关是真实控件，super 优先命中）
-                    int hitX2 = g.toggle() != null ? controlX() - 6 : contentRight();
-                    this.headerBoxes.add(new SectionHeaderBox(contentLeft() - 6, y, hitX2, y + SECTION_HEIGHT, id));
+                    // 【v0.2.213】无可见子项的组不可折叠：不画三角、不登记折叠命中区（带开关的组关闭后即此状态）
+                    boolean collapsible = children > 0;
+                    boolean expanded = collapsible && !this.collapsedSections.contains(id);
+                    this.sectionHeaders.add(new SectionHeader(id, tr(g.titleKey()), gx, y, children, expanded, collapsible));
+                    if (collapsible) {
+                        // 折叠命中区：带开关的组要避开开关控件（开关是真实控件，super 优先命中）
+                        int hitX2 = g.toggle() != null ? controlX() - 6 : contentRight();
+                        this.headerBoxes.add(new SectionHeaderBox(contentLeft() - 6, y, hitX2, y + SECTION_HEIGHT, id));
+                    }
                     if (g.toggle() != null) {
                         this.rowBounds.add(new RowBounds(y, SECTION_HEIGHT, g.toggle()));
                         FlatToggle toggle = new FlatToggle(controlX(), y + (SECTION_HEIGHT - FIELD_HEIGHT) / 2,
@@ -1723,8 +1730,8 @@ public class ZombietideSettingsScreen extends Screen implements SettingsHost {
     /** 【P3】一行的纵向范围 + 对应选项（tooltip、重置、改动标记都用它） */
     private record RowBounds(int y, int height, OptionEntry entry) {}
 
-    /** 【v0.2.211】树形目录的分区节点（id 用于折叠状态定位） */
-    private record SectionHeader(String id, String title, int x, int y, int childCount, boolean expanded) {}
+    /** 【v0.2.211】树形目录的分区节点（id 用于折叠状态定位；collapsible=false 表示无可见子项，不画三角、不响应折叠） */
+    private record SectionHeader(String id, String title, int x, int y, int childCount, boolean expanded, boolean collapsible) {}
     /** 【v0.2.211】树形连接线（fill 直绘段：x1/y1 → x2/y2，1px） */
     private record TreeLine(int x1, int y1, int x2, int y2, int color) {}
     /** 【v0.2.211】分区标题命中区（内容坐标系） */
