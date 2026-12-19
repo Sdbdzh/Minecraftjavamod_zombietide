@@ -1,0 +1,41 @@
+# 26.1.2 分支相对 1.21.1 的「平台差异文件」清单（只读报告用；26.1.2 没有自动覆盖工具）
+#
+# 这些文件在 26.1.2 分支有独立的 API 适配版本（26.x 重设计：GuiGraphicsExtractor /
+# MouseButtonEvent / SavedDataType+Codec / Identifier / EntitySpawnReason / snapTo /
+# BlockStateBase 无 is(Block) 等），同步时只能人工搬运（MAINTENANCE §3）。
+# 清单之外、且与 1.21.1 字节相同的 .java 属于「共享文件」，可按需 checkout。
+# 新增/删除平台差异文件时请同步更新本清单（git diff --name-only 1.21.1 26.1.2 -- src/main/java）。
+
+com/enik/zombietide/ModLog.java
+com/enik/zombietide/attachments/ModAttachments.java
+com/enik/zombietide/client/ZombietideAtmosphere.java
+com/enik/zombietide/client/ZombietideClientEvents.java
+com/enik/zombietide/client/ZombietideClientModEvents.java
+com/enik/zombietide/client/ZombietideHud.java
+com/enik/zombietide/client/ZombietideSettingsScreen.java
+com/enik/zombietide/client/gui/HudLayoutScreen.java
+com/enik/zombietide/client/gui/settings/control/FlatButton.java
+com/enik/zombietide/client/gui/settings/control/FlatToggle.java
+com/enik/zombietide/client/gui/settings/control/IntSliderControl.java
+com/enik/zombietide/config/ClientConfigStore.java
+com/enik/zombietide/config/ConfigManager.java
+com/enik/zombietide/config/HordeProgressData.java
+com/enik/zombietide/config/HordeZombieIndexData.java
+com/enik/zombietide/config/PlayerDebtData.java
+com/enik/zombietide/config/VillagerScheduleData.java
+com/enik/zombietide/config/ZombietideConfigData.java
+com/enik/zombietide/horde/HordeBgmScheduler.java
+com/enik/zombietide/horde/HordeOmenScheduler.java
+com/enik/zombietide/horde/HordeSpawner.java
+com/enik/zombietide/horde/HordeThreatDetector.java
+com/enik/zombietide/horde/HordeTimer.java
+com/enik/zombietide/horde/HordeWarning.java
+com/enik/zombietide/horde/HordeZombieBehavior.java
+com/enik/zombietide/horde/HordeZombieGoal.java
+com/enik/zombietide/mixin/BloodMoonMixin.java
+com/enik/zombietide/mixin/DaylightBurnMixin.java
+com/enik/zombietide/mixin/ZombieConversionMixin.java
+com/enik/zombietide/network/ModMessages.java
+com/enik/zombietide/server/ZombietideCommands.java
+com/enik/zombietide/server/ZombietideServerEvents.java
+com/enik/zombietide/sound/ModSounds.java

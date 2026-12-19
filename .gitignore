@@ -56,5 +56,6 @@ keys_used.txt
 tools_*.py
 模组介绍*.md
 
-# 1.20.1 同步锚点（本地状态）
+# 同步锚点（本地状态；1.20.1 由 sync_shared.py 自动写，26.1.2 手动维护）
 tools/last_sync.txt
+tools/last_sync_2612.txt

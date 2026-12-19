@@ -63,6 +63,8 @@ python tools/sync_shared.py                  # 实际同步共享实现（自动
 
 **判断要不要现在同步**：`check_sync.py` 报告「差异文件数 + 行数」。全文档提交≈0 成本；涉及网络/渲染层就要预留时间。
 
+> 同步锚点 `tools/last_sync.txt` 只在跑 `sync_shared.py` 时自动推进；**手工同步**（只 checkout 文档 / 改差异文件）后要把它的 `main_commit` / `synced_at` 手动更新到当次已同步的 1.21.1 提交，否则 `check_sync.py` 会把已同步的提交算进「领先」。
+
 ### 2.1 文档同步口径（`版本历史.md` 必须合并）
 
 - **可直接 checkout**（`git checkout 1.21.1 -- <file>`）：`设计文档.md` `玩法说明.md` `管理员手册.md` `尸潮生命周期全解析.md`
@@ -88,10 +90,13 @@ python tools/sync_shared.py                  # 实际同步共享实现（自动
 
 ```bash
 git checkout 26.1.2
+python tools/check_sync.py --branch 26.1.2    # 只读报告：1.21.1 领先提交 / 哪些文件改过需人工 / 哪些共享文件可直接搬
 git diff 1.21.1..26.1.2 -- src/main/java/com/enik/zombietide/horde/    # 看目标文件当前差异
 # 手工把 1.21.1 的新逻辑搬到 26.1.2，保留 26.x API
 ./gradlew build --no-daemon -Porg.gradle.java.installations.paths=<ja25>  # JDK 25 + -Xmaxerrs 500
 ```
+
+> 26.1.2 没有自动覆盖工具：`check_sync.py --branch 26.1.2` 只读报告（差异清单 `tools/platform_diff_2612.txt`，锚点 `tools/last_sync_2612.txt`）；同步完记得把锚点 `main_commit` 更新为当次已同步的 1.21.1 提交（手动改该文件即可）。
 
 ### 3.1 移植必查清单（编译不报错但会错的地方）
 
