@@ -387,5 +387,17 @@
   "zombietide.settings.hud.item21.name": "僵尸脸 Y 坐标",
   "zombietide.settings.hud.item21.desc": "僵尸脸左上角垂直位置（像素）",
   "zombietide.settings.hud.item21.tip": "仅在「自动居中」关闭时可用。",
-  "zombietide.settings.tooltip.number_hint": "拖动调整 · 悬停数值滚轮 ±1（Shift ±10）· 双击数值直接输入"
+  "zombietide.settings.tooltip.number_hint": "拖动调整 · 悬停数值滚轮 ±1（Shift ±10）· 双击数值直接输入",
+  "zombietide.settings.spawn.group.player": "玩家尸潮生成",
+  "zombietide.settings.spawn.group.player.desc": "批量大小与生成半径（跟随「启用玩家尸潮」）",
+  "zombietide.settings.spawn.group.player.tip": "父开关在「玩家尸潮」页；关闭后本组隐藏。",
+  "zombietide.settings.spawn.group.villager": "村民尸潮生成",
+  "zombietide.settings.spawn.group.villager.desc": "批量大小与生成半径（跟随「启用村民尸潮」）",
+  "zombietide.settings.spawn.group.villager.tip": "父开关在「村民尸潮」页；关闭后本组隐藏。",
+  "zombietide.settings.spawn.group.shared": "共享参数",
+  "zombietide.settings.spawn.group.shared.desc": "两种尸潮共用的分批与采样参数",
+  "zombietide.settings.spawn.group.shared.tip": "玩家尸潮与村民尸潮都关闭时本组隐藏。",
+  "zombietide.settings.log.item0.name": "启用日志",
+  "zombietide.settings.log.item0.desc": "日志总开关：关闭后本页的 INFO / WARN / DEBUG 都不再输出",
+  "zombietide.settings.log.item0.tip": "ERROR 日志不受影响。改动需要点「应用 / 完成」才生效。"
 }

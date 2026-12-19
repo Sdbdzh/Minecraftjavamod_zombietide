@@ -396,6 +396,7 @@ public class ModMessages {
                 buf.writeBoolean(c.logInfo());
                 buf.writeBoolean(c.logWarn());
                 buf.writeBoolean(c.logDebug());
+                buf.writeBoolean(c.logEnabled());
                 // 警告
                 buf.writeBoolean(c.warningEnabled());
                 buf.writeBoolean(c.warningTitle());
@@ -469,6 +470,7 @@ public class ModMessages {
                 boolean logInfo = buf.readBoolean();
                 boolean logWarn = buf.readBoolean();
                 boolean logDebug = buf.readBoolean();
+                boolean logEnabled = buf.readBoolean();
                 // 警告
                 boolean warningEnabled = buf.readBoolean();
                 boolean warningTitle = buf.readBoolean();
@@ -512,7 +514,7 @@ public class ModMessages {
                         new ZombietideConfig.WorldConfig(
                                 globalCap, daylightBurn, blockSleep,
                                 debtMode, debtCap, despawnSeconds, villagerWarningRange, villagerSleepBlockRange,
-                                villagerListEnabled, logInfo, logWarn, logDebug
+                                villagerListEnabled, logInfo, logWarn, logDebug, logEnabled
                         ),
                         new ZombietideConfig.WarningConfig(
                                 warningEnabled, warningTitle, warningSound, blockNaturalSpawn,
