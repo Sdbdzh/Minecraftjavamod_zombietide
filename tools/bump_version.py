@@ -14,7 +14,8 @@ bump 按固定清单改文件（每个锚点断言「恰好 1 处」，不符即
        - 表头「模组版本 | `<old>`（… 与最新条目 `v<old>` 对齐）」
        - §2 速查表顶部插新行（Commit 先占「见 git log」）
        - §3 顶部插新条目骨架（标题 ### v<new> — 日期，不编号；Commit 见 git log）
-       - §5 构建产物表：插新「（当前）」行；旧当前行降级为「同左（覆盖即部署）」
+       - §5 构建产物表：插新「（当前）」行；旧行若为「（当前）」降级为「同左（覆盖即部署）」，
+         若为「（已发布）」（发布后升下一版）则原样保留
 
 backfill 做的事：版本历史.md 最新版本 §2 行的「见 git log」与 §3 条目内
 「| Commit | 见 git log |」→ `<hash>`。
@@ -153,17 +154,25 @@ def cmd_bump(argv):
     ) % (new, date, old, new)
     s = s[:idx] + entry + s[idx:]
 
-    # 5d §5 构建产物表：新（当前）行 + 旧当前行降级
-    mm = re.search(r'^\| `%s`（当前） \|.*\|[ \t]*$' % re.escape(old), s, flags=re.M)
+    # 5d §5 构建产物表：插新「（当前）」行。
+    # · 旧行是「（当前）」（开发中连续升版）→ 降级为普通行「同左（覆盖即部署）」
+    # · 旧行是「（已发布）」（发布完成后再升下一版）→ 保留发布标记不动，只在它上面插新行
+    mm = re.search(r'^\| `%s`（(当前|已发布)） \| `([^`]+)` \|.*$' % re.escape(old), s, flags=re.M)
     if not mm:
-        raise SystemExit('版本历史 §5 未找到 `%s`（当前）行' % old)
-    cur_line = mm.group(0)
-    new_cur = cur_line.replace(old, new)
-    old_plain = cur_line.replace('（当前）', '')
-    old_plain2 = re.sub(r'\| `[^`]*`（覆盖即部署） \|[ \t]*$', '| 同左（覆盖即部署） |', old_plain)
-    if old_plain2 == old_plain:
-        raise SystemExit('版本历史 §5 旧当前行格式不符（未匹配「…（覆盖即部署）」列）')
-    s = s[:mm.start()] + new_cur + '\n' + old_plain2 + s[mm.end():]
+        raise SystemExit('版本历史 §5 未找到 `%s`（当前/已发布）行' % old)
+    state, jar_old = mm.group(1), mm.group(2)
+    jar_new = jar_old.replace(old, new)
+    fname_new = jar_new.rsplit('/', 1)[-1]
+    new_cur = '| `%s`（当前） | `%s` | `<测试实例>/mods/%s`（覆盖即部署） |' % (new, jar_new, fname_new)
+    if state == '当前':
+        old_plain = mm.group(0).replace('（当前）', '')
+        old_plain2 = re.sub(r'\| `[^`]*`（覆盖即部署） \|[ \t]*$', '| 同左（覆盖即部署） |', old_plain)
+        if old_plain2 == old_plain:
+            raise SystemExit('版本历史 §5 旧当前行格式不符（未匹配「…（覆盖即部署）」列）')
+        insert_text = new_cur + '\n' + old_plain2
+    else:
+        insert_text = new_cur + '\n' + mm.group(0)
+    s = s[:mm.start()] + insert_text + s[mm.end():]
     changes.append((HIST, s))
 
     # 落盘（或 dry-run 只报告）

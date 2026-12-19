@@ -44,6 +44,21 @@ public class ZombietideClientEvents {
     @SubscribeEvent
     public static void onLoggingIn(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingIn event) {
         clearWorldSyncedState(false);
+        notifyUnboundOpenSettingsKey();
+    }
+
+    /**
+     * 【v0.2.218】进世界后检查「打开尸潮设置」快捷键是否已绑定；没绑就在聊天栏提示。
+     * <p>不是一次性提示：只要仍未绑定，每次进世界（LoggingIn）都会提示一次；绑上后不再提示。
+     * 文案键 {@code zombietide.chat.bind_hint}（zh/en）。
+     */
+    private static void notifyUnboundOpenSettingsKey() {
+        KeyMapping key = OPEN_SETTINGS_KEY;
+        if (key == null || !key.isUnbound()) return;
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null) return;
+        minecraft.player.displayClientMessage(
+                net.minecraft.network.chat.Component.translatable("zombietide.chat.bind_hint"), false);
     }
 
     /**

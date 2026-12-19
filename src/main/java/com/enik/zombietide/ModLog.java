@@ -39,8 +39,13 @@ public final class ModLog {
         if (masterEnabled && warnEnabled) EnikZombietide.LOGGER.warn(format, args);
     }
 
+    /** 【v0.2.218】DEBUG 是否输出（日志总开关 && DEBUG 开关）——供调用方跳过昂贵的明细拼装 */
+    public static boolean isDebugEnabled() {
+        return masterEnabled && debugEnabled;
+    }
+
     public static void debug(String format, Object... args) {
-        if (masterEnabled && debugEnabled) EnikZombietide.LOGGER.debug(format, args);
+        if (isDebugEnabled()) EnikZombietide.LOGGER.debug(format, args);
     }
 
     /** 错误不门控 */

@@ -482,7 +482,8 @@ public class HordeSpawner {
         double radius = isVillager ? villagerHordeRadii.getOrDefault(targetId, (double) config.villagerRadius())
                                    : config.playerRadius();
         // findSpawnPos 已保证绝不返回 null：全圆环按权重评分取最高，最终兜底目标脚下地表
-        BlockPos spawnPos = findSpawnPos(level, target, radius, config);
+        SpawnDecision choice = findSpawnPos(level, target, radius, config);
+        BlockPos spawnPos = choice.pos();
 
         // 【v0.1.60 修复 #121】findSpawnPos 返回的 spawnPos **已经是第一格空气**
         // （高度图 = 最高阻挡方块 y + 1）。v0.1.59 只改了 findSpawnPos 里的净空检查，
@@ -499,8 +500,9 @@ public class HordeSpawner {
         // 【设计变更】按生物群系选择僵尸类型，并应用原版自然生成逻辑（含困难模式装备）
         // 【v0.2.217】落在水面上/水中的僵尸强制为溺尸（不看生物群系、不看概率、不看 spawnByBiome 开关）；
         // 选型必须放在 findSpawnPos 之后，否则拿不到落点、无法判断是不是水。
+        boolean inWater = isWaterSpawn(level, feetPos);
         Mob mob;
-        if (isWaterSpawn(level, feetPos)) {
+        if (inWater) {
             mob = new Drowned(EntityType.DROWNED, level);
             mob.finalizeSpawn(level, level.getCurrentDifficultyAt(target.blockPosition()), MobSpawnType.NATURAL, null);
         } else if (config.spawnByBiome()) {
@@ -548,7 +550,22 @@ public class HordeSpawner {
 
         // 刷怪提醒：记录日志（不再每只僵尸发聊天消息，避免大波次刷屏；波次详情已在 startHorde() 中一次性发送）
         ModLog.debug("尸潮僵尸生成：目标={} 位置={} 维度={} 半径={}", targetId, spawnPos, level.dimension().location(), radius);
-        
+
+        // 【v0.2.218】选点决策明细（仅「日志总开关 + DEBUG」都开时输出，即 ModLog.isDebugEnabled()）：
+        // 采样次数、最高分候选坐标与分项（距离分/暗度分/光照值）、是否水面、最终变种
+        if (ModLog.isDebugEnabled()) {
+            String variant = String.valueOf(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()));
+            if (choice.fallback()) {
+                ModLog.debug("尸潮选点决策：目标={} 采样={} 最高分候选=无（兜底） 落点={} 光照={} 水面={} 变种={}",
+                        targetId, choice.attempts(), spawnPos, choice.light(), inWater ? "是" : "否", variant);
+            } else {
+                ModLog.debug("尸潮选点决策：目标={} 采样={} 最高分候选={} 落点={} 距离分={} 暗度分={} 光照={} 总分={} 水面={} 变种={}",
+                        targetId, choice.attempts(), choice.bestPos(), spawnPos,
+                        fmt3(choice.distancePart()), fmt3(choice.darkPart()), choice.light(), fmt3(choice.score()),
+                        inWater ? "是" : "否", variant);
+            }
+        }
+
         return true;
     }
 
@@ -1811,6 +1828,27 @@ public class HordeSpawner {
     }
 
     /**
+     * 【v0.2.218】一次选点的结果 + 决策明细（只供 DEBUG 日志，不参与选点逻辑）。
+     *
+     * @param pos          最终落点（= 最高分候选，或兜底点）
+     * @param attempts     本次采样次数
+     * @param fallback     true = 没有任何候选通过验证，落点走目标脚下地表兜底
+     * @param bestPos      最高分候选坐标（fallback 时为 null）
+     * @param distancePart 距离分（距离权重 × 归一化距离 ÷ 权重和）
+     * @param darkPart     暗度分（暗度权重 × 归一化暗度 ÷ 权重和）
+     * @param light        最高分候选的原始光照值 0~15（fallback 时为兜底落点光照）
+     * @param score        总分（权重全 0 时恒 0）
+     */
+    private record SpawnDecision(BlockPos pos, int attempts, boolean fallback, BlockPos bestPos,
+                                 double distancePart, double darkPart, int light, double score) {
+    }
+
+    /** 调试日志把评分小数格式化为 3 位（固定 Locale.ROOT，避免本地化小数逗号） */
+    private static String fmt3(double v) {
+        return String.format(java.util.Locale.ROOT, "%.3f", v);
+    }
+
+    /**
      * 在目标周围的安全地表点中挑一个刷怪位置。
      * <p>「生成性能」分页里与刷点相关的参数全部在这里生效：
      * <ul>
@@ -1831,8 +1869,8 @@ public class HordeSpawner {
      * 基准是<b>目标所在列的地表</b>，所以玩家在地下挖矿时仍然只在地表刷怪。
      * <p>选点规则：整个圆环内评分最高的安全点 → 目标脚下地表兜底，绝不返回 null。
      */
-    private static BlockPos findSpawnPos(ServerLevel level, net.minecraft.world.entity.Entity target,
-                                         double radius, ZombietideConfig config) {
+    private static SpawnDecision findSpawnPos(ServerLevel level, net.minecraft.world.entity.Entity target,
+                                              double radius, ZombietideConfig config) {
         // 【v0.2.161 修 #296】与设置页滑块上限一致（500），不再硬编码
         int attempts = config.spawnAttempts() > 0 ? Math.min(MAX_SPAWN_ATTEMPTS, config.spawnAttempts()) : 60;
 
@@ -1858,6 +1896,9 @@ public class HordeSpawner {
 
         BlockPos bestPos = null;      // 全圆环评分最高的安全点
         double bestScore = -1.0;
+        double bestDistPart = 0.0;    // 最高分候选的分项（供 debug 日志）
+        double bestDarkPart = 0.0;
+        int bestLight = 0;
 
         // 地表基准：目标所在列的最高实体方块。玩家在地下挖矿时它仍是头顶的地表，
         // 因此落点被约束在地表附近，而不是玩家脚边的洞穴里。
@@ -1903,11 +1944,15 @@ public class HordeSpawner {
             }
 
             // 评分：距离越远、亮度越低分越高；两个权重都为 0 时全员 0 分，等价于先到先得
+            int light = Math.max(0, Math.min(15, level.getMaxLocalRawBrightness(surfacePos)));
             double score = 0.0;
+            double distPart = 0.0;
+            double darkPart = 0.0;
             if (weightSum > 0.0) {
                 double distNorm = outer > 0.0 ? Math.min(1.0, dist / outer) : 0.0;
-                int light = Math.max(0, Math.min(15, level.getMaxLocalRawBrightness(surfacePos)));
                 double darkNorm = 1.0 - light / 15.0;
+                distPart = distanceWeight * distNorm / weightSum;
+                darkPart = darkWeight * darkNorm / weightSum;
                 score = (distanceWeight * distNorm + darkWeight * darkNorm) / weightSum;
             }
 
@@ -1916,17 +1961,24 @@ public class HordeSpawner {
             if (score > bestScore) {
                 bestScore = score;
                 bestPos = surfacePos;
+                bestDistPart = distPart;
+                bestDarkPart = darkPart;
+                bestLight = light;
             }
         }
 
         // 返回全圆环评分最高的安全点；一个都没有时走下方兜底，绝不返回 null
-        if (bestPos != null) return bestPos;
+        if (bestPos != null) {
+            return new SpawnDecision(bestPos, attempts, false, bestPos, bestDistPart, bestDarkPart, bestLight, bestScore);
+        }
 
         // 最终兜底：直接在目标脚下的地表位置（由 spawnZombie 做最终空气校验）
-        return level.getHeightmapPos(
+        BlockPos fallbackPos = level.getHeightmapPos(
             net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
             new BlockPos((int)target.getX(), 0, (int)target.getZ())
         );
+        int fallbackLight = Math.max(0, Math.min(15, level.getMaxLocalRawBrightness(fallbackPos)));
+        return new SpawnDecision(fallbackPos, attempts, true, null, 0.0, 0.0, fallbackLight, 0.0);
     }
 
     // ===== 供调试命令使用的公开访问器（替代反射） =====
