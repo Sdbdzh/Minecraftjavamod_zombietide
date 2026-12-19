@@ -30,6 +30,7 @@ git checkout 1.21.1
   `1.20.1` / `26.1.2` **只有用户明确说「同步」时才动**（含文档、版本号、部署、提交）——**不要自动同步**。
 - **1.20.1 独有 bug**：等用户指示后在该分支修，版本号用 `jar_suffix=-f1/-f2`，并在版本历史注明。
 - **26.1.2 移植 / 独有 bug**：等用户指示后处理（按批移植或单独修）。
+- **升版机械步骤一键化**：`python tools/bump_version.py bump <新版本> --summary "一句话"`（改 `mod_version` + 三份文档版本串 + 版本历史头部/§2 行/§3 条目骨架/§5 产物行）；commit 后 `python tools/bump_version.py backfill <短hash>` 回填两处「见 git log」。纯文档 / 工具改动**不升版本号**，不要跑 bump。
 
 ---
 
@@ -82,7 +83,7 @@ git diff 1.21.1..26.1.2 -- src/main/java/com/enik/zombietide/horde/    # 看目�
 
 ### 3.2 移植完必做
 
-- 把「这个功能在 26.x 改了什么」写进 `版本历史.md`（格式参考 §3.2.1 的 API 对照表）
+- 把「这个功能在 26.x 改了什么」写进 `版本历史.md`（格式参考 `26.1.2` 分支版本历史里 `v0.2.199-26.1.2` 移植条目的 API 对照表）
 - 部署到 `26.1.2-尸潮test` 并校验 jar 的 sha256
 - 该批功能在 Release 说明里注明差异与已知问题
 
@@ -144,4 +145,4 @@ gh release edit v0.2.xxx --latest
 ## 7. 环境事实（非代码可改）
 
 - **2026-12-18 更正**：此前记录的「原版 26.1.2 不渲染日月」不成立——那是**旧存档**的异常现象（原因未查明）；新建存档中太阳/月亮渲染正常，血月月亮染色也正常生效。
-- **雾压缩（26.1.2）**：2026-12-13 移植时曾停用（当时旧存档天空全黑，压缩后画面发黑，误判为 26.x 不支持）；**2026-12-19 已恢复**。26.x 的 `ViewportEvent.RenderFog` 不可取消，`setNear/FarPlaneDistance` 只改环境雾（`environmentalStart/End`）；等价实现是直接写 `FogData.renderDistanceStart = 8`、`renderDistanceEnd = R + (farForDrive(drive, R) − R) × intensity`（R = 视距块数；`FogRenderer.setupFog` 在事件前已填好 `[R−clamp(R/10,4,64), R]`）。`fog.glsl` 取环境雾（球面）与视距雾（柱面）的 `max`，d>8 后柱面压过环境；天空/云走独立的 `skyEnd`/`cloudEnd`，不受影响。唯一残留差异：26.x 为线性衰减，1.21.1 为 smoothstep（原版着色器，改不了）。
+- **雾压缩在 26.1.2 停用**：26.x 的 `RenderFog` 不可取消、setter 只指向 `environmentalEnd`；照搬 1.21.1 的 `setNearPlaneDistance(8)` 或改 `renderDistanceStart=8` 都会让 8 格外全起雾 → 画面发黑。代码与原因注释保留在 `onRenderFog` 内。
